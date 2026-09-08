@@ -15,6 +15,18 @@
 # Fails loudly rather than skipping: an unreadable file or a missing/malformed
 # block is an error, not a pass. A check that cannot run must not report green.
 #
+# Blind spot (USO 14). This guard keys on two hard-coded paths and on the literal
+# marker prefixes "<!-- FSE START" / "<!-- FSE END". It is therefore blind to:
+#   - a third copy of the methodology block anywhere else — another template, a
+#     docs mirror, a published page, an adopter's tree;
+#   - everything below FSE END, which is outside the compared subject entirely, so
+#     a rule accidentally written there is unguarded;
+#   - whether the block's content is correct — identical wrong text passes;
+#   - anything but the working tree, so a divergence present only in the index or
+#     in an already-pushed commit is invisible.
+# A renamed marker is NOT a blind spot: it empties the subject set and exits 2.
+# Each form above is planted and run by tooling/blind-spot-proofs/prove.sh.
+#
 # Usage:  check-block-parity.sh            (run from anywhere in the repo)
 # Exit:   0 identical | 1 divergent | 2 cannot run
 # ============================================================================

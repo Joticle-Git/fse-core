@@ -1,0 +1,193 @@
+#!/usr/bin/env bash
+# ============================================================================
+# prove — blind-spot proofs for every guard fse-core ships (USO 14 clause 4)
+# ----------------------------------------------------------------------------
+# Clause 4 requires that a guard keying on a name, a spelling, or source text
+# state the form it cannot see, and ship with a known violation written in that
+# form. This script is that shipment. For every blind form declared in
+# tooling/*/README.md (and in the header of check-block-parity.sh) it plants a
+# real violation written in that form, runs the guard, and asserts the observed
+# result matches the declaration:
+#
+#   blind  — the guard must stay silent. If it fires, the declaration overclaims
+#            the blind spot and must be narrowed.
+#   catch  — a paired control in the form the guard DOES key on. If it stays
+#            silent, the guard is broken.
+#
+# Every blind form is paired with a control, so a guard that has silently
+# stopped running scores as a failure rather than as twenty confirmed blind
+# spots. That pairing is what stops this script from being the vacuous pass
+# clause 2 forbids.
+#
+# Fixtures are generated at runtime under a temp dir and use the *.fse-test
+# extension, which .gitignore excludes by construction, so planted secrets can
+# never enter a commit.
+#
+# Usage:  tooling/blind-spot-proofs/prove.sh
+# Exit:   0 every declaration matches observation | 1 a declaration is
+#         contradicted | 2 cannot run
+# ============================================================================
+set -u
+
+ROOT="$(git rev-parse --show-toplevel 2>/dev/null)" || {
+  echo "prove: not inside a git repository" >&2; exit 2; }
+
+DOCTOR="$ROOT/tooling/fse-doctor/fse-doctor.sh"
+HOOK="$ROOT/tooling/secret-scan/pre-push.sh"
+PARITY="$ROOT/tooling/block-parity/check-block-parity.sh"
+for g in "$DOCTOR" "$HOOK" "$PARITY"; do
+  [[ -r "$g" ]] || { echo "prove: cannot read guard $g" >&2; exit 2; }
+done
+command -v git >/dev/null || { echo "prove: git unavailable" >&2; exit 2; }
+
+WORK="$(mktemp -d 2>/dev/null)" || { echo "prove: cannot create temp dir" >&2; exit 2; }
+trap 'rm -rf "$WORK"' EXIT
+
+pass=0; failed=0
+ok()   { pass=$((pass+1));   printf '  ok    %-6s %s\n' "$1" "$2"; }
+bad()  { failed=$((failed+1)); printf '  FAIL  %-6s %s\n' "$1" "$2" >&2; }
+blind(){ if [[ "$3" == "silent" ]]; then ok "$1" "blind: $2"; else bad "$1" "DECLARED BLIND BUT FIRED — narrow the declaration: $2"; fi; }
+catch(){ if [[ "$3" == "fired"  ]]; then ok "$1" "control: $2"; else bad "$1" "CONTROL DID NOT FIRE — the guard is not running: $2"; fi; }
+
+# ---------------------------------------------------------------------------
+# fse-doctor
+# ---------------------------------------------------------------------------
+echo "fse-doctor"
+H="$WORK/holding"; mkdir -p "$H"
+( cd "$H" && git init -q . && git config user.email p@p && git config user.name p ) || {
+  echo "prove: cannot init fixture holding" >&2; exit 2; }
+
+cat > "$H/FSE_CONFORMANCE.md" <<'EOF'
+```yaml
+conformance_schema: 1
+holding: ProofHolding
+fse_core_pin: v1.4.1
+last_rebase: 2026-01-01
+last_doctor: 2026-01-01
+bindings:
+  sql_layout: A
+  css_prefix: "--px-"
+  cross_module: raw-sql
+  reference_seed_home: src/Seeds/
+  tier2_present: [FSE_POLICE.md]
+deviations: []
+```
+EOF
+
+mkdir -p "$H"/{src/app,src/fse-doctor-ui,src/secret-scanner,src/scripts,src/Seeds,db/Mod,db/a/b/c,wwwroot/css}
+: > "$H/FSE_POLICE.md"                                                    # exists but empty
+
+printf 'class A { // HACK: unfinished\n}\n'                        > "$H/src/app/b01_hack.cs"
+printf 'class A { // XXX: broken\n}\n'                             > "$H/src/app/b02_xxx.cs"
+printf 'class A { int f(){ throw new NotSupportedException(); } }\n' > "$H/src/app/b03_othertype.cs"
+printf 'class A { int f(){ } string g(){ return null; } }\n'       > "$H/src/app/b04_emptybody.cs"
+printf 'TODO: unfinished\n'                                        > "$H/src/app/b05_marker.md"
+printf 'TODO: unfinished\n'                                        > "$H/src/app/b06_marker.txt"
+printf 'class A { // TODO: real stub\n}\n'                         > "$H/src/fse-doctor-ui/b07_path.cs"
+printf 'class A { // TODO: real stub\n}\n'                         > "$H/src/secret-scanner/b08_path.cs"
+printf 'const s = { color: "#ff8800", pad: "12px" };\n'            > "$H/src/app/b09_style.js"
+printf 'export const S = () => <div style={{color:"#ff8800"}}/>;\n' > "$H/src/app/b10_style.tsx"
+printf ':root {\n  --px-brand: #123456;\n}\n.hero { color: #ff8800; }\n' > "$H/wwwroot/css/b11_exempted.css"
+printf 'DROP TABLE users;\n'                                       > "$H/src/scripts/b12_outside.sql"
+printf 'DROP DATABASE production;\n'                               > "$H/db/Mod/013_create_thing.sql"
+printf 'DROP TABLE users;\n'                                       > "$H/db/a/b/c/n01_deep.sql"
+printf 'class A { // TODO: untracked\n}\n'                         > "$H/src/app/b15_untracked.cs"
+printf 'class A { // TODO: control\n}\n'                           > "$H/src/app/c01_marker.cs"
+printf '.hero { color: #ff8800; }\n'                               > "$H/wwwroot/css/c02_literal.css"
+printf 'SELECT 1;\n'                                               > "$H/db/Mod/c03_badname.sql"
+
+( cd "$H" && git add -A ':!src/app/b15_untracked.cs' >/dev/null 2>&1 && git commit -qm fixture >/dev/null 2>&1 ) || {
+  echo "prove: cannot commit fixture holding" >&2; exit 2; }
+
+DOUT="$(bash "$DOCTOR" --root "$H" --file "$H/FSE_CONFORMANCE.md" --no-net --quiet 2>&1)"
+[[ -n "$DOUT" ]] || { echo "prove: fse-doctor produced no output at all" >&2; exit 2; }
+seen() { grep -qF "$1" <<<"$DOUT" && echo fired || echo silent; }
+
+blind USO-01 "marker spelling outside TODO/FIXME/NotImplementedException (HACK)" "$(seen b01_hack.cs)"
+blind USO-01 "marker spelling outside the three (XXX)"                           "$(seen b02_xxx.cs)"
+blind USO-01 "a different not-implemented exception type"                        "$(seen b03_othertype.cs)"
+blind USO-01 "a stub carrying no marker — empty body, bare return null"          "$(seen b04_emptybody.cs)"
+blind USO-01 "marker in a .md file (skipped wholesale)"                          "$(seen b05_marker.md)"
+blind USO-01 "marker in a .txt file (skipped wholesale)"                         "$(seen b06_marker.txt)"
+blind USO-01 "marker under a path containing 'fse-doctor'"                       "$(seen b07_path.cs)"
+blind USO-01 "marker under a path containing 'secret-scan'"                      "$(seen b08_path.cs)"
+blind USO-08 "visual literal in .js"                                             "$(seen b09_style.js)"
+blind USO-08 "visual literal in .tsx"                                            "$(seen b10_style.tsx)"
+blind USO-08 "every literal in an in-scope file that declares one token"         "$(seen b11_exempted.css)"
+blind USO-13 "SQL held outside db/"                                              "$(seen b12_outside.sql)"
+blind USO-13 "file contents — a correctly named script may do anything"          "$(seen 013_create_thing.sql)"
+blind claims "a tier2_present file that exists but is empty"                     "$(seen tier2_present)"
+blind subject "an untracked file"                                                "$(seen b15_untracked.cs)"
+catch USO-01 "marker in a tracked .cs file"                                      "$(seen c01_marker.cs)"
+catch USO-08 "visual literal in a .css file declaring no token"                  "$(seen c02_literal.css)"
+catch USO-13 "a misnamed script under db/"                                       "$(seen c03_badname.sql)"
+catch USO-13 "a misnamed script nested deeper than db/{Module}/"                 "$(seen n01_deep.sql)"
+
+# ---------------------------------------------------------------------------
+# secret-scan
+# ---------------------------------------------------------------------------
+echo "secret-scan"
+S="$WORK/secrets"; mkdir -p "$S"
+( cd "$S" && git init -q . && git config user.email p@p && git config user.name p ) || exit 2
+printf 'RETIRED-KEY-ALPHA\n' > "$S/.fse-secrets-patterns"
+
+printf '%s\n' 'sendgrid = "SG.aBcDeFgHiJkL.mNoPqRsTuVwXyZ01"' > "$S/s1.fse-test"   # fse-allow: planted fixture, provider outside the B1/B4/B5 list
+printf '%s\n' 'conn = "Rw9xKmQ2vLpT4nHsB7yUe3Zc"'             > "$S/s2.fse-test"   # fse-allow: planted fixture, non-keyword identifier
+printf '%s\n' '9f2b7c4e1a8d5063f9e2b7c4a1d8506397f2b4ce1a8d5063f9e2b7c4a1d85063' > "$S/s3.fse-test"
+printf '%s\n' 'legacy = "RETIRED_KEY_ALPHA"'                  > "$S/s4.fse-test"   # fse-allow: planted fixture, rotated form of an enumerated literal
+printf '%s\n' 'salt = "Tr0ub4dor"'                            > "$S/s5.fse-test"   # fse-allow: planted fixture, short value on a non-keyword identifier
+printf '%s\n' 'password = "changeme"'                         > "$S/s6.fse-test"   # fse-allow: planted fixture, unrotated default credential behind a carve-out
+printf '%s\n' 'password = "S3cr3tP@ssw0rdLongEnough"'         > "$S/s7.fse-test"   # fse-allow: planted fixture, control for the B2 detector
+
+hook() { ( cd "$S" && bash "$HOOK" --scan-file "$1" >/dev/null 2>&1 ); [[ $? -eq 0 ]] && echo silent || echo fired; }
+
+blind B1/B4/B5 "a credential from a provider outside the prefix list"     "$(hook s1.fse-test)"
+blind B2/B6    "a secret assigned to an identifier outside the keyword list" "$(hook s2.fse-test)"
+blind A2/A3    "the same shape as a bare token, not in value position"    "$(hook s3.fse-test)"
+blind A4/A5    "a rotated form of an enumerated local literal"            "$(hook s4.fse-test)"
+blind entropy  "a short low-entropy secret on a non-keyword identifier"   "$(hook s5.fse-test)"
+blind carveout "an unrotated default credential that looks like a placeholder" "$(hook s6.fse-test)"
+catch B2       "a keyword identifier assigned a literal value"           "$(hook s7.fse-test)"
+
+# ---------------------------------------------------------------------------
+# block-parity
+# ---------------------------------------------------------------------------
+echo "block-parity"
+P="$WORK/parity"; mkdir -p "$P/templates" "$P/docs"
+( cd "$P" && git init -q . && git config user.email p@p && git config user.name p ) || exit 2
+
+blk() { printf '# T\n\n<!-- FSE START -->\n## Universal Standing Orders\n1. %s\n<!-- FSE END -->\n\n%s\n' "$1" "$2"; }
+parity() { ( cd "$P" && bash "$PARITY" >/dev/null 2>&1 ); [[ $? -eq 0 ]] && echo silent || echo fired; }
+
+blk "Never commit a broken build." "root text"     > "$P/FSE.md"
+blk "Never commit a broken build." "template text" > "$P/templates/FSE.md"
+blk "A COMPLETELY DIFFERENT RULE." "third copy"    > "$P/docs/FSE-mirror.md"
+blind parity "a third divergent copy of the block elsewhere in the tree" "$(parity)"
+blind parity "divergent project text below FSE END"                     "$(parity)"
+
+blk "Always commit a broken build." "root text"     > "$P/FSE.md"
+blk "Always commit a broken build." "template text" > "$P/templates/FSE.md"
+blind parity "identical but wrong rule text in both files"              "$(parity)"
+
+( cd "$P" && git add -A >/dev/null 2>&1 && git commit -qm base >/dev/null 2>&1 )
+blk "DIVERGENT IN THE COMMIT." "template text" > "$P/templates/FSE.md"
+( cd "$P" && git add -A >/dev/null 2>&1 && git commit -qm divergent >/dev/null 2>&1 )
+blk "Always commit a broken build." "template text" > "$P/templates/FSE.md"
+if ( cd "$P" && git show HEAD:templates/FSE.md 2>/dev/null | grep -q 'DIVERGENT IN THE COMMIT' ); then
+  blind parity "a divergence present in the committed state, not the working tree" "$(parity)"
+else
+  echo "prove: could not stage the committed-divergence fixture" >&2; exit 2
+fi
+
+blk "Never commit a broken build." "root text" > "$P/FSE.md"
+catch parity "a genuine divergence in the working tree"                 "$(parity)"
+
+# ---------------------------------------------------------------------------
+echo ""
+if (( failed )); then
+  printf 'prove: %d declaration(s) contradicted by observation, %d confirmed.\n' "$failed" "$pass" >&2
+  printf 'Fix the guard, or narrow the declaration to what it actually catches.\n' >&2
+  exit 1
+fi
+printf 'prove: %d declarations confirmed by observation (blind forms silent, controls firing).\n' "$pass"
+exit 0

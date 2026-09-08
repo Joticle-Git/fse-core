@@ -1,12 +1,12 @@
 # FSE_STATE.md — Living Project State
 
-This file is updated at the end of every session. It is the single source of truth for "where the project is right now."
+This file is written twice in every session: once at VERIFY, to claim the session identifier and mark the record held, and once at VALIDATE, to record what happened and release it. It is the single source of truth for where the project is right now — and for whether anyone is currently working on it.
 
 ## Identity
 
 - **Project:** fse-core — the FlowState Engineering methodology repository
-- **FSE Version:** 1.4.1
-- **Last Updated:** 2026-07-27
+- **FSE Version:** 1.5.0
+- **Last Updated:** 2026-09-07
 - **Last Session By:** Scott Michael Wilson
 
 ## Build State
@@ -40,11 +40,12 @@ No decisions are currently open. The four SESSION_01 adoption decisions were mad
 ## Next Session Priorities
 
 1. **Close the vacuous-gate debt (USO 14, self-application).** Fix the methodology website's test step so it cannot pass without verifying anything, and audit the other holdings' gates for the same shape — empty subject set, skip-on-unreachable-dependency, silently non-matching filter. The standing order binds forward, but this estate's own known instance should not sit open.
-2. **Pin-model USO promotion** (notification-gated, version event) — promote the pin/conformance model to a standing order via a filed notification. Both blockers are now cleared: fetch base resolved (SESSION_08) and fse-doctor built + schema validated (SESSION_09). Must inscribe: (a) fse-core stays **public** — holdings fetch rules unauthenticated over raw; (b) `tooling/fse-doctor/` is the enforcer, version-locked to the schema by the same pin.
-3. Wire fse-doctor as a gate in a pilot holding — add `FSE_CONFORMANCE.md` to one holding and run fse-doctor in CI or a `pre-push` hook (alongside `secret-scan`). Until a holding actually runs it, the model is validated but unadopted.
-4. Carry the stack-specific enforcement mechanics into fse-extensions (`dotnet/`) — architecture tests as build-time guards, and relational-fixture testing for retrying execution strategies. These are USO 14 bindings, not principles: they name a framework and a provider, so they belong in the stack extension, not in Core.
-5. Decide the DAOBoard inscription path — the Public Surface Discipline standing order (`docs/methodology/daoboard/NOTIFICATION-2026-05-17.md`) is notified but not yet inscribed. Session N+1 of the arc authors the schema + example and inscribes the standing order; it is a minor version event (next minor after 1.3.0) and needs explicit operator go.
-6. Audit fse-extensions content status (separate repository) — DAOBoard aggregator and .NET extension state (tracked gap). Partially answered in SESSION_08: no fse-doctor/conformance tooling exists there.
+2. **Wire USO 15 into the VERIFY phase's numbered steps.** The order states that VERIFY names the commit it was taken at and that a session says whether the record is held; the protocol's step list does not yet say either, so a reader following VERIFY step by step would do neither. Deliberately scoped out of SESSION_14 by that arc's notification, and narrow enough to take on its own.
+3. **Pin-model USO promotion** (notification-gated, version event) — promote the pin/conformance model to a standing order via a filed notification. Both blockers are now cleared: fetch base resolved (SESSION_08) and fse-doctor built + schema validated (SESSION_09). Must inscribe: (a) fse-core stays **public** — holdings fetch rules unauthenticated over raw; (b) `tooling/fse-doctor/` is the enforcer, version-locked to the schema by the same pin.
+4. Wire fse-doctor as a gate in a pilot holding — add `FSE_CONFORMANCE.md` to one holding and run fse-doctor in CI or a `pre-push` hook (alongside `secret-scan`). Until a holding actually runs it, the model is validated but unadopted.
+5. Carry the stack-specific enforcement mechanics into fse-extensions (`dotnet/`) — architecture tests as build-time guards, and relational-fixture testing for retrying execution strategies. These are USO 14 bindings, not principles: they name a framework and a provider, so they belong in the stack extension, not in Core.
+6. Decide the DAOBoard inscription path — the Public Surface Discipline standing order (`docs/methodology/daoboard/NOTIFICATION-2026-05-17.md`) is notified but not yet inscribed. Session N+1 of the arc authors the schema + example and inscribes the standing order; it is a minor version event (next minor after 1.3.0) and needs explicit operator go.
+7. Audit fse-extensions content status (separate repository) — DAOBoard aggregator and .NET extension state (tracked gap). Partially answered in SESSION_08: no fse-doctor/conformance tooling exists there.
 
 ## Warning Baseline
 
@@ -67,6 +68,20 @@ N/A — no build. The gate is documentation integrity.
    glob translator were both proven by injecting a known violation. In the fse-doctor
    case that step caught a bug that would have silently disabled every scoped
    deviation; a guard trusted on the strength of a green first run would have shipped it.
+4. **A declared blind spot is a claim, and claims get tested.** Writing down what each
+   guard cannot see took an afternoon; planting a violation in every declared form and
+   watching the guard stay silent found that two of the declarations were wrong. fse-doctor
+   was said to be blind to SQL nested deeper than `db/{Module}/` — it is not, because a bash
+   `case` glob matches `/`. secret-scan was said to be blind to short secrets — it is not,
+   because B2 keys on the identifier and ignores length. Both errors made the tooling look
+   worse than it is, which is the safer direction to be wrong in and still wrong. Neither
+   was findable by reading the code carefully; both fell out of running it.
+5. **A rule lands satisfied by this repository or it does not land.** The first draft of the
+   blind-spot clause shipped with the declarations written and the proving positives deferred
+   to a later session as recorded debt. That was refused, and refusing it was right: the
+   deferral would have put a rule in the constitution that its own author's tooling only half
+   met, which is the failure USO 14 describes. Closing it in the same arc cost one more pass
+   and produced `tooling/blind-spot-proofs/prove.sh`.
 
 ## Known Technical Debt
 
@@ -98,10 +113,34 @@ N/A — no build. The gate is documentation integrity.
 | SESSION_11 | 2026-07-26 | Backfill USO 12/13 + PLAN provenance steps into `templates/FSE.md`; add block-parity check — v1.3.0 → v1.3.1 | success | (no separate report — recorded inline under Session History) |
 | SESSION_12 | 2026-07-26 | Retire four dead rules (USO 2, EXECUTE 1/2/4); close the rule-classification arc unimplemented — v1.3.1 → v1.4.0 | success | (no separate report — recorded inline under Session History) |
 | SESSION_13 | 2026-07-27 | Remove vestigial "overnight run" terminology note from the methodology block — v1.4.0 → v1.4.1 | success | (no separate report — recorded inline under Session History) |
+| SESSION_14 | 2026-09-07 | Inscribe USO 15 (Session Custody) + USO 16 (Count Provenance); add the blind-spot clause to USO 14 and prove every declared blind form — v1.4.1 → v1.5.0 | success | (no separate report — recorded inline under Session History) |
 
 ## Session History
 
 Most recent session first. Each entry is short — the diff tells the story of *what*; this log captures *why*.
+
+---
+
+### SESSION_14 — 2026-09-07 — Session Custody, Count Provenance, and the blind-spot clause (v1.5.0)
+**Goal:** Measure four candidate amendments against the existing Core surface, then inscribe the three that were ripe — each landing satisfied by this repository, in this arc.
+**Done:**
+- **USO 14 gains a fourth clause.** Clauses 2 and 3 reach the guard that does not run, or runs on nothing. They do not reach the guard that runs, has a non-empty subject set, and passes the known violation it was proven against while blind to the same construct written in another form. Clause 4 requires a guard that must key on a name, a spelling, or source text to state the form it cannot see and to ship a known violation written in that form. It does not forbid name-keying, which would be unsatisfiable. `those last two clauses` became `every clause after the first` — a count replaced by a roll that names its members, so the sentence cannot rot as clauses are added.
+- **USO 15 — Session Custody.** One writer at a time. Custody is claimed by writing the session identifier into the living state file before any other write; VERIFY names the commit it was taken at; a measurement carried out of the phase that produced it is re-derived or restated as of that commit. The `FSE_STATE.md` collision — the file defined itself as end-of-session, the claim requires a start write — is ruled as a **two-write protocol**, not a redefinition: the file is written at both session boundaries, once to take the hold and once to release it. Root and template line 3 amended to match.
+- **USO 16 — Count Provenance.** A count in prose either points at the source holding the fact, or carries the session it was derived at and states what it counts. Pointing is preferred because a roll that names its members has no number to rot.
+- **Self-application, all three, in the same arc.** Clause 4: blind spots declared for every guard fse-core ships, and `tooling/blind-spot-proofs/prove.sh` added — it plants a real violation in each of 31 declared forms, asserts every blind form stays silent and every paired control fires, and was itself proven by injection (a contradicted declaration exits 1, a control that stops firing exits 1, no repo or missing guards exits 2). USO 16: the warning baseline now has one holder (`FSE_STATE.md`) and one pointer (`FSE.md`), resolving a three-file contradiction the templates already carried; the stale "13 Universal Standing Orders" in the fse-doctor README became a pointer plus named members; the portfolio count left `README.md`.
+- Applied identically to root and published template; block-parity confirms the blocks are byte-identical (281 lines) and the roll reads 1…16 with 2 withdrawn. 15 and 16 were written in one edit so no intermediate state published a numbering hole. `VERSION` 1.4.1 → 1.5.0, tagged `v1.5.0`.
+
+**Restated measurement — USO 16's own case, produced by the session that wrote it.** The four candidate counts were derived at commit `75367e3` against a clean tree and reported in this session's MEASURE phase. Both figures are recorded, each with the commit it was true at, rather than only the current one:
+- **Candidate 3 (guard blind spots).** At `75367e3`: **1 place** — USO 14, one clause short. After this session's own write: **0** — USO 14 carries clause 4. The count was true when taken and false before the phase citing it closed.
+- **Candidate 2 (counts in prose).** At `75367e3`: 7 general non-duplication statements, 2 published templates mandating the failure, 1 live falsified instance. As of this commit: the 2 mandates and the 1 falsified instance are resolved, and `README.md`'s portfolio count is gone.
+- **Candidates 1 and 4.** Unchanged from `75367e3`. Nothing written this session touched the session-protocol or deferral surface, and Candidate 4 was deliberately not taken.
+
+**Custody shortfall — recorded as stated, not backdated.** This session claimed SESSION_14 in this file before any other write, and VERIFY named commit `75367e32f70ee087a210e89f936aace4270820de`. Obligations one and three were met, and the record was verified unheld — the log's last row read `success` and the tree was clean — before the claim was written. But VERIFY performed that check without writing it: no sentence in the VERIFY report said the record was unheld. The check happened; the statement did not. It is recorded here, at the time of writing, rather than inserted into the VERIFY report after the fact, because backdating the evidence is the failure the rule exists to catch. **From SESSION_15 forward, every session writes that sentence at VERIFY.** USO 15 landed one obligation short of its own author, on the day it was written.
+
+**Process note — Project-Specific Standing Order 2 deviation.** That order requires a notification authored and committed before implementation. This arc implemented first and authored `docs/methodology/custody-and-counts/NOTIFICATION-2026-09-07.md` afterward, at operator direction. Authoring order cannot be recovered; commit order can, and the notification is committed ahead of the implementation it opens. Recorded rather than smoothed over.
+
+**Reasoning:** Three independent failure shapes, each measured against the existing surface before any text was proposed, and each with an instrument that already had precedent in the repository. Candidate 4 (deferrals naming a load-bearing blocker) was measured, found to have a genuine surface and an unripe rule — the near-miss is the existing technical-debt trigger field, and which instrument is right is not yet settled — and was deliberately left for a later session rather than written as a sentence with no satisfying evidence. Two new standing orders and one additive clause invalidate nothing and remove nothing, so this is a minor bump, consistent with v1.1.0, v1.2.0 and v1.3.0.
+**Next:** Wire USO 15 into the VERIFY phase's numbered steps; close the vacuous-gate debt; take Candidate 4 once its blocker instrument is settled.
 
 ---
 

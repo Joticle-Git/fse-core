@@ -1,6 +1,6 @@
 # FSE_STATE.md — Living Project State
 
-This file is updated at the end of every session. It is the single source of truth for "where the project is right now."
+This file is written twice in every session: once at VERIFY, to claim the session identifier and mark the record held, and once at VALIDATE, to record what happened and release it. It is the single source of truth for where the project is right now — and for whether anyone is currently working on it.
 
 ## Identity
 
@@ -60,7 +60,7 @@ Ordered list. The next session starts at the top.
 
 ## Warning Baseline
 
-Mirror the baseline from `FSE.md`. If this session changed the baseline, record the change and the reason.
+This file holds the baseline; `FSE.md` points here rather than repeating it. Record the current acceptable counts, and if this session changed one, record the change and the reason.
 
 - **Build warnings:** [0]
 - **Lint warnings:** [0]

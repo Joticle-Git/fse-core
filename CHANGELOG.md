@@ -15,6 +15,55 @@ This project follows [Semantic Versioning](https://semver.org/):
 
 Dates are the release (tag) dates.
 
+## [1.5.0] — 2026-09-07
+
+### Added
+- **Universal Standing Order 15 — Session Custody.** The record has one writer at a
+  time. A session takes custody by writing its own identifier into the living state
+  file before any other write, and holds it until the work is committed or the session
+  records that it stood down; a session that finds the record held reports the holder
+  and stops, and may take custody only by first closing the open claim. VERIFY names
+  the commit it was taken at, and a measurement carried out of the phase that produced
+  it is re-derived or restated as of that commit. The failure needs no second person:
+  one operator with two windows is two writers and one author, and every signal that
+  would otherwise expose the collision reports agreement. `FSE_STATE.md` is
+  correspondingly ruled a **two-write** file — claimed at VERIFY, released at VALIDATE
+  — rather than an end-of-session file, in both the root and the published template.
+- **Universal Standing Order 16 — Count Provenance.** A count written in prose either
+  points at the source holding the fact, or carries the session it was derived at and
+  states what it counts. Pointing is preferred: a roll that names its members has no
+  number to rot. The reporting-time companion to Planning Provenance.
+
+### Changed
+- **Universal Standing Order 14 gains a fourth clause.** Clauses 2 and 3 govern the
+  guard that cannot run or runs on nothing; they do not reach the guard that runs,
+  passes the known violation it was proven against, and is blind to the same construct
+  written in another form. A guard that must key on a name, a spelling, or source text
+  now states the form it cannot see and ships with a known violation written in that
+  form. Name-keying is not forbidden — forbidding it would be unsatisfiable; the
+  unstated blind spot is. Within the same order, `those last two clauses` became
+  `every clause after the first`, so the sentence names its members instead of
+  counting them and cannot rot as clauses are added.
+- Standing-order roll now reads 1…16, with 2 still withdrawn in place. 15 and 16 were
+  written in a single edit so no intermediate state published a numbering hole.
+- The warning baseline has one holder. It lives in `FSE_STATE.md`; `templates/FSE.md`
+  points at it rather than restating it, and the discovery checklists follow. This
+  resolves a contradiction the published templates already carried, in which two files
+  held the number and a third declared a different single source of truth.
+
+### Added (tooling — not a methodology-block change, listed because it is what
+satisfies USO 14 clause 4)
+- `tooling/blind-spot-proofs/prove.sh` — plants a known violation in all 31 blind
+  forms declared across `fse-doctor`, `secret-scan` and `block-parity`, asserts every
+  declared blind form stays silent and every paired control fires, and fails loudly
+  (exit 2) when it cannot run. Proving the declarations found two of them wrong: SQL
+  nested below `db/{Module}/` *is* collected, because a bash `case` glob matches `/`,
+  and a short secret on a keyword *is* blocked by B2 regardless of length. Both
+  declarations were narrowed to what the guards actually catch.
+
+Two new orders and one additive clause; nothing removed, no rule reversed, no existing
+conformance claim contradicted. Minor bump, consistent with 1.1.0, 1.2.0 and 1.3.0.
+
 ## [1.4.1] — 2026-07-27
 
 ### Removed
@@ -128,6 +177,7 @@ Dates are the release (tag) dates.
   Orders 1–11, Session Numbering & Artifact Lifecycle, and the Module Pattern
   (Context-Bounded Context).
 
+[1.5.0]: https://github.com/Joticle-Git/fse-core/releases/tag/v1.5.0
 [1.4.1]: https://github.com/Joticle-Git/fse-core/releases/tag/v1.4.1
 [1.4.0]: https://github.com/Joticle-Git/fse-core/releases/tag/v1.4.0
 [1.3.1]: https://github.com/Joticle-Git/fse-core/releases/tag/v1.3.1

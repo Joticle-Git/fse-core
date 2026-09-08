@@ -75,7 +75,7 @@ Close a gap by fixing it and removing the row. Large gaps graduate to `FSE_STATE
 - [x] AI tool configured to read foundation files at session start (`.claude/instructions.md`)
 - [x] Universal Standing Orders reviewed and acknowledged
 - [x] Project-Specific Standing Orders drafted in `FSE.md`
-- [x] Warning baseline recorded in `FSE.md` (N/A — no build) and mirrored in `FSE_STATE.md`
+- [x] Warning baseline recorded in `FSE_STATE.md` (N/A — no build); `FSE.md` points at it rather than restating it
 - [x] First session priorities recorded in `FSE_STATE.md`
 
 FSE self-hosting onboarding is complete.

@@ -80,7 +80,7 @@ Close a gap by fixing it and removing the row. Large gaps graduate to `FSE_STATE
 - [ ] AI tool configured to read foundation files at session start (e.g. `.claude/instructions.md`, `.cursorrules`)
 - [ ] Universal Standing Orders reviewed and acknowledged
 - [ ] Project-Specific Standing Orders drafted in `FSE.md`
-- [ ] Warning baseline recorded in `FSE.md` and mirrored in `FSE_STATE.md`
+- [ ] Warning baseline recorded in `FSE_STATE.md` (`FSE.md` points at it rather than restating it)
 - [ ] First session priorities recorded in `FSE_STATE.md`
 
 When every box is checked, FSE onboarding is complete.

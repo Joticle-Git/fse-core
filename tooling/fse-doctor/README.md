@@ -55,13 +55,23 @@ be reachable and **public** — holdings fetch unauthenticated.
 **Layer 3 — structural → FAIL.** Enforces the declared bindings against tracked
 files (build output and vendor trees are never scanned):
 
-| Rule | Check |
-|------|-------|
-| USO-01 | No `TODO` / `FIXME` / `NotImplementedException` markers |
-| USO-08 | No hard-coded hex / `rgb()` / raw `px` in `.css/.scss/.cshtml/.razor`. The file that *defines* the `css_prefix` tokens is exempt automatically |
-| USO-13 | Layout **A**: `db/{Module}/{NNN}_{verb}_{object}.sql`, verb ∈ `create,alter,seed,drop,fix,verify`; a flat `db/migrations/` under layout A is a mixed-layout violation. Layout **B**: `db/migrations/{NNN}_{topic}.sql` (plus `db/_meta/`) |
-| claims | Every file listed in `tier2_present` must actually exist |
-| bindings | `reference_seed_home` should resolve (**WARN** — a holding may have no standing seeds yet) |
+| Rule | Check | Blind spot |
+|------|-------|------------|
+| USO-01 | No `TODO` / `FIXME` / `NotImplementedException` markers | Keyed to those three spellings. Blind to any other marker (`HACK`, `XXX`, `NotSupportedException`), to a stub carrying no marker at all — an empty body, a bare `return null` — and to whole files: `.md`, `.txt`, and every path containing the substring `fse-doctor` or `secret-scan` are skipped before the scan |
+| USO-08 | No hard-coded hex / `rgb()` / raw `px` in `.css/.scss/.cshtml/.razor`. The file that *defines* the `css_prefix` tokens is exempt automatically | Keyed to four extensions and to a value-position match after `:`. Blind to visual literals in `.js/.ts/.jsx/.tsx/.vue` or any unlisted template type, and — because the token exemption is whole-file, not line-scoped — to *every* literal in an in-scope file that declares one token anywhere |
+| USO-13 | Layout **A**: `db/{Module}/{NNN}_{verb}_{object}.sql`, verb ∈ `create,alter,seed,drop,fix,verify`; a flat `db/migrations/` under layout A is a mixed-layout violation. Layout **B**: `db/migrations/{NNN}_{topic}.sql` (plus `db/_meta/`) | Keyed to filenames under `db/`. Blind to SQL held anywhere else, to file *contents* entirely, and to schema applied by an ORM or migration tool instead of a file — the case USO 13's first clause exists to forbid. Depth is **not** a blind spot: the collector's `case` globs match `/`, so scripts at any depth under `db/` are collected |
+| claims | Every file listed in `tier2_present` must actually exist | Keyed to the literal path string. Blind to a file that exists but is empty, stale, or a stub |
+| bindings | `reference_seed_home` should resolve (**WARN** — a holding may have no standing seeds yet) | Keyed to directory existence. Blind to an empty or abandoned seed home |
+
+The subject set is `git ls-files` minus build and vendor paths, so every layer above is
+blind to untracked files by construction.
+
+Blind spots are stated because USO 14 requires it: a guard that must key on a name, a
+spelling, or source text states the form it cannot see, and ships with a known violation
+written in that form. Those violations are planted and run by
+`tooling/blind-spot-proofs/prove.sh`, which asserts that every form declared blind here
+stays silent and that every paired control fires. A declaration contradicted by
+observation fails that script.
 
 ## Deviations suppress findings — but only if scoped
 
@@ -94,9 +104,11 @@ Globs support `*` (within a path segment), `**` (across segments), and `?`.
 
 ## Scope, honestly
 
-Only a minority of the 13 Universal Standing Orders are mechanically checkable.
-USO-01, USO-08 and USO-13 are; credentials (USO-07) are covered by
-`tooling/secret-scan`. The rest — "wait for explicit approval," provenance tagging,
-the Counter-Point Protocol — are process rules no linter can audit. fse-doctor
-moves *some* conformance auditing off human vigilance. It does not replace it, and
-a green run is not a claim that the session followed the protocol.
+Most Universal Standing Orders are not mechanically checkable. The ones that are appear
+in the Layer 3 table above — USO-01, USO-08, USO-13 — and credentials (USO-07) are
+covered by `tooling/secret-scan`. The full roll lives in fse-core's `FSE.md`; this file
+names members rather than a total, so it cannot fall out of step with the roll as it
+grows. The rest — "wait for explicit approval," provenance tagging, the Counter-Point
+Protocol — are process rules no linter can audit. fse-doctor moves *some* conformance
+auditing off human vigilance. It does not replace it, and a green run is not a claim
+that the session followed the protocol.

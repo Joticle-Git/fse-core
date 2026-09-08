@@ -57,6 +57,36 @@ lockfile hashes, and asset fingerprints that appear outside assignments.
 ≥ 4.5 bits/char, hex ≥ 3.0 bits/char, length ≥ 20) are reported but do **not**
 block a push on their own.
 
+## What this cannot see
+
+Every Layer 1 detector keys on a name, a spelling, or a literal shape, so each has a form
+it is blind to. USO 14 requires those forms be stated rather than discovered:
+
+- **B1 / B4 / B5 — provider prefixes.** Keyed to `AKIA|ASIA|AGPA|AIDA|AROA`, `ghp_` /
+  `gho_` / `ghu_` / `ghs_` / `ghr_` / `github_pat_`, and `xox[baprs]-`. Blind to every
+  credential from a provider not on that list, and to any of these three if its prefix
+  scheme changes.
+- **B2 / B6 — keyword-keyed assignment.** Keyed to the words `password`, `passwd`, `pwd`,
+  `secret`, `api_key`, `apikey`, `access_key`, `client_secret`, `auth_token`, `token`,
+  `credential`. Blind to a secret assigned to any other identifier — `conn`, `k`, `sig`, a
+  non-English word — and to one passed positionally or held in a list or map element.
+- **A2 / A3 — shape in value position.** Deliberately bound to a value position, and so
+  blind to the same shape as a bare token, inside a heredoc, or split across a line break.
+- **A4 / A5 — local literals.** Keyed to exact case-insensitive substrings from
+  `.fse-secrets-patterns`. Blind to anything not enumerated there, and to a rotated or
+  re-encoded form of an enumerated string.
+- **Layer 2 entropy.** Keyed to length ≥ 20 and 4.5 / 3.0 bits per character, and it only
+  ever warns. A short or low-entropy secret is still blocked when Layer 1 reaches it —
+  `password = "Tr0ub4dor"` is caught by B2 on the keyword alone. The blind form is a short,
+  low-entropy secret on an identifier outside the B2 keyword list, which no layer blocks.
+- **The carve-outs below** are by construction a list of forms Layer 1 will not report. A
+  real secret written to look like a placeholder passes.
+
+A known violation in each of these forms is planted and run by
+`tooling/blind-spot-proofs/prove.sh`, which asserts each form stays unblocked and that the
+B2 control still blocks. Stating the form is the first half of USO 14's requirement; that
+script is the second.
+
 ## Carve-outs (never treated as a secret)
 
 B2/B6 do not fire when the captured value is a non-secret, including:
