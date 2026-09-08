@@ -15,6 +15,30 @@ This project follows [Semantic Versioning](https://semver.org/):
 
 Dates are the release (tag) dates.
 
+## [1.6.0] — 2026-09-07
+
+### Changed
+- **Session Custody is wired into the protocol's step lists.** USO 15 shipped at
+  1.5.0 with nothing in the step lists to carry it, so a reader following VERIFY
+  step by step satisfied the order by accident or not at all. VERIFY gains three
+  steps — name the commit the session is taken at; establish custody; claim the
+  session identifier as the first change made to the record. The Session End
+  Protocol gains two — restate or re-derive measurements carried out of their
+  phase, and release custody by closing the claim and recording the outcome.
+- **A session that finds the record unheld now says so in words.** This is the one
+  genuinely new obligation. At 1.5.0 a session finding the record *held* had to
+  report the holder and stop, but nothing was required of a session finding it
+  free — so a custody check performed and not written was indistinguishable
+  afterward from a check skipped, which is what happened in the arc that wrote the
+  order. An unheld record is a finding to be stated, not a silence to be assumed.
+- `FSE_STATE.md`'s self-definition corrected in root and template: the second write
+  happens at session end, where the release step actually lives, not "at VALIDATE."
+
+No standing order is added, renumbered, or withdrawn; the roll stays 1…16 with 2
+withdrawn in place. Most of these steps carry obligations 1.5.0 already imposed, but
+the affirmative unheld statement and the explicit release are new artifacts a
+1.5.0-conformant session would not produce — additive, so a minor bump.
+
 ## [1.5.0] — 2026-09-07
 
 ### Added
@@ -177,6 +201,7 @@ conformance claim contradicted. Minor bump, consistent with 1.1.0, 1.2.0 and 1.3
   Orders 1–11, Session Numbering & Artifact Lifecycle, and the Module Pattern
   (Context-Bounded Context).
 
+[1.6.0]: https://github.com/Joticle-Git/fse-core/releases/tag/v1.6.0
 [1.5.0]: https://github.com/Joticle-Git/fse-core/releases/tag/v1.5.0
 [1.4.1]: https://github.com/Joticle-Git/fse-core/releases/tag/v1.4.1
 [1.4.0]: https://github.com/Joticle-Git/fse-core/releases/tag/v1.4.0

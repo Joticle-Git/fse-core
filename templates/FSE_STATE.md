@@ -1,6 +1,6 @@
 # FSE_STATE.md — Living Project State
 
-This file is written twice in every session: once at VERIFY, to claim the session identifier and mark the record held, and once at VALIDATE, to record what happened and release it. It is the single source of truth for where the project is right now — and for whether anyone is currently working on it.
+This file is written twice in every session: once at VERIFY, to claim the session identifier and mark the record held, and once at session end, to record what happened and release it. It is the single source of truth for where the project is right now — and for whether anyone is currently working on it.
 
 ## Identity
 

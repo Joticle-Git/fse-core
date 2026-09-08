@@ -13,11 +13,17 @@ Every FSE session follows four phases, in order. Skipping a phase is a protocol 
 ### 1. VERIFY
 At the start of every session, before doing anything else:
 
-1. Read `FSE.md`, `FSE_STATE.md`, and `FSE_DISCOVERY.md` in full.
-2. Read any Tier 2 files that exist (`FSE_POLICE.md`, `FSE_SCHEMA.md`, `FSE_UI.md`, `FSE_PACKAGES.md`, `PATTERNS.md`).
-3. Run the project's build/check command. Capture the current state.
-4. Confirm the working tree is clean (or note what is dirty and why).
-5. Report:
+1. Name the commit this session is taken at. Every check, count, and measurement below is as of that commit, and stays tied to it when carried into a later phase.
+2. Read `FSE.md`, `FSE_STATE.md`, and `FSE_DISCOVERY.md` in full.
+3. Read any Tier 2 files that exist (`FSE_POLICE.md`, `FSE_SCHEMA.md`, `FSE_UI.md`, `FSE_PACKAGES.md`, `PATTERNS.md`).
+4. Run the project's build/check command. Capture the current state.
+5. Confirm the working tree is clean (or note what is dirty and why).
+6. Establish custody, per Universal Standing Order 15. If a session claim is open, the record is held: name the holder and stop. It is taken only by closing that claim deliberately, never by working around it. If no claim is open, **say so in words** — an unheld record is a finding to be stated, not a silence to be assumed, and a check performed without being written is indistinguishable afterward from a check skipped.
+7. Claim the session identifier in `FSE_STATE.md`, marking the record held. This is the first change the session makes to the record; nothing else is written before it.
+8. Report:
+   - The commit this session is taken at
+   - Whether the record was held, and by what
+   - The session identifier claimed
    - Current build state (clean / warnings / errors)
    - Current priorities from `FSE_STATE.md`
    - Any blockers from the last session
@@ -87,8 +93,10 @@ Before ending any session:
    - What was built in this session
    - What the next session should start with
    - Any blockers the next session will hit
-4. If any lessons were learned this session, record them under Lessons Learned.
-5. If any technical debt was introduced deliberately, record it under Known Technical Debt.
+4. Restate or re-derive every measurement carried out of the phase that produced it, per Universal Standing Order 15. A figure taken in an earlier phase and repeated here carries the commit it was taken at, and says so plainly if this session's own work has since falsified it.
+5. If any lessons were learned this session, record them under Lessons Learned.
+6. If any technical debt was introduced deliberately, record it under Known Technical Debt.
+7. Release custody: close the session's claim in `FSE_STATE.md`, recording the outcome — success, partial, reverted, or stood down. Custody is released by this step, not by finishing the work. A session that ends without closing its claim leaves the record held, and the next session must close it deliberately before proceeding.
 
 ## FSE Document Ecosystem
 

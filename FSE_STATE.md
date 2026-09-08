@@ -1,11 +1,11 @@
 # FSE_STATE.md — Living Project State
 
-This file is written twice in every session: once at VERIFY, to claim the session identifier and mark the record held, and once at VALIDATE, to record what happened and release it. It is the single source of truth for where the project is right now — and for whether anyone is currently working on it.
+This file is written twice in every session: once at VERIFY, to claim the session identifier and mark the record held, and once at session end, to record what happened and release it. It is the single source of truth for where the project is right now — and for whether anyone is currently working on it.
 
 ## Identity
 
 - **Project:** fse-core — the FlowState Engineering methodology repository
-- **FSE Version:** 1.5.0
+- **FSE Version:** 1.6.0
 - **Last Updated:** 2026-09-07
 - **Last Session By:** Scott Michael Wilson
 
@@ -40,7 +40,7 @@ No decisions are currently open. The four SESSION_01 adoption decisions were mad
 ## Next Session Priorities
 
 1. **Close the vacuous-gate debt (USO 14, self-application).** Fix the methodology website's test step so it cannot pass without verifying anything, and audit the other holdings' gates for the same shape — empty subject set, skip-on-unreachable-dependency, silently non-matching filter. The standing order binds forward, but this estate's own known instance should not sit open.
-2. **Wire USO 15 into the VERIFY phase's numbered steps.** The order states that VERIFY names the commit it was taken at and that a session says whether the record is held; the protocol's step list does not yet say either, so a reader following VERIFY step by step would do neither. Deliberately scoped out of SESSION_14 by that arc's notification, and narrow enough to take on its own.
+2. **Encode Project-Specific Standing Order 2, or retire it deliberately.** The notification-before-implementation rule has now been breached by two consecutive sessions in the same way — SESSION_15 repeating it immediately after SESSION_14 recorded it. It exists only as prose and nothing in the session path executes it, which is the exact condition USO 14 names. Either wire a check that fails when a methodology-block edit lands without a notification committed ahead of it, or decide the rule no longer earns its place and withdraw it in the open. A rule breached twice running and left as prose is neither enforced nor honestly retired.
 3. **Pin-model USO promotion** (notification-gated, version event) — promote the pin/conformance model to a standing order via a filed notification. Both blockers are now cleared: fetch base resolved (SESSION_08) and fse-doctor built + schema validated (SESSION_09). Must inscribe: (a) fse-core stays **public** — holdings fetch rules unauthenticated over raw; (b) `tooling/fse-doctor/` is the enforcer, version-locked to the schema by the same pin.
 4. Wire fse-doctor as a gate in a pilot holding — add `FSE_CONFORMANCE.md` to one holding and run fse-doctor in CI or a `pre-push` hook (alongside `secret-scan`). Until a holding actually runs it, the model is validated but unadopted.
 5. Carry the stack-specific enforcement mechanics into fse-extensions (`dotnet/`) — architecture tests as build-time guards, and relational-fixture testing for retrying execution strategies. These are USO 14 bindings, not principles: they name a framework and a provider, so they belong in the stack extension, not in Core.
@@ -82,6 +82,18 @@ N/A — no build. The gate is documentation integrity.
    deferral would have put a rule in the constitution that its own author's tooling only half
    met, which is the failure USO 14 describes. Closing it in the same arc cost one more pass
    and produced `tooling/blind-spot-proofs/prove.sh`.
+6. **A rule shipped without a step is a rule nobody performs.** USO 15 shipped at v1.5.0
+   complete, argued, and self-applied — and the VERIFY step list said nothing about it, so
+   the only session bound by it satisfied two obligations of three and missed the one that
+   had no step. The gap was not in the rule's text; it was that nothing in the path of the
+   person doing the work mentioned it. When an order governs a phase, amend the phase in the
+   same arc, or the order's first reader is its author and its second reader is nobody.
+7. **A process rule breached twice running is unenforced, not unlucky.** Standing Order 2
+   asks for a notification before implementation. SESSION_14 breached it and recorded the
+   breach; SESSION_15 read that record and breached it the same way within the hour. Two
+   sessions is a mechanism problem, not a discipline problem — the rule sits in prose off the
+   session path, and every instruction sequence naturally starts with the work. This is USO
+   14 pointed at fse-core's own governance rather than at its code.
 
 ## Known Technical Debt
 
@@ -114,10 +126,28 @@ N/A — no build. The gate is documentation integrity.
 | SESSION_12 | 2026-07-26 | Retire four dead rules (USO 2, EXECUTE 1/2/4); close the rule-classification arc unimplemented — v1.3.1 → v1.4.0 | success | (no separate report — recorded inline under Session History) |
 | SESSION_13 | 2026-07-27 | Remove vestigial "overnight run" terminology note from the methodology block — v1.4.0 → v1.4.1 | success | (no separate report — recorded inline under Session History) |
 | SESSION_14 | 2026-09-07 | Inscribe USO 15 (Session Custody) + USO 16 (Count Provenance); add the blind-spot clause to USO 14 and prove every declared blind form — v1.4.1 → v1.5.0 | success | (no separate report — recorded inline under Session History) |
+| SESSION_15 | 2026-09-07 | Wire USO 15 into the VERIFY and Session End step lists; a session now states in words that the record is unheld — v1.5.0 → v1.6.0 | success | (no separate report — recorded inline under Session History) |
 
 ## Session History
 
 Most recent session first. Each entry is short — the diff tells the story of *what*; this log captures *why*.
+
+---
+
+### SESSION_15 — 2026-09-07 — Wire Session Custody into the step lists (v1.6.0)
+**Goal:** Close Next Session Priority 2 — put USO 15's obligations where a reader following the protocol will meet them.
+**Verified at:** commit `dacd6bf`. Working tree clean. **The record was not held** — the session log's last row read SESSION_14 `success`, no row carried an open claim, and the single `in progress` string in this file was SESSION_06 prose about an org transfer, not a claim. SESSION_15 was claimed before any other write. That sentence is the obligation SESSION_14 performed and did not write, and this is the first session to write it.
+**Done:**
+- **VERIFY gains three steps.** Name the commit the session is taken at, and tie every check and measurement below to it. Establish custody: if a claim is open, name the holder and stop; if none is open, say so in words. Claim the session identifier as the first change made to the record. The step order matters — the build check and the clean-tree check now run *before* the claim, because the claim itself dirties the tree.
+- **Session End Protocol gains two steps.** Restate or re-derive every measurement carried out of the phase that produced it, carrying the commit it was taken at. Release custody by closing the claim and recording the outcome — success, partial, reverted, or stood down. Custody is released by that step, not by finishing the work.
+- **`FSE_STATE.md`'s self-definition corrected**, root and template: the second write happens at session end, where the release step lives, not "at VALIDATE." SESSION_14 wrote "at VALIDATE" and the Session End Protocol is where the act actually belongs; leaving both would have had the file contradict the protocol it describes.
+- Applied identically to root and published template; block-parity byte-identical (289 lines). No standing order added, renumbered, or withdrawn — the roll stays 1…16. `VERSION` 1.5.0 → 1.6.0.
+
+**The affirmative unheld statement is the new obligation.** At 1.5.0 USO 15 obliged a session that finds the record *held* to report the holder and stop, and listed three satisfying artifacts, none of which was a statement about an unheld record. So a custody check performed and not written was indistinguishable afterward from a check skipped — which is exactly what SESSION_14 hit, and what it recorded as a commitment rather than a rule. A commitment in a session log binds nobody. This makes it a step.
+
+**Process note — Standing Order 2 deviation, second consecutive session.** That order requires a notification authored and committed before implementation. This session authored the block edit first and `docs/methodology/verify-custody-steps/NOTIFICATION-2026-09-07.md` afterward, repeating SESSION_14's breach immediately after reading SESSION_14's record of it. Commit order is preserved again; authoring order is not. Two consecutive identical breaches is a mechanism finding, not a discipline one, and it is filed as Next Session Priority 2: encode the rule or retire it in the open. Recording it twice and changing nothing would be the third failure.
+**Reasoning:** The version argument turns on one question — does this add an obligation, or only make an existing one findable? Most of it is wiring: naming the commit and claiming the identifier were already obliged by USO 15 at 1.5.0, and moving them into the step list changes discoverability, not requirement. On that reading alone this is a patch, with v1.3.1 as precedent. But the affirmative unheld statement and the explicit release are artifacts a 1.5.0-conformant session would not produce, and an added required artifact is an additive obligation. v1.1.0 is the closer precedent: it added USO 12 *and* amended the PLAN phase with new steps, on a minor bump. Nothing is removed or reversed, so not major.
+**Next:** Encode or retire Standing Order 2; close the vacuous-gate debt; pin-model USO promotion.
 
 ---
 
