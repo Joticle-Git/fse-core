@@ -127,6 +127,7 @@ N/A — no build. The gate is documentation integrity.
 | SESSION_13 | 2026-07-27 | Remove vestigial "overnight run" terminology note from the methodology block — v1.4.0 → v1.4.1 | success | (no separate report — recorded inline under Session History) |
 | SESSION_14 | 2026-09-07 | Inscribe USO 15 (Session Custody) + USO 16 (Count Provenance); add the blind-spot clause to USO 14 and prove every declared blind form — v1.4.1 → v1.5.0 | success | (no separate report — recorded inline under Session History) |
 | SESSION_15 | 2026-09-07 | Wire USO 15 into the VERIFY and Session End step lists; a session now states in words that the record is unheld — v1.5.0 → v1.6.0 | success | (no separate report — recorded inline under Session History) |
+| SESSION_16 | 2026-09-24 | *(claimed at VERIFY — record held; prior state read at `8f12145`)* Patch-debt cleanup: VERIFY + normative-rule inventory (read-only beyond this claim) | in progress | (no separate report — recorded inline under Session History) |
 
 ## Session History
 
