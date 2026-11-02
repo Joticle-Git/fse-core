@@ -5,7 +5,7 @@ This file is written twice in every session: once at VERIFY, to claim the sessio
 ## Identity
 
 - **Project:** fse-core — the FlowState Engineering methodology repository
-- **FSE Version:** 1.6.0
+- **FSE Version:** 1.7.0
 - **Last Updated:** 2026-11-01
 - **Last Session By:** Scott Michael Wilson
 
@@ -88,7 +88,14 @@ N/A — no build. The gate is documentation integrity.
    had no step. The gap was not in the rule's text; it was that nothing in the path of the
    person doing the work mentioned it. When an order governs a phase, amend the phase in the
    same arc, or the order's first reader is its author and its second reader is nobody.
-7. **A process rule breached twice running is unenforced, not unlucky.** Standing Order 2
+7. **A rule ages at the speed of the tooling it was written for.** USO 15 shipped in
+   September arguing its case as "one operator with two windows." Eight weeks later
+   forked subagents that inherit the conversation were on by default, and the order was
+   not wrong but under-specified — a delegated writer is a second writer with the same
+   author, branch and commit identity. Nothing about the rule decayed; the ground under
+   it moved. A methodology that governs AI-assisted work has to expect its newest rules
+   to age fastest, because they are the ones written closest to the moving edge.
+8. **A process rule breached twice running is unenforced, not unlucky.** Standing Order 2
    asks for a notification before implementation. SESSION_14 breached it and recorded the
    breach; SESSION_15 read that record and breached it the same way within the hour. Two
    sessions is a mechanism problem, not a discipline problem — the rule sits in prose off the
@@ -129,11 +136,33 @@ N/A — no build. The gate is documentation integrity.
 | SESSION_15 | 2026-09-07 | Wire USO 15 into the VERIFY and Session End step lists; a session now states in words that the record is unheld — v1.5.0 → v1.6.0 | success | (no separate report — recorded inline under Session History) |
 | SESSION_16 | 2026-09-24 | Patch-debt cleanup: VERIFY + normative-rule inventory across `FSE.md` and `.claude/instructions.md` (read-only beyond the claim) | success | (no separate report — recorded inline under Session History) |
 | SESSION_17 | 2026-11-01 | Fix three stale methodology-version restatements in `FSE.md` — pointers replace the numbers (USO 16 self-application; no version event) | success | (no separate report — recorded inline under Session History) |
-| SESSION_18 | 2026-11-01 | *(claimed at VERIFY — record held; taken at `63b496d`)* Extend USO 15 to delegated custody and bounded session span; correct the split-trigger rationale | in progress | (no separate report — recorded inline under Session History) |
+| SESSION_18 | 2026-11-01 | Extend USO 15 to delegated custody and bounded session span; correct the split-trigger rationale; add the stale-claim check — v1.6.0 → v1.7.0 | success | (no separate report — recorded inline under Session History) |
 
 ## Session History
 
 Most recent session first. Each entry is short — the diff tells the story of *what*; this log captures *why*.
+
+---
+
+### SESSION_18 — 2026-11-01 — Delegated custody and bounded session span (v1.7.0)
+**Verified at:** commit `63b496d`. Working tree clean, in sync with origin. **The record was not held** — SESSION_17 closed `success`, no row carried an open claim. SESSION_18 was claimed before any other write.
+**Done:**
+- **USO 15 gains two clauses; none rewritten.** *Delegated custody* — custody governs the accountable unit, not concurrency. Reads delegate freely; a delegated writer takes no custody of its own and writes under the holder's claim, and a write that cannot be traced to a holding session is unaccountable regardless of which agent made it. *Bounded span* — custody is released at a reviewable unit of work, not at the end of the agent's stamina; duration is not the measure, but a session whose output cannot be reviewed as one change has outgrown its claim.
+- **The satisfying-evidence sentence stopped counting itself.** It read "Satisfying evidence is three artifacts" — a bare count sitting in the constitution that defines USO 16, and one that the two new clauses would have falsified anyway. The number is gone and the roll names its members, the same instrument applied to USO 14's "those last two clauses" in SESSION_14.
+- **Split-trigger rationale corrected.** The ~15KB trigger justified itself on "context-window cost." At present context sizes that is false — the whole constitution is a rounding error against a 1M window. The trigger stays; its reason is now the one that still holds, that every session pays for every line it reads in tokens and in attention.
+- **`tooling/stale-claim/check-stale-claim.sh`** — the span clause's executable half, since a rule carried as prose is unenforced. Fails on a claim open past a threshold, and exits 2 rather than green on no repository, no state file, no session-log rows, or an unparseable date on an open claim.
+- Applied identically to root and published template; block-parity byte-identical (289 lines); roll unchanged at 1…16 with 2 withdrawn. `VERSION` 1.6.0 → 1.7.0.
+
+**Why these two shipped together.** They are one argument from two ends. Fan-out and long runs both threaten the same thing — that a write exists which no session answers for, or a unit of work exists too large to review. Splitting them into two arcs would have produced two half-statements of one principle.
+
+**Proven, not asserted.** The stale-claim check was replayed against the real historical violation — SESSION_16's row, claimed 2026-09-24 and open 39 days — and observed failing on it, then observed silent once that row carried an outcome. All five cannot-run paths exit 2. `prove.sh` now carries 35 declarations, up from 31.
+
+**Three of my own blind-spot declarations were wrong, and only running them found it.** I declared the guard blind to a scope cell containing a literal `|`; it is not, because the outcome is indexed from the right. I declared it blind to a `|` after the outcome column; it is not — that shifts the cell to an unrecognised word, which reads as open and fails loudly. I declared it blind to a malformed date; that exits 2. All three were corrected to what was observed, and the three forms that *are* blind — a claim that never became a row, an outcome cell taken at its word, and a claim open only in the committed state — are planted and run. This is the second arc in which written-down blind spots turned out to be wrong in the safe direction; reading the code is not a substitute for running it.
+
+**Process note — Standing Order 2 honoured.** `docs/methodology/delegated-custody/NOTIFICATION-2026-11-01.md` was authored **and committed before any implementation**, in commit `a5acedf`. SESSION_14 and SESSION_15 each breached that order and SESSION_15 ruled it should be encoded as a PLAN-phase gate. That encoding is still unbuilt, so this arc honoured the order by hand. A third consecutive breach would have retired the rule by practice rather than by decision.
+
+**Deliberately out of scope, each named in the notification:** an eval-discipline standing order; third-party tool and MCP provenance; declaring model and effort as reproducibility variables at VERIFY; and reopening the rule-classification question, whose cost calculus has changed now that instruction-auditing tooling exists. Four rule changes in one unreviewed session is the governance-in-a-rush that v1.4.0 rejected.
+**Next:** encode Standing Order 2 as a PLAN-phase gate; close the vacuous-gate debt; take the eval-discipline arc.
 
 ---
 

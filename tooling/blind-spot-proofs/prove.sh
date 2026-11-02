@@ -35,7 +35,8 @@ ROOT="$(git rev-parse --show-toplevel 2>/dev/null)" || {
 DOCTOR="$ROOT/tooling/fse-doctor/fse-doctor.sh"
 HOOK="$ROOT/tooling/secret-scan/pre-push.sh"
 PARITY="$ROOT/tooling/block-parity/check-block-parity.sh"
-for g in "$DOCTOR" "$HOOK" "$PARITY"; do
+STALE="$ROOT/tooling/stale-claim/check-stale-claim.sh"
+for g in "$DOCTOR" "$HOOK" "$PARITY" "$STALE"; do
   [[ -r "$g" ]] || { echo "prove: cannot read guard $g" >&2; exit 2; }
 done
 command -v git >/dev/null || { echo "prove: git unavailable" >&2; exit 2; }
@@ -181,6 +182,43 @@ fi
 
 blk "Never commit a broken build." "root text" > "$P/FSE.md"
 catch parity "a genuine divergence in the working tree"                 "$(parity)"
+
+# ---------------------------------------------------------------------------
+# stale-claim
+# ---------------------------------------------------------------------------
+echo "stale-claim"
+T="$WORK/claims"; mkdir -p "$T"
+OLDDAY="2026-09-01"
+
+printf '| SESSION_15 | 2026-09-07 | x | success | inline |
+
+### Session 16 claimed %s — in progress, record held.
+' "$OLDDAY" > "$T/prose.md"
+printf '| SESSION_99 | %s | unfinished really | success | inline |
+' "$OLDDAY" > "$T/lying.md"
+printf '| SESSION_99 | %s | x | in progress | inline |
+' "$OLDDAY" > "$T/control.md"
+
+claim() { bash "$STALE" --file "$1" >/dev/null 2>&1; [[ $? -eq 0 ]] && echo silent || echo fired; }
+
+blind claim "a claim that never became a row — prose, or simply unlogged" "$(claim "$T/prose.md")"
+blind claim "an outcome cell reading closed while the work is unfinished"      "$(claim "$T/lying.md")"
+
+R="$WORK/claimrepo"; mkdir -p "$R"
+( cd "$R" && git init -q . && git config user.email p@p && git config user.name p ) || exit 2
+printf '| SESSION_99 | %s | x | in progress | inline |
+' "$OLDDAY" > "$R/FSE_STATE.md"
+( cd "$R" && git add -A >/dev/null 2>&1 && git commit -qm committed >/dev/null 2>&1 )
+printf '| SESSION_99 | %s | x | success | inline |
+' "$OLDDAY" > "$R/FSE_STATE.md"
+if ( cd "$R" && git show HEAD:FSE_STATE.md 2>/dev/null | grep -q 'in progress' ); then
+  committed_state="$( cd "$R" && bash "$STALE" >/dev/null 2>&1; [[ $? -eq 0 ]] && echo silent || echo fired )"
+  blind claim "a claim open only in the committed state, not the working tree" "$committed_state"
+else
+  echo "prove: could not stage the committed-claim fixture" >&2; exit 2
+fi
+
+catch claim "a claim held past the threshold" "$(claim "$T/control.md")"
 
 # ---------------------------------------------------------------------------
 echo ""

@@ -15,6 +15,44 @@ This project follows [Semantic Versioning](https://semver.org/):
 
 Dates are the release (tag) dates.
 
+## [1.7.0] — 2026-11-01
+
+### Changed
+- **Universal Standing Order 15 gains delegated custody and bounded span.** The
+  order was written for one writer and argued its case as "one operator with two
+  windows." Forked subagents now inherit the conversation and run in the
+  background by default, several levels deep, orchestrated by the dozen — so a
+  delegated writer carries the same author, branch and commit identity as its
+  holder, which is the collision USO 15 names, arriving by default rather than by
+  operator error. Two clauses are added and none rewritten. **Delegated custody:**
+  custody governs the accountable unit, not concurrency; reads delegate freely, a
+  delegated writer takes no custody of its own and writes under the holder's
+  claim, and a write that cannot be traced to a holding session is unaccountable
+  regardless of which agent made it. **Bounded span:** custody is released at a
+  reviewable unit of work, not at the end of the agent's stamina — duration is not
+  the measure and a long run is not a violation, but a session whose output cannot
+  be reviewed as one change has outgrown its claim and should have been several.
+- **The satisfying-evidence list stops counting itself.** It opened "Satisfying
+  evidence is three artifacts" — a bare count inside the constitution that defines
+  USO 16. The number is gone; the roll names its members, and now also requires
+  attribution for every delegated write and a release at a reviewable unit.
+- **The Tier 2 split trigger keeps its threshold and loses its reason.** It
+  justified itself on "context-window cost," which is false at present context
+  sizes. Methodology files split because every session pays for every line it
+  reads, in tokens and in attention; the trigger was never about fitting.
+
+### Added (tooling — what satisfies the span clause)
+- `tooling/stale-claim/check-stale-claim.sh` — fails when a session claim has been
+  open past a threshold (default 7 days), and exits 2 rather than green when it
+  cannot run: no repository, no state file, no session-log rows, or an
+  unparseable date on an open claim. It is the check that would have caught this
+  repository's own 38-day hold, and it was proven by replaying exactly that row.
+  Its blind spots are declared and planted in `prove.sh`, now at 35 declarations.
+
+No standing order is added, renumbered or withdrawn; the roll stays 1…16 with 2
+withdrawn in place. Two additive obligations and a corrected rationale — nothing
+removed, no rule reversed. Minor bump.
+
 ## [1.6.0] — 2026-09-07
 
 ### Changed
@@ -201,6 +239,7 @@ conformance claim contradicted. Minor bump, consistent with 1.1.0, 1.2.0 and 1.3
   Orders 1–11, Session Numbering & Artifact Lifecycle, and the Module Pattern
   (Context-Bounded Context).
 
+[1.7.0]: https://github.com/Joticle-Git/fse-core/releases/tag/v1.7.0
 [1.6.0]: https://github.com/Joticle-Git/fse-core/releases/tag/v1.6.0
 [1.5.0]: https://github.com/Joticle-Git/fse-core/releases/tag/v1.5.0
 [1.4.1]: https://github.com/Joticle-Git/fse-core/releases/tag/v1.4.1

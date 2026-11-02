@@ -2,7 +2,7 @@
 
 **The constraint-based AI development methodology.**
 
-**FSE methodology version: 1.6.0**
+**FSE methodology version: 1.7.0**
 
 > Your AI assistant forgets everything between sessions. FSE makes it remember.
 
@@ -113,7 +113,7 @@ These apply to every FSE project regardless of stack. Stack-specific orders live
 12. Planning Provenance — tag every plan element Directed / Extrapolated / Inferred / Scaffold; surface inferences before building
 13. Query Artifact Discipline — schema changes are explicit versioned artifacts; queries are centralized and named; cross-boundary access is marked
 14. Executable Enforcement — invariants are encoded as checks that fail the build; a check that cannot run must fail loudly, never skip silently; guards are proven by watching them fail, and a guard keyed to a name states the form it cannot see and ships a known violation written in it
-15. Session Custody — one writer at a time; a session claims its identifier and takes the hold before any work, and VERIFY names the commit it was taken at
+15. Session Custody — one accountable holder at a time; a session claims its identifier and takes the hold before any work, VERIFY names the commit it was taken at, delegated agents write under the holder's claim, and custody is released at a reviewable unit of work rather than at the end of the agent's stamina
 16. Count Provenance — a count in prose points at the source holding the fact, or carries the session it was derived at and states what it counts
 
 Full text of every standing order is in [`templates/FSE.md`](templates/FSE.md). Release history is in [`CHANGELOG.md`](CHANGELOG.md).
@@ -222,6 +222,7 @@ fse-core/
     secret-scan/         ← pre-push secret scanner
     block-parity/        ← fails if FSE.md and templates/FSE.md diverge
     blind-spot-proofs/   ← plants a known violation in every declared blind form
+    stale-claim/         ← fails when a session claim is held past the threshold
   docs/                  ← methodology extension notifications & specs
     methodology/
   .github/               ← issue templates, PR template
