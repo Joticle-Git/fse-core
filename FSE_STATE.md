@@ -129,6 +129,7 @@ N/A — no build. The gate is documentation integrity.
 | SESSION_15 | 2026-09-07 | Wire USO 15 into the VERIFY and Session End step lists; a session now states in words that the record is unheld — v1.5.0 → v1.6.0 | success | (no separate report — recorded inline under Session History) |
 | SESSION_16 | 2026-09-24 | Patch-debt cleanup: VERIFY + normative-rule inventory across `FSE.md` and `.claude/instructions.md` (read-only beyond the claim) | success | (no separate report — recorded inline under Session History) |
 | SESSION_17 | 2026-11-01 | Fix three stale methodology-version restatements in `FSE.md` — pointers replace the numbers (USO 16 self-application; no version event) | success | (no separate report — recorded inline under Session History) |
+| SESSION_18 | 2026-11-01 | *(claimed at VERIFY — record held; taken at `63b496d`)* Extend USO 15 to delegated custody and bounded session span; correct the split-trigger rationale | in progress | (no separate report — recorded inline under Session History) |
 
 ## Session History
 
