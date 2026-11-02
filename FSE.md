@@ -309,7 +309,7 @@ Bedrock Authoring Guard: nothing below is ground truth until cleared.
 - **Status:** Production — public and published.
 - **Repository:** https://github.com/Joticle-Git/fse-core
 - **License:** Apache 2.0
-- **Methodology version:** 1.0.0 (tracked in `VERSION`; git tag `v1.0.0`)
+- **Methodology version:** held in `VERSION` and mirrored by a git tag; release history in `CHANGELOG.md`.
 
 ## Tech Stack
 
@@ -324,7 +324,7 @@ fse-core/
   FSE_DISCOVERY.md       ← initial self-hosting audit
   README.md              ← public methodology overview
   LICENSE                ← Apache 2.0
-  VERSION                ← methodology version (1.0.0)
+  VERSION                ← methodology version (the number lives here)
   CONTRIBUTING.md        ← contribution process
   CODE_OF_CONDUCT.md     ← Contributor Covenant
   SECURITY.md            ← disclosure policy
@@ -360,7 +360,7 @@ fse-core/
 - **Self-hosting.** fse-core runs under the methodology it publishes. Every change flows through the FSE session protocol (VERIFY → PLAN → EXECUTE → VALIDATE), the same protocol defined in the methodology block above.
 - **Session numbering.** Flat scheme (`SESSION_01`, `SESSION_02`, …). Adoption of self-hosting is `SESSION_01`.
 - **VALIDATE gate — documentation integrity.** There is no build. A change passes VALIDATE when: (1) all internal links and file paths in the changed documents resolve, and (2) the `FSE START … FSE END` methodology blocks (in `templates/` and in this root file) are unchanged unless the change is an explicit methodology version bump. This gate replaces the Self-Healing Build Loop for this repository.
-- **Versioning.** The methodology version lives in `VERSION` and is mirrored by a git tag (`v1.0.0`). A methodology change that alters the `FSE START … FSE END` block is a version event.
+- **Versioning.** The methodology version lives in `VERSION` and is mirrored by a git tag. A methodology change that alters the `FSE START … FSE END` block is a version event.
 - **Extension convention — notify before implement.** Extensions to FSE are opened by a notification artifact committed before any implementation. The live example is `docs/methodology/daoboard/NOTIFICATION-2026-05-17.md` (DAOBoard). The notification *is* the opening artifact of the extension arc; no code ships under a notification alone.
 - **Relationship to fse-extensions.** Stack-specific standing orders and methodology extensions (e.g. the .NET reference implementation, the `kpi` extension) live in the separate `Joticle/fse-extensions` repository, not here.
 

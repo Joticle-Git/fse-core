@@ -128,10 +128,25 @@ N/A — no build. The gate is documentation integrity.
 | SESSION_14 | 2026-09-07 | Inscribe USO 15 (Session Custody) + USO 16 (Count Provenance); add the blind-spot clause to USO 14 and prove every declared blind form — v1.4.1 → v1.5.0 | success | (no separate report — recorded inline under Session History) |
 | SESSION_15 | 2026-09-07 | Wire USO 15 into the VERIFY and Session End step lists; a session now states in words that the record is unheld — v1.5.0 → v1.6.0 | success | (no separate report — recorded inline under Session History) |
 | SESSION_16 | 2026-09-24 | Patch-debt cleanup: VERIFY + normative-rule inventory across `FSE.md` and `.claude/instructions.md` (read-only beyond the claim) | success | (no separate report — recorded inline under Session History) |
+| SESSION_17 | 2026-11-01 | Fix three stale methodology-version restatements in `FSE.md` — pointers replace the numbers (USO 16 self-application; no version event) | success | (no separate report — recorded inline under Session History) |
 
 ## Session History
 
 Most recent session first. Each entry is short — the diff tells the story of *what*; this log captures *why*.
+
+---
+
+### SESSION_17 — 2026-11-01 — Close the stale version restatements in `FSE.md` (no version event)
+**Verified at:** commit `de43a99`. Working tree clean. **The record was not held** — SESSION_16 had just closed `success` and no row carried an open claim. SESSION_17 was claimed before any other write.
+**Done:** `FSE.md` restated the methodology version in prose three times, and all three still read `1.0.0` — wrong since v1.1.0 and carried through six releases unnoticed. Each is now a pointer rather than a copy:
+- **L312, Project Identity** — `1.0.0 (tracked in VERSION; git tag v1.0.0)` → `held in VERSION and mirrored by a git tag; release history in CHANGELOG.md`.
+- **L327, Solution Structure** — `VERSION ← methodology version (1.0.0)` → `VERSION ← methodology version (the number lives here)`.
+- **L363, How fse-core Operates** — dropped the stale `(v1.0.0)` example; the sentence already names `VERSION` as the holder.
+No number was corrected to `1.6.0`. USO 16 prefers pointing over restating, and a corrected copy would have begun rotting again at the next release — the defect was the second copy, not the digit.
+**Scope guard:** all three lines sit below the `FSE END` marker at L292, in fse-core's project-specific section. No methodology-block text changed, block-parity remains byte-identical at 289 lines, and `VERSION` stays `1.6.0`. **Not a version event** under Project-Specific Standing Order 1, which makes only block edits version events. No notification was filed: Standing Order 2 governs methodology and extension *changes*, and this alters no rule — the same reading SESSION_13 applied.
+**VALIDATE:** documentation-integrity gate. Both paths named by the rewritten lines resolve (`VERSION`, `CHANGELOG.md`); block parity 289 lines identical; `tooling/blind-spot-proofs/prove.sh` green at 31/31.
+**Related, deliberately not taken:** `templates/FSE_STATE.md:8` ships `- **FSE Version:** 1.0.0` as a literal default rather than a bracketed placeholder, so every adopter starts with a wrong version line. That is a published-template defect, not one of the three lines in scope, and expanding into it would be the silent scope creep USO 4 forbids. Recorded here for a later session.
+**Next:** close the vacuous-gate debt; encode or retire Standing Order 2; fix the `templates/FSE_STATE.md` version default.
 
 ---
 
