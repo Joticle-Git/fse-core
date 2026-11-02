@@ -6,7 +6,7 @@ This file is written twice in every session: once at VERIFY, to claim the sessio
 
 - **Project:** fse-core — the FlowState Engineering methodology repository
 - **FSE Version:** 1.6.0
-- **Last Updated:** 2026-09-07
+- **Last Updated:** 2026-11-01
 - **Last Session By:** Scott Michael Wilson
 
 ## Build State
@@ -127,11 +127,26 @@ N/A — no build. The gate is documentation integrity.
 | SESSION_13 | 2026-07-27 | Remove vestigial "overnight run" terminology note from the methodology block — v1.4.0 → v1.4.1 | success | (no separate report — recorded inline under Session History) |
 | SESSION_14 | 2026-09-07 | Inscribe USO 15 (Session Custody) + USO 16 (Count Provenance); add the blind-spot clause to USO 14 and prove every declared blind form — v1.4.1 → v1.5.0 | success | (no separate report — recorded inline under Session History) |
 | SESSION_15 | 2026-09-07 | Wire USO 15 into the VERIFY and Session End step lists; a session now states in words that the record is unheld — v1.5.0 → v1.6.0 | success | (no separate report — recorded inline under Session History) |
-| SESSION_16 | 2026-09-24 | *(claimed at VERIFY — record held; prior state read at `8f12145`)* Patch-debt cleanup: VERIFY + normative-rule inventory (read-only beyond this claim) | in progress | (no separate report — recorded inline under Session History) |
+| SESSION_16 | 2026-09-24 | Patch-debt cleanup: VERIFY + normative-rule inventory across `FSE.md` and `.claude/instructions.md` (read-only beyond the claim) | success | (no separate report — recorded inline under Session History) |
 
 ## Session History
 
 Most recent session first. Each entry is short — the diff tells the story of *what*; this log captures *why*.
+
+---
+
+### SESSION_16 — 2026-09-24 — Patch-debt VERIFY + normative-rule inventory (no version event)
+**Verified at:** commit `8f12145`. Working tree clean. **The record was not held** — the session log's last row read SESSION_15 `success`, and the only `in progress` strings in this file were prose, not claims. SESSION_16 was claimed before any other write, at commit `4816cd7`.
+**Done:**
+- Inventoried every normative line in `FSE.md` and `.claude/instructions.md` against the criterion MUST / NEVER / ALWAYS / "no X" / numbered rule, with section, line, verbatim text, existing tag, and duplicate-of locations.
+- Confirmed **no rule-classification section exists** in `FSE.md` or `templates/FSE.md`. There is no INVARIANT class, no COMPENSATING class, and no demotion rules. The six matches for those words are USO 14 prose, the Module Pattern's `### Structural Invariants` heading, and a `MODULE.md` content bullet — none of them a classification scheme. Corroborated by `docs/methodology/rule-classification/RESOLUTION-2026-07-26.md`, which records the taxonomy being rejected as overhead in the v1.4.0 arc.
+- Grouped the duplicates and measured parity between `FSE.md` and `templates/FSE.md`.
+**Measurements, all derived at `4816cd7` (USO 15, carried out of their phase):** 73 normative lines in `FSE.md` of 376 total, 67 of them inside the methodology block and 6 below it; 3 in `.claude/instructions.md` of 8 total, none of which match the stated keyword criterion; 76 inventoried in total; 18 semantic duplicate groups, excluding the 67 automatic `FSE.md:N` ↔ `templates/FSE.md:N` mirror pairs; 0 parity-drift lines of 289 block lines compared; 0 of 76 rows carrying any existing tag, because no tagging scheme exists.
+**Stated limit on the 73:** the criterion is keyword-based and under-captures. A second pass found 13 further obligation-bearing lines in `FSE.md` carrying none of those keywords, and that pass is itself keyword-based and not exhaustive — `FSE.md:43` is normative and was caught by neither. The 73 is a floor under the stated criterion, not a total of normative content.
+**Scope guard:** read-only. The only write was the claim itself. No rule text, no template, no tooling, and no `VERSION` change; no version event.
+**Finding carried forward:** `FSE.md` restates the methodology version in prose at lines 312, 327 and 363, and all three still read `1.0.0` — wrong since v1.1.0 and unnoticed across six releases. It is a USO 16 breach sitting in the file that defines USO 16. Closed in SESSION_17.
+**Custody note:** this claim was left open for 38 days between the inventory and this close. Nothing else touched the repository in that window, so no collision occurred, but a claim held that long is the condition USO 15 describes rather than an edge case — the next session would have had to close it deliberately before any work.
+**Next:** fix the three stale version lines; close the vacuous-gate debt; encode or retire Standing Order 2.
 
 ---
 
