@@ -137,6 +137,7 @@ N/A — no build. The gate is documentation integrity.
 | SESSION_16 | 2026-09-24 | Patch-debt cleanup: VERIFY + normative-rule inventory across `FSE.md` and `.claude/instructions.md` (read-only beyond the claim) | success | (no separate report — recorded inline under Session History) |
 | SESSION_17 | 2026-11-01 | Fix three stale methodology-version restatements in `FSE.md` — pointers replace the numbers (USO 16 self-application; no version event) | success | (no separate report — recorded inline under Session History) |
 | SESSION_18 | 2026-11-01 | Extend USO 15 to delegated custody and bounded session span; correct the split-trigger rationale; add the stale-claim check — v1.6.0 → v1.7.0 | success | (no separate report — recorded inline under Session History) |
+| SESSION_19 | 2026-11-13 | *(claimed at VERIFY — record held; taken at `ce875d1`)* Encode the gating-artifact rule as a PLAN step; add the notification-gate check | in progress | (no separate report — recorded inline under Session History) |
 
 ## Session History
 
