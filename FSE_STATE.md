@@ -138,6 +138,7 @@ N/A — no build. The gate is documentation integrity.
 | SESSION_17 | 2026-11-01 | Fix three stale methodology-version restatements in `FSE.md` — pointers replace the numbers (USO 16 self-application; no version event) | success | (no separate report — recorded inline under Session History) |
 | SESSION_18 | 2026-11-01 | Extend USO 15 to delegated custody and bounded session span; correct the split-trigger rationale; add the stale-claim check — v1.6.0 → v1.7.0 | success | (no separate report — recorded inline under Session History) |
 | SESSION_19 | 2026-11-13 | Build the notification-gate check; surface that Standing Order 2 is stricter than seven months of practice. Arc open — PLAN step held pending a scope ruling | partial | (no separate report — recorded inline under Session History) |
+| SESSION_20 | 2026-12-30 | *(claimed at VERIFY — record held; taken at `21cd398`)* Run Provenance: record the model, mode and tool surface a session ran under | in progress | (no separate report — recorded inline under Session History) |
 
 ## Session History
 
