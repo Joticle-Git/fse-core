@@ -50,6 +50,16 @@ Before any build begins, list every **Inferred (I)** element below as a separate
 
 *None.*
 
+## Run Provenance
+
+Per Universal Standing Order 17, every session entry names the run it happened under, alongside the commit VERIFY named. One line per entry:
+
+```
+**Run:** model `<model-id>` · mode `<effort or mode>` · substitution: none observed
+```
+
+Where the platform may swap a model or change a mode mid-session, say which happened — `substitution: fell back to <model-id>` — and where the session has no way to tell, say that instead: `substitution: undetectable — nothing in this session reports one`. The third case is not a failure to comply. It is the honest answer when the runtime does not expose the fact, and writing it is what keeps a silence from reading like a clean result.
+
 ## Next Session Priorities
 
 Ordered list. The next session starts at the top.

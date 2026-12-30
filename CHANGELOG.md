@@ -15,6 +15,41 @@ This project follows [Semantic Versioning](https://semver.org/):
 
 Dates are the release (tag) dates.
 
+## [1.8.0] — 2026-12-30
+
+### Added
+- **Universal Standing Order 17 — Run Provenance.** USO 15 makes a session name
+  the commit it was taken at so a measurement can be re-derived. The commit is
+  half the inputs: the model and the mode a session ran under are the other
+  half, and a methodology that names one and not the other has named the cheaper
+  half of the pair. Where the platform may substitute a model or change a mode
+  mid-session, the record states whether it did — and a session that cannot tell
+  says so plainly, because a check performed and not written is indistinguishable
+  afterward from a check skipped. The clause is deliberately satisfiable: it does
+  not require preventing substitution, which a session cannot, or detecting it,
+  which it often cannot either, only an honest record of which is the case.
+- `tooling/run-provenance/check-run-provenance.sh` — fails a session entry that
+  does not name its run, and exits 2 rather than green when it cannot run or
+  when nothing is in scope.
+
+**Why now.** Automatic model switching is ordinary across vendors; a classifier
+or a staged rollout can swap a model mid-session, and a session's own identity
+line may keep naming the model it started as — so the running session is not
+merely unaware of the substitution, it is misinformed about what it is. That is
+a blind spot of exactly the kind USO 14 names, sitting in the runtime rather than
+in a guard. No vendor is named in the order: the runtime moves everywhere, and an
+order naming the supplier of the month dates itself the way the Tier 2 split
+trigger's context-window rationale did.
+
+**The honest limit, stated in the order and in the check.** This buys disclosure,
+not accuracy. The check reads the record, never the runtime: a session that
+writes "no substitution" while it was in fact swapped passes, and no check
+running inside that session could do better, because the session is the thing
+being misinformed.
+
+Additive; nothing removed, no rule reversed. The roll becomes 1…17 with 2 still
+withdrawn in place. Minor bump.
+
 ## [1.7.0] — 2026-11-01
 
 ### Changed
@@ -239,6 +274,7 @@ conformance claim contradicted. Minor bump, consistent with 1.1.0, 1.2.0 and 1.3
   Orders 1–11, Session Numbering & Artifact Lifecycle, and the Module Pattern
   (Context-Bounded Context).
 
+[1.8.0]: https://github.com/Joticle-Git/fse-core/releases/tag/v1.8.0
 [1.7.0]: https://github.com/Joticle-Git/fse-core/releases/tag/v1.7.0
 [1.6.0]: https://github.com/Joticle-Git/fse-core/releases/tag/v1.6.0
 [1.5.0]: https://github.com/Joticle-Git/fse-core/releases/tag/v1.5.0

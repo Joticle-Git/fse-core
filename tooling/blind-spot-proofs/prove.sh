@@ -36,7 +36,8 @@ DOCTOR="$ROOT/tooling/fse-doctor/fse-doctor.sh"
 HOOK="$ROOT/tooling/secret-scan/pre-push.sh"
 PARITY="$ROOT/tooling/block-parity/check-block-parity.sh"
 STALE="$ROOT/tooling/stale-claim/check-stale-claim.sh"
-for g in "$DOCTOR" "$HOOK" "$PARITY" "$STALE"; do
+RUNPROV="$ROOT/tooling/run-provenance/check-run-provenance.sh"
+for g in "$DOCTOR" "$HOOK" "$PARITY" "$STALE" "$RUNPROV"; do
   [[ -r "$g" ]] || { echo "prove: cannot read guard $g" >&2; exit 2; }
 done
 command -v git >/dev/null || { echo "prove: git unavailable" >&2; exit 2; }
@@ -219,6 +220,25 @@ else
 fi
 
 catch claim "a claim held past the threshold" "$(claim "$T/control.md")"
+
+# ---------------------------------------------------------------------------
+# run-provenance
+# ---------------------------------------------------------------------------
+echo "run-provenance"
+V="$WORK/runprov"; mkdir -p "$V"
+rp() { bash "$RUNPROV" --file "$1" >/dev/null 2>&1; [[ $? -eq 0 ]] && echo silent || echo fired; }
+
+printf '### SESSION_20 \u2014 x\n**Run:** model substitution:\n'                       > "$V/empty.md"
+printf '### SESSION_20 \u2014 x\n**Run:** model `a` substitution: none\n### Session 2A \u2014 y\nno run line\n' > "$V/mixed.md"
+printf '### SESSION_20 \u2014 x\n**Run:** model `a` substitution: none\n**Run:** model `b` substitution: fell back\n' > "$V/second.md"
+printf '### SESSION_20 \u2014 x\nran on model opus and nothing reported a substitution\n' > "$V/prose.md"
+printf '### SESSION_20 \u2014 x\nbody with no run line\n'                              > "$V/none.md"
+
+blind runprov "a run line whose markers are present but empty"                "$(rp "$V/empty.md")"
+blind runprov "a hierarchical entry sitting alongside SESSION_NN entries"     "$(rp "$V/mixed.md")"
+blind runprov "a second, contradictory run line in the same entry"            "$(rp "$V/second.md")"
+catch runprov "provenance written in prose without the marker"                "$(rp "$V/prose.md")"
+catch runprov "an entry in scope with no run line at all"                     "$(rp "$V/none.md")"
 
 # ---------------------------------------------------------------------------
 echo ""

@@ -5,7 +5,7 @@ This file is written twice in every session: once at VERIFY, to claim the sessio
 ## Identity
 
 - **Project:** fse-core — the FlowState Engineering methodology repository
-- **FSE Version:** 1.7.0
+- **FSE Version:** 1.8.0
 - **Last Updated:** 2026-12-30
 - **Last Session By:** Scott Michael Wilson
 
@@ -138,11 +138,33 @@ N/A — no build. The gate is documentation integrity.
 | SESSION_17 | 2026-11-01 | Fix three stale methodology-version restatements in `FSE.md` — pointers replace the numbers (USO 16 self-application; no version event) | success | (no separate report — recorded inline under Session History) |
 | SESSION_18 | 2026-11-01 | Extend USO 15 to delegated custody and bounded session span; correct the split-trigger rationale; add the stale-claim check — v1.6.0 → v1.7.0 | success | (no separate report — recorded inline under Session History) |
 | SESSION_19 | 2026-11-13 | Build the notification-gate check; surface that Standing Order 2 is stricter than seven months of practice. Arc open — PLAN step held pending a scope ruling | partial | (no separate report — recorded inline under Session History) |
-| SESSION_20 | 2026-12-30 | *(claimed at VERIFY — record held; taken at `21cd398`)* Run Provenance: record the model, mode and tool surface a session ran under | in progress | (no separate report — recorded inline under Session History) |
+| SESSION_20 | 2026-12-30 | Promote Run Provenance to USO 17; add the run-provenance check — v1.7.0 → v1.8.0 | success | (no separate report — recorded inline under Session History) |
 
 ## Session History
 
 Most recent session first. Each entry is short — the diff tells the story of *what*; this log captures *why*.
+
+---
+
+### SESSION_20 — 2026-12-30 — Run Provenance becomes USO 17 (v1.8.0)
+**Verified at:** commit `21cd398`. Tree clean, in sync. **The record was not held** — SESSION_19 closed `partial`, no row carried an open claim. SESSION_20 claimed before any other write.
+**Run:** model `claude-opus-5`, as named by the session environment · mode/effort: not exposed to the session · substitution: **undetectable** — nothing available to this session would report one. That is the second clause's third case, written by the first session the clause binds.
+**Done:**
+- **USO 17 — Run Provenance.** A session records the conditions it ran under, not only the code it ran against. The model and the mode are inputs to the result in the same sense the code is. Where the platform may substitute either mid-session, the record says whether it did; a session that cannot tell says so.
+- **`tooling/run-provenance/check-run-provenance.sh`** — fails a session entry at or after the floor that does not name its run, and exits 2 rather than green on no repository, no state file, no session entries, or nothing in scope.
+- Adopter block added to `templates/FSE_STATE.md` so downstream projects inherit the line rather than invent a format.
+- Applied identically to root and published template; block-parity byte-identical (291 lines); roll 1…17 with 2 withdrawn. `VERSION` 1.7.0 → 1.8.0.
+
+**Why this arc, and why now.** The November review named model and effort as unnamed reproducibility variables and deferred the arc for want of evidence. The evidence arrived in December. The vendor's own support documentation states that automatic model switching is on by default and that safety classifiers cause mid-conversation fallback to an earlier model; its own public issue tracker carries reports that the switch is unannounced, persists for the session, overrides an explicitly pinned model, and leaves the session's identity line still naming the model it started as. A session in that state is not merely unaware it was substituted — it is misinformed about what it is, which is a USO 14 blind spot living in the runtime rather than in a guard.
+
+**No vendor is named in the order.** The runtime moves everywhere — routing, fallback, staged rollouts and flags are ordinary across suppliers. An order naming the supplier of the month dates itself the way the Tier 2 split trigger's context-window rationale did, and that correction cost a session in SESSION_18.
+
+**The honest limit, written into both the order and the guard.** This buys disclosure, not accuracy. The check reads the record and never the runtime: a session that writes "no substitution" while it was in fact swapped passes, and no check running inside that session could do better, because the session is the thing being misinformed. Saying that in the guard's own header is the USO 14 clause-4 obligation applied to a limit that cannot be engineered away.
+
+**Verification of the December claims, before any of it reached the record.** The operator supplied a search-tool summary of the month's controversies. Its spine checked out against independent reporting — the desktop device-inspection module, its removal, and the vendor's own acknowledgement. Three of its specifics did not: the headline query count came from an offline test harness and described capability rather than live collection, the only published live capture was an order of magnitude smaller, and a claim of input-device telemetry appears in no confirmed field list. None of the unverified material entered the methodology, and the order that shipped rests on vendor documentation and a public issue tracker rather than on boycott coverage.
+
+**Deliberately out of scope,** named in the notification rather than scheduled: the trust surface of the toolchain itself — what the tools a session runs can do on the operator's machine, as distinct from what the session asks of them. December produced a live instance, and it deserves its own arc and its own evidence rather than being folded in because it arrived in the same week.
+**Next:** rule SESSION_19's open question on the notification gate's scope; take the toolchain-trust arc; close the vacuous-gate debt.
 
 ---
 
