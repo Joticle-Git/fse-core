@@ -140,6 +140,7 @@ N/A — no build. The gate is documentation integrity.
 | SESSION_19 | 2026-11-13 | Build the notification-gate check; surface that Standing Order 2 is stricter than seven months of practice. Arc open — PLAN step held pending a scope ruling | partial | (no separate report — recorded inline under Session History) |
 | SESSION_20 | 2026-12-30 | Promote Run Provenance to USO 17; add the run-provenance check — v1.7.0 → v1.8.0 | success | (no separate report — recorded inline under Session History) |
 | SESSION_21 | 2026-12-30 | Promote Untrusted Input Quarantine to USO 18; add `templates/FSE_MCP.md` and the mcp-audit check — v1.8.0 → v1.9.0 | success | (no separate report — recorded inline under Session History) |
+| SESSION_22 | 2026-12-30 | *(claimed at VERIFY — record held; taken at `b4a8056`)* Protocol hooks: read-surface hygiene at VERIFY, blast-radius declaration at PLAN, context-fence | in progress | (no separate report — recorded inline under Session History) |
 
 ## Session History
 
