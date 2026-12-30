@@ -37,7 +37,8 @@ HOOK="$ROOT/tooling/secret-scan/pre-push.sh"
 PARITY="$ROOT/tooling/block-parity/check-block-parity.sh"
 STALE="$ROOT/tooling/stale-claim/check-stale-claim.sh"
 RUNPROV="$ROOT/tooling/run-provenance/check-run-provenance.sh"
-for g in "$DOCTOR" "$HOOK" "$PARITY" "$STALE" "$RUNPROV"; do
+MCPAUDIT="$ROOT/tooling/mcp-audit/check-mcp-audit.sh"
+for g in "$DOCTOR" "$HOOK" "$PARITY" "$STALE" "$RUNPROV" "$MCPAUDIT"; do
   [[ -r "$g" ]] || { echo "prove: cannot read guard $g" >&2; exit 2; }
 done
 command -v git >/dev/null || { echo "prove: git unavailable" >&2; exit 2; }
@@ -50,6 +51,11 @@ ok()   { pass=$((pass+1));   printf '  ok    %-6s %s\n' "$1" "$2"; }
 bad()  { failed=$((failed+1)); printf '  FAIL  %-6s %s\n' "$1" "$2" >&2; }
 blind(){ if [[ "$3" == "silent" ]]; then ok "$1" "blind: $2"; else bad "$1" "DECLARED BLIND BUT FIRED — narrow the declaration: $2"; fi; }
 catch(){ if [[ "$3" == "fired"  ]]; then ok "$1" "control: $2"; else bad "$1" "CONTROL DID NOT FIRE — the guard is not running: $2"; fi; }
+# A guard proven only on violations can fire for the wrong reason. mcp-audit did:
+# a parser bug invented a phantom connector and a counting bug hid a real one, and
+# each masked the other until a known-good input was run through. clean() asserts
+# that correct input passes, which is the case that separates the two.
+clean(){ if [[ "$3" == "silent" ]]; then ok "$1" "clean: $2"; else bad "$1" "CORRECT INPUT REJECTED — the guard fires on a valid case: $2"; fi; }
 
 # ---------------------------------------------------------------------------
 # fse-doctor
@@ -239,6 +245,38 @@ blind runprov "a hierarchical entry sitting alongside SESSION_NN entries"     "$
 blind runprov "a second, contradictory run line in the same entry"            "$(rp "$V/second.md")"
 catch runprov "provenance written in prose without the marker"                "$(rp "$V/prose.md")"
 catch runprov "an entry in scope with no run line at all"                     "$(rp "$V/none.md")"
+
+# ---------------------------------------------------------------------------
+# mcp-audit
+# ---------------------------------------------------------------------------
+echo "mcp-audit"
+M="$WORK/mcp"
+mkcfg() { mkdir -p "$M/$1"; printf '%s\n' '{' '  "mcpServers": {' '    "example-fs": { "command": "node" }' '  }' '}' > "$M/$1/.mcp.json"; }
+mkreg() { printf '%s\n' '```yaml' 'mcp_schema: 1' 'servers:' "  - name: $2" '    transport: stdio' > "$M/$1/FSE_MCP.md"
+          [[ -n "$3" ]] && printf '%s\n' "    pin: \"$3\"" >> "$M/$1/FSE_MCP.md"
+          printf '%s\n' '```' >> "$M/$1/FSE_MCP.md"; }
+mcp() { bash "$MCPAUDIT" --root "$M/$1" >/dev/null 2>&1; [[ $? -eq 0 ]] && echo silent || echo fired; }
+
+mkdir -p "$M/b1"
+printf '%s\n' '{"mcpServers":{"ghost":{"command":"x"}}}' > "$M/b1/.mcp.json"
+mkreg b1 "something-else" "2.0.0"
+blind mcp "a connector declared in single-line JSON"            "$(mcp b1)"
+
+mkdir -p "$M/b2"
+printf '%s\n' '{' '  "mcpServers": {}' '}' > "$M/b2/.mcp.json"
+printf '%s\n' '{' '  "mcpServers": {' '    "offsite": { "command": "z" }' '  }' '}' > "$M/b2/external-client.json"
+mkreg b2 "something-else" "2.0.0"
+blind mcp "a client config outside the default set, unnamed"    "$(mcp b2)"
+
+mkcfg c2; mkreg c2 "something-else" "2.0.0"
+catch mcp "a connector enabled and absent from the registry"    "$(mcp c2)"
+mkcfg c3; mkreg c3 "example-fs" ""
+catch mcp "a connector registered without a pin"                "$(mcp c3)"
+mkcfg c4; mkreg c4 "example-fs" "latest"
+catch mcp "a connector pinned to a floating ref"                "$(mcp c4)"
+
+mkcfg ok; mkreg ok "example-fs" "1.4.2"
+clean mcp "a connector registered and pinned"                   "$(mcp ok)"
 
 # ---------------------------------------------------------------------------
 echo ""
