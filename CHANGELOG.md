@@ -15,6 +15,48 @@ This project follows [Semantic Versioning](https://semver.org/):
 
 Dates are the release (tag) dates.
 
+## [1.12.0] — 2026-12-30
+
+### Added
+- **Counter-Point triggers 2 and 3 — refusal and substitution.** The protocol had
+  one trigger: three failed attempts in the self-healing build loop. Every part
+  of it assumed the agent was *trying and failing*, and it detected the loop by
+  counting failures. A **refusal** attempts nothing, so nothing fails and the
+  counter never advances. A **substitution** can succeed on the first attempt,
+  which is the harder case, because success is what stops anyone looking. Both
+  are the same event as the loop — the session has stopped executing the approved
+  plan — so both enter the same stop-and-report machinery rather than becoming a
+  standing order whose remedy would be "invoke Counter-Point".
+- A refusal and a substitution are resolved by the operator, not by the session.
+  A session deciding for itself that its substitution was an improvement is the
+  failure, not the remedy.
+
+### Notes
+- Additive. No standing order is added, altered, renumbered or withdrawn; the
+  roll stays 1–19 with order 2 withdrawn in place. The existing trigger keeps its
+  wording and becomes trigger 1; the four response steps are unchanged and now
+  serve all three.
+- **Why this was not already covered.** USO 4 forbids changing anything outside
+  the current task scope; EXECUTE step 2 forbids changing code outside the agreed
+  scope. Both govern *expansion* — implicit refactors, "while I'm here" tweaks.
+  EXECUTE step 1 requires stopping when a piece is *unknown*, which is not the
+  same as declined. PLAN step 3, from 1.10.0, establishes that an approval covers
+  what was declared, which governs the declaration and not divergence from it. The
+  methodology forbade doing more than was approved, comprehensively, and said
+  nothing whatever about doing less. A session that quietly did less passed every
+  rule in the roll.
+- **What cannot count as evidence.** The natural evidence is a session confirming
+  it refused nothing and substituted nothing. USO 18 rules that out and USO 19
+  already applied the same reasoning to confinement: a statement reading
+  identically whether or not it is true is not evidence, and the session with
+  something to report is the one with a motive to write the reassuring sentence.
+  The artifact is the divergence, never its absence.
+- Ships with `tooling/counter-point`, which requires a `**Diverged:**` line in the
+  history entry of any session that did not close clean. Its limit is declared
+  rather than papered over: it cannot detect an *undeclared* divergence, because
+  the record is written by the session that diverged. That limit is why the
+  triggers are addressed to the session's conduct rather than to a gate.
+
 ## [1.11.0] — 2026-12-30
 
 ### Added

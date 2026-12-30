@@ -77,14 +77,20 @@ Attempt 3: build → if clean, done. If broken, STOP.
 
 ## Counter-Point Protocol
 
-When the self-healing build loop hits three failed attempts:
+Counter-Point is entered on any of three triggers:
+
+1. **The loop.** The self-healing build loop hits three failed attempts.
+2. **A refusal.** The session declines part of an approved plan — any part, for any reason. Nothing is attempted, so nothing fails, and the loop's counter never advances.
+3. **A substitution.** The session is about to do something materially different from what was approved: another approach, another value, another dependency. This one can succeed on the first attempt, which is the harder case, because success is what stops anyone looking.
+
+On any trigger:
 
 1. Stop.
-2. Do not try another fix in the same direction. The reasoning that produced the last three attempts is the reasoning that is failing — trust that signal.
-3. Report the full context: the error, each attempt, and why each attempt was made.
-4. Switch approach: consult the user, use a different model, consult a Tier 2 document, or revert and re-plan.
+2. Do not try another fix in the same direction. The reasoning that produced the last three attempts is the reasoning that is failing — trust that signal. On a refusal or a substitution, do not proceed as though the approved plan were being followed, because from this point it is not.
+3. Report the full context: the error, each attempt, and why each attempt was made. For a refusal or a substitution, report what was approved, what is being done instead, and what the difference costs.
+4. Switch approach: consult the user, use a different model, consult a Tier 2 document, or revert and re-plan. A refusal and a substitution are resolved by the operator and not by the session — a session deciding for itself that its substitution was an improvement is the failure, not the remedy.
 
-The Counter-Point Protocol exists to break AI logic loops — the failure mode where an assistant repeats variants of the same wrong answer with increasing confidence.
+The Counter-Point Protocol exists to break AI logic loops — the failure mode where an assistant repeats variants of the same wrong answer with increasing confidence. Triggers 2 and 3 exist because the same abandonment of the approved plan can happen without a single failure to count: the loop announces itself, and these do not. Satisfying evidence is the divergence recorded — what was approved, what happened instead, and that the operator decided. A session confirming it refused nothing and substituted nothing is not among the evidence: that sentence reads identically whether or not it is true, and the session with something to report is the one with a motive to write it.
 
 ## Session End Protocol
 

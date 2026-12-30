@@ -5,7 +5,7 @@ This file is written twice in every session: once at VERIFY, to claim the sessio
 ## Identity
 
 - **Project:** fse-core — the FlowState Engineering methodology repository
-- **FSE Version:** 1.11.0
+- **FSE Version:** 1.12.0
 - **Last Updated:** 2026-12-30
 - **Last Session By:** Scott Michael Wilson
 
@@ -142,11 +142,34 @@ N/A — no build. The gate is documentation integrity.
 | SESSION_21 | 2026-12-30 | Promote Untrusted Input Quarantine to USO 18; add `templates/FSE_MCP.md` and the mcp-audit check — v1.8.0 → v1.9.0 | success | (no separate report — recorded inline under Session History) |
 | SESSION_22 | 2026-12-30 | Protocol hooks: read-surface hygiene at VERIFY, blast-radius declaration at PLAN, `context-fence` — v1.9.0 → v1.10.0 | success | (no separate report — recorded inline under Session History) |
 | SESSION_23 | 2026-12-30 | Universal Standing Order 19: Workspace Boundary, default-deny with declared exceptions — v1.10.0 → v1.11.0 | success | (no separate report — recorded inline under Session History) |
-| SESSION_24 | 2026-12-30 | *(claimed at VERIFY — record held; taken at `7251395`)* Counter-Point: refusal and silent-alteration triggers | in progress | (no separate report — recorded inline under Session History) |
+| SESSION_24 | 2026-12-30 | Counter-Point: refusal and substitution triggers — v1.11.0 → v1.12.0 | success | (no separate report — recorded inline under Session History) |
 
 ## Session History
 
 Most recent session first. Each entry is short — the diff tells the story of *what*; this log captures *why*.
+
+---
+
+### SESSION_24 — 2026-12-30 — Counter-Point gains refusal and substitution triggers (v1.12.0)
+**Verified at:** commit `72513950f3abc2e7021ccea8cf14f5250d76d296`. Tree clean, 2 commits ahead of origin (v1.11.0 awaiting push). **The record was not held** — SESSION_23 closed `success`. Custody claimed as the first write; released at this entry.
+**Run:** model `claude-opus-5`, as named by the session environment · mode/effort: not exposed to the session · substitution: **undetectable from inside the session**. Stated rather than omitted, per USO 17.
+**Notification:** `docs/methodology/counter-point-triggers/NOTIFICATION-2026-12-30.md`, committed at `dec3a33` before any implementation.
+
+Arc 4 of five.
+
+**The measurement was the whole argument.** Counter-Point had one trigger — three failed attempts — and every part of it assumes the agent is trying and failing, because it detects the loop by counting failures. A refusal attempts nothing, so nothing fails and the counter never advances. A substitution can succeed on the first attempt, which is worse, because success is what stops anyone looking. Checking why neither was already covered produced a clean asymmetry: USO 4 and EXECUTE step 2 both govern *expansion*; EXECUTE step 1 covers an *unknown* piece, not a declined one; PLAN step 3 governs the declaration rather than divergence from it. **The methodology forbade doing more than was approved, comprehensively, and said nothing about doing less.** A session that quietly did less passed every rule in the roll.
+
+**Placed in Counter-Point rather than the roll** because all three are one event: the session has stopped executing the approved plan. A standing order whose remedy is "invoke Counter-Point" is an indirection, not a rule.
+
+**The USO 18 trap arrived for the third time, in a third costume.** The natural evidence is a session confirming it refused nothing. That is the recital USO 18 rules out and USO 19 already rejected for confinement. It is now worth naming as a recurring shape: whenever a new rule is drafted here, the first evidence that comes to mind is the session asserting compliance, and that evidence is never admissible. The artifact is the divergence, never its absence.
+
+**Diverged:** nothing. The arc shipped as scoped — both triggers, the check, the proof declarations and the version event. Recorded explicitly because this session introduced the marker and a session that introduces an obligation should be legible under it, even where its own status is `success` and the check therefore does not ask.
+
+**A guard passed for the wrong reason again, and that is now three.** The first draft of `check-counter-point.sh` located the status column by index, taking the second-to-last pipe field — which is the *report* column. Every row read as a non-clean close and the control fired on all twenty-four. Tested only against violations that is indistinguishable from working, because the output is a list of failures, which is exactly what a working control produces. It surfaced only because the check was run against the real `FSE_STATE.md`, where the correct answer was known in advance. Status is now located by matching the status vocabulary, so a moved column is a finding rather than a silent reinterpretation. The three instances — `mcp-audit` (two faults cancelling), `workspace-boundary` (a control skipping on one platform), and this — share a defence, and it is not more care: it is running the guard against input whose correct answer is already known. **74 declarations** now, up from 64.
+
+**Gates at close:** block-parity identical (305 lines) · counter-point clean (24 rows, none non-clean at or after the threshold) · workspace-boundary clean · context-fence clean · prove 74/74 · mcp-audit clean · run-provenance 5 entries · stale-claim 0 open · notification-gate engaged and satisfied.
+
+**Not closed here:** arc 5 — the deny-by-default settings template and `tooling/path-sanitizer`, carrying the VALIDATE diff audit. SESSION_19's question on the notification gate's scope is still open, as is the clause 4 gap from SESSION_22 (`notification-gate` absent from `prove.sh`'s guard list). The website is three versions behind at 1.9.0.
 
 ---
 

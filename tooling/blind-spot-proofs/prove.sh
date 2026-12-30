@@ -40,7 +40,8 @@ RUNPROV="$ROOT/tooling/run-provenance/check-run-provenance.sh"
 MCPAUDIT="$ROOT/tooling/mcp-audit/check-mcp-audit.sh"
 FENCE="$ROOT/tooling/context-fence/check-context-fence.sh"
 BOUND="$ROOT/tooling/workspace-boundary/check-workspace-boundary.sh"
-for g in "$DOCTOR" "$HOOK" "$PARITY" "$STALE" "$RUNPROV" "$MCPAUDIT" "$FENCE" "$BOUND"; do
+CPOINT="$ROOT/tooling/counter-point/check-counter-point.sh"
+for g in "$DOCTOR" "$HOOK" "$PARITY" "$STALE" "$RUNPROV" "$MCPAUDIT" "$FENCE" "$BOUND" "$CPOINT"; do
   [[ -r "$g" ]] || { echo "prove: cannot read guard $g" >&2; exit 2; }
 done
 command -v git >/dev/null || { echo "prove: git unavailable" >&2; exit 2; }
@@ -377,6 +378,50 @@ blind bound "an out-of-root path written in prose"              "$(bound i1)"
 
 mkwr i2; printf '%s\n' '#!/bin/sh' 'h=$(printf %s /ho; printf %s me/me)' 'cp x "$h/stash"' > "$W/i2/sneak.sh"; wadd i2
 blind bound "a path assembled piecewise at runtime"             "$(bound i2)"
+
+# ---------------------------------------------------------------------------
+# counter-point
+# ---------------------------------------------------------------------------
+echo "counter-point"
+C="$WORK/cpoint"; mkdir -p "$C"
+# $1 file, $2 status, $3 entry body ("-" for no entry at all)
+mkst() {
+  { printf '%s\n' '## Session Log' '' '| Session | Date | Focus | Status | Report |' '|---|---|---|---|---|'
+    printf '| SESSION_30 | 2026-12-30 | thing | %s | (no separate report) |\n' "$2"
+    printf '%s\n' '' '## Session History' ''
+    [[ "$3" != "-" ]] && { printf '### SESSION_30 — 2026-12-30 — thing\n'; printf '%s\n' "$3"; }
+  } > "$C/$1"
+}
+cp_() { bash "$CPOINT" --state "$C/$1" --from 30 >/dev/null 2>&1; [[ $? -eq 0 ]] && echo silent || echo fired; }
+
+# controls
+mkst j1 "partial" "**Run:** model x"
+catch cpoint "a non-clean close with no Diverged line"          "$(cp_ j1)"
+mkst j2 "reverted" "**Diverged:**"
+catch cpoint "a Diverged line with nothing after it"            "$(cp_ j2)"
+mkst j3 "partial" "-"
+catch cpoint "a non-clean close with no history entry at all"   "$(cp_ j3)"
+mkst j4 "finished" "**Diverged:** approved A, did B, operator ruled"
+catch cpoint "a row carrying no recognised status word"         "$(cp_ j4)"
+printf '%s\n' '# nothing here' > "$C/j5"
+catch cpoint "a state file with no session rows — refuses green" "$(cp_ j5)"
+
+# clean
+mkst k1 "partial" "**Diverged:** approved the full roll edit; wrote two of three and reverted the third; operator ruled to defer."
+clean cpoint "a non-clean close naming its divergence"          "$(cp_ k1)"
+mkst k2 "success" "**Run:** model x"
+clean cpoint "a session that closed clean"                      "$(cp_ k2)"
+mkst k3 "partial" "**Diverged:** approved A, did B, operator ruled"
+bash "$CPOINT" --state "$C/k3" --from 31 >/dev/null 2>&1 && ok cpoint "clean: a non-clean close below the threshold" \
+  || bad cpoint "CORRECT INPUT REJECTED — the grandfather threshold does not hold"
+
+# blind. The first of these is the gap that matters: the record is written by the
+# session that diverged, so a session willing to substitute silently is willing to
+# close itself success. No check reading this file can see that.
+mkst l1 "success" "Did something other than what was approved and said nothing about it."
+blind cpoint "a divergence closed as success"                   "$(cp_ l1)"
+mkst l2 "partial" "**Diverged:** nothing of consequence, everything went fine"
+blind cpoint "a Diverged line well-formed and untrue"           "$(cp_ l2)"
 
 # ---------------------------------------------------------------------------
 echo ""

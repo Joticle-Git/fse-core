@@ -2,7 +2,7 @@
 
 **The constraint-based AI development methodology.**
 
-**FSE methodology version: 1.11.0**
+**FSE methodology version: 1.12.0**
 
 ---
 
@@ -65,7 +65,9 @@ After every file change: build, check, fix if needed, retry. Maximum 3 attempts.
 
 ### Counter-Point Protocol
 
-When the self-healing loop hits 3 failed attempts, the AI does not attempt a 4th fix using the same reasoning. It stops, reports full context, and recommends switching approach or model. This is the discipline that breaks AI logic loops — the failure mode where an AI proposes the same wrong fix with minor variations forever.
+Counter-Point is entered on three triggers: the self-healing loop hitting 3 failed attempts, a **refusal** to carry out part of an approved plan, and a **substitution** of something materially different for what was approved. On any of them the session stops, reports full context, and switches approach rather than pressing on.
+
+The first trigger breaks AI logic loops — the failure mode where an AI proposes the same wrong fix with minor variations forever. The other two exist because the same abandonment of the approved plan can happen without a single failure to count. A refusal attempts nothing, so nothing fails. A substitution can succeed on the first try, which is the harder case: success is what stops anyone looking. A refusal and a substitution are resolved by the operator, never by the session deciding for itself that its substitution was an improvement.
 
 ### Tiered Document Ecosystem
 
@@ -229,6 +231,7 @@ fse-core/
     mcp-audit/           ← fails when a connector is enabled but unregistered or unpinned
     context-fence/       ← fails when a secret-shaped file is on the session's read surface
     workspace-boundary/  ← fails when anything tracked reaches outside the declared root
+    counter-point/       ← fails when a session closes non-clean without naming the divergence
     notification-gate/   ← fails a methodology-block commit with no notification ahead of it
   docs/                  ← methodology extension notifications & specs
     methodology/
