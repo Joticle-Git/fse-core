@@ -143,6 +143,7 @@ N/A — no build. The gate is documentation integrity.
 | SESSION_22 | 2026-12-30 | Protocol hooks: read-surface hygiene at VERIFY, blast-radius declaration at PLAN, `context-fence` — v1.9.0 → v1.10.0 | success | (no separate report — recorded inline under Session History) |
 | SESSION_23 | 2026-12-30 | Universal Standing Order 19: Workspace Boundary, default-deny with declared exceptions — v1.10.0 → v1.11.0 | success | (no separate report — recorded inline under Session History) |
 | SESSION_24 | 2026-12-30 | Counter-Point: refusal and substitution triggers — v1.11.0 → v1.12.0 | success | (no separate report — recorded inline under Session History) |
+| SESSION_25 | 2026-12-30 | *(claimed at VERIFY — record held; taken at `50b7820`)* VALIDATE path audit, `tooling/path-sanitizer`, deny-by-default settings template | in progress | (no separate report — recorded inline under Session History) |
 
 ## Session History
 
