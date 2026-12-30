@@ -15,6 +15,53 @@ This project follows [Semantic Versioning](https://semver.org/):
 
 Dates are the release (tag) dates.
 
+## [1.11.0] — 2026-12-30
+
+### Added
+- **Universal Standing Order 19 — Workspace Boundary.** A session acts inside one
+  declared root. Reads and writes land within it by default and reach outside it
+  only where the plan said they would, naming the path and what it is for. The
+  default is refusal rather than performance: a session that finds its work
+  requires a path it did not declare stops and says so, because the alternative
+  is a session that discovers its own permissions as it goes. An exception is
+  scoped to a path and spent when the session ends; it does not accumulate into
+  standing access.
+- **EXECUTE step 3.** A path outside the declared root that the plan did not name
+  is refused and surfaced, not taken and reported afterwards. Finding mid-task
+  that the work needs more reach is a reason to stop, because reach acquired
+  during EXECUTE was never approved.
+
+### Notes
+- Additive. No existing order is altered, renumbered or withdrawn; the roll
+  becomes 1–19 with order 2 still withdrawn in place.
+- **Why this was not already covered.** USO 4 forbids changes outside the current
+  task scope and EXECUTE step 2 forbids changes outside the agreed scope. Both
+  govern *semantic* scope — what the work is about — and neither governs location.
+  A session can honour both completely while writing to a home directory or a
+  credential store, provided it believes those edits serve the agreed task. Scope
+  is argued, and a session argued into a wider scope has broken neither rule.
+  PLAN step 3, from 1.10.0, requires declaring paths beyond the project; that is
+  the declaration half, and a declaration requirement with no default is satisfied
+  by declaring. The gap was the default, and this sets it.
+- **What USO 18 forbids this order from accepting.** The natural evidence for a
+  boundary rule is a session stating it stayed inside its root. USO 18 rules that
+  out in terms, and the argument transfers exactly: the assertion reads
+  identically whether or not it is true, and the session that wandered is the one
+  with a motive to write it. So confinement is not among the satisfying evidence
+  and cannot be made into it. The evidence is the declared exceptions, each
+  recorded with its purpose, together with a mechanical check that nothing inside
+  the repository reaches beyond it. Where a session declares no exceptions there
+  is no artifact, and the order is satisfied by the check alone. This is narrower
+  than the originating specification asked for.
+- Ships with `tooling/workspace-boundary`, which rejects an exception that records
+  only a path — USO 19 makes the exception the evidence, so an exception without
+  a purpose has recorded the half that was never in question.
+- **A control was removed for being unprovable.** An early draft failed a tracked
+  path containing a `..` segment. git refuses such a path at index time, by
+  `update-index --cacheinfo` as well as by `add`, so the condition is unreachable
+  rather than merely unobserved. An unprovable control reads in the output exactly
+  like a proven one, which is the distinction `prove.sh` exists to preserve.
+
 ## [1.10.0] — 2026-12-30
 
 ### Added

@@ -1,0 +1,16 @@
+# Declared reaches beyond the workspace root — Universal Standing Order 19.
+#
+# Format:  <repo-relative-path><TAB><what it is for>
+#
+# An entry without a purpose is rejected by the check. That is the point: USO 19
+# makes the exception the evidence, so an exception that records only a path has
+# recorded the half that was never in question.
+#
+# Every entry here is a file whose SOURCE TEXT contains out-of-root path
+# literals. None of them reaches such a path at runtime; they carry the literals
+# because matching them is the job. The distinction the check cannot draw by
+# itself is exactly the distinction a declared purpose exists to record.
+
+tooling/workspace-boundary/check-workspace-boundary.sh	Holds the out-of-root pattern set this check matches against. The literals are the matcher, not a destination.
+tooling/blind-spot-proofs/prove.sh	Plants out-of-root paths in throwaway temp repositories so each control here is proven to fire. The paths exist to be caught.
+tooling/context-fence/check-context-fence.sh	Resolves ignore files under the root it is given; the home-directory literals are pattern text for the required credential-file set.

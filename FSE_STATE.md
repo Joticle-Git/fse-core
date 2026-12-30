@@ -5,7 +5,7 @@ This file is written twice in every session: once at VERIFY, to claim the sessio
 ## Identity
 
 - **Project:** fse-core — the FlowState Engineering methodology repository
-- **FSE Version:** 1.10.0
+- **FSE Version:** 1.11.0
 - **Last Updated:** 2026-12-30
 - **Last Session By:** Scott Michael Wilson
 
@@ -141,11 +141,34 @@ N/A — no build. The gate is documentation integrity.
 | SESSION_20 | 2026-12-30 | Promote Run Provenance to USO 17; add the run-provenance check — v1.7.0 → v1.8.0 | success | (no separate report — recorded inline under Session History) |
 | SESSION_21 | 2026-12-30 | Promote Untrusted Input Quarantine to USO 18; add `templates/FSE_MCP.md` and the mcp-audit check — v1.8.0 → v1.9.0 | success | (no separate report — recorded inline under Session History) |
 | SESSION_22 | 2026-12-30 | Protocol hooks: read-surface hygiene at VERIFY, blast-radius declaration at PLAN, `context-fence` — v1.9.0 → v1.10.0 | success | (no separate report — recorded inline under Session History) |
-| SESSION_23 | 2026-12-30 | *(claimed at VERIFY — record held; taken at `998425d`)* Universal Standing Order 19: Workspace Boundary, default-deny with declared exceptions | in progress | (no separate report — recorded inline under Session History) |
+| SESSION_23 | 2026-12-30 | Universal Standing Order 19: Workspace Boundary, default-deny with declared exceptions — v1.10.0 → v1.11.0 | success | (no separate report — recorded inline under Session History) |
 
 ## Session History
 
 Most recent session first. Each entry is short — the diff tells the story of *what*; this log captures *why*.
+
+---
+
+### SESSION_23 — 2026-12-30 — Workspace Boundary becomes USO 19 (v1.11.0)
+**Verified at:** commit `998425d1e07a1bd97510399fab2341a9a483e40c`. Tree clean, in sync with origin. **The record was not held** — SESSION_22 closed `success` with no open claim markers. Custody claimed as the first write; released at this entry. First session to run the new VERIFY step 6 on itself: 2 ignore files, all 7 required patterns declared, 0 secret-shaped files exposed.
+**Run:** model `claude-opus-5`, as named by the session environment · mode/effort: not exposed to the session · substitution: **undetectable from inside the session**. Stated rather than omitted, per USO 17.
+**Notification:** `docs/methodology/workspace-boundary/NOTIFICATION-2026-12-30.md`, committed at `82d4d87` before any implementation.
+
+Arc 3 of five.
+
+**Measured before drafting, and the gap was not where it looked.** USO 4 forbids changes outside the current task scope; EXECUTE step 2 forbids changes outside the agreed scope. Both govern semantic scope — what the work is about — and neither governs location. A session can honour both completely while writing to a credential store, provided it believes that serves the task. Scope is argued, and a session argued into a wider scope has broken neither rule. PLAN step 3 from v1.10.0 already requires *declaring* paths beyond the project, so the missing piece was never the declaration; it was the default. USO 19 sets it to refusal.
+
+**USO 18 constrained what this order was allowed to accept as evidence**, which is the most interesting thing in the arc. The natural evidence is a session stating it stayed inside its root — and that is the recital USO 18 rules out in terms, for a reason that transfers without modification: the assertion reads identically whether or not it is true, and the session that wandered is the one with a motive to write it. So confinement is not evidence and cannot be made into evidence. What remains is the declared exception, which is a positive artifact that either exists or does not, plus the mechanical check. Where a session declares no exceptions there is no artifact at all. That is narrower than the specification asked for and it is the defensible position.
+
+**The self-application risk inverted from arc 2, and that was worse.** `context-fence` failed on the repository that introduced it. This one passed from its first run — fse-core has no tracked symlink and no out-of-root literal outside three files that carry such literals *as pattern text*. A guard that has never been made to fire is the vacuous gate already carried as Known Technical Debt #1, and `mcp-audit` settled that passing for the wrong reason is indistinguishable from passing. So nine declarations landed in the same commit: five controls, three clean cases, and the prose and runtime-assembly blind forms. Those three clean cases include the same out-of-root reach as a firing control, declared with a purpose — the pair that separates "the guard works" from "the guard rejects everything". **54 → 64 declarations.**
+
+**Two things the proving turned up that the design did not.**
+- The symlink control first ran as `ln -s` and silently skipped: Windows refuses symlink creation without privilege, so the control was passing by *not running*. It now plants the symlink through git's index as a mode-120000 blob, which is the form the check actually reads. A control that skips on a platform is a control nobody has run, and it reports identically to one that fired.
+- A control was **removed for being unprovable**. An early draft failed a tracked path containing a `..` segment; git refuses such a path at index time, by `update-index --cacheinfo` as well as by `add`, so the condition is unreachable rather than unobserved. An unprovable control reads in the output exactly like a proven one, which is the distinction `prove.sh` exists to preserve. Removing it is a finding, not a retreat.
+
+**Gates at close:** block-parity identical (299 lines) · workspace-boundary clean, 3 declared exceptions each with a purpose · context-fence clean · prove 64/64 · mcp-audit clean · run-provenance 4 entries · stale-claim 0 open · notification-gate engaged and satisfied.
+
+**Not closed here:** the VALIDATE diff audit and `tooling/path-sanitizer` remain arc 5 — and the session-level blind spot above is the reason that arc matters rather than being tidy-up. SESSION_19's question on the notification gate's scope is still open, as is the clause 4 gap noted in SESSION_22: `notification-gate` is absent from `prove.sh`'s guard list.
 
 ---
 

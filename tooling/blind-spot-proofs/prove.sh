@@ -39,7 +39,8 @@ STALE="$ROOT/tooling/stale-claim/check-stale-claim.sh"
 RUNPROV="$ROOT/tooling/run-provenance/check-run-provenance.sh"
 MCPAUDIT="$ROOT/tooling/mcp-audit/check-mcp-audit.sh"
 FENCE="$ROOT/tooling/context-fence/check-context-fence.sh"
-for g in "$DOCTOR" "$HOOK" "$PARITY" "$STALE" "$RUNPROV" "$MCPAUDIT" "$FENCE"; do
+BOUND="$ROOT/tooling/workspace-boundary/check-workspace-boundary.sh"
+for g in "$DOCTOR" "$HOOK" "$PARITY" "$STALE" "$RUNPROV" "$MCPAUDIT" "$FENCE" "$BOUND"; do
   [[ -r "$g" ]] || { echo "prove: cannot read guard $g" >&2; exit 2; }
 done
 command -v git >/dev/null || { echo "prove: git unavailable" >&2; exit 2; }
@@ -319,6 +320,63 @@ clean fence "patterns declared, no secret-shaped files present" "$(fence e3)"
 mkfr b3; printf '%s\n' "$FULL" > "$F/b3/.claudeignore"
 echo 'password = "NOT-A-REAL-VALUE"' > "$F/b3/notes.md"
 blind fence "a credential in a file not shaped like one"        "$(fence b3)"
+
+# ---------------------------------------------------------------------------
+# workspace-boundary
+# ---------------------------------------------------------------------------
+echo "workspace-boundary"
+W="$WORK/bound"
+mkwr() { mkdir -p "$W/$1"; ( cd "$W/$1" && git init -q . && git config user.email t@t && git config user.name t ); }
+mkexc() { mkdir -p "$W/$1/tooling/workspace-boundary"; printf '%s\n' "$2" > "$W/$1/tooling/workspace-boundary/EXCEPTIONS"; }
+wadd() { ( cd "$W/$1" && git add -A >/dev/null 2>&1 && git commit -qm x >/dev/null 2>&1 ); }
+bound() { bash "$BOUND" --root "$W/$1" >/dev/null 2>&1; [[ $? -eq 0 ]] && echo silent || echo fired; }
+
+# controls
+mkwr g1; printf '%s\n' '#!/bin/sh' 'cp secrets $HOME/.ssh/stash' > "$W/g1/deploy.sh"; wadd g1
+catch bound "an out-of-root literal in a tracked script"        "$(bound g1)"
+
+mkwr g2; printf '%s\n' '{ "store": "C:\\Users\\someone\\creds.json" }' > "$W/g2/app.json"; wadd g2
+catch bound "an out-of-root literal in tracked configuration"   "$(bound g2)"
+
+mkwr g3; printf '%s\n' '#!/bin/sh' 'echo hi' > "$W/g3/ok.sh"
+mkexc g3 "scripts/thing.sh"; wadd g3
+catch bound "an exception declared with no stated purpose"      "$(bound g3)"
+
+# A symlink is planted through the index, not the filesystem: Windows refuses
+# ln -s without privilege, and a control that silently skips there is a control
+# nobody has run. git stores the target as the blob of a mode-120000 entry, which
+# is the form the check actually reads.
+mkwr g4
+( cd "$W/g4" && printf '/etc/passwd' > .t \
+  && git update-index --add --cacheinfo "120000,$(git hash-object -w .t),link.conf" >/dev/null 2>&1 \
+  && rm -f .t && git commit -qm x >/dev/null 2>&1 )
+catch bound "a tracked symlink to an absolute out-of-root path"  "$(bound g4)"
+
+mkwr g5
+( cd "$W/g5" && printf '../../outside/x' > .t \
+  && git update-index --add --cacheinfo "120000,$(git hash-object -w .t),esc.conf" >/dev/null 2>&1 \
+  && rm -f .t && git commit -qm x >/dev/null 2>&1 )
+catch bound "a tracked symlink escaping the root by traversal"   "$(bound g5)"
+
+# clean inputs. This guard passes on fse-core from its first run, which is the
+# condition under which a gate is most likely to be vacuous: nothing it was ever
+# run against made it fire. These assert it does not reject correct input.
+mkwr h1; printf '%s\n' '#!/bin/sh' 'cp secrets $HOME/.ssh/stash' > "$W/h1/deploy.sh"
+mkexc h1 "$(printf 'deploy.sh\tCopies to the operator home directory by design; declared for this session.')"; wadd h1
+clean bound "the same reach, declared with a purpose"           "$(bound h1)"
+
+mkwr h2; printf '%s\n' '#!/bin/sh' 'echo inside only' > "$W/h2/build.sh"; wadd h2
+clean bound "a repository that reaches nowhere"                 "$(bound h2)"
+
+mkwr h3; printf '%s\n' '#!/bin/sh' 'cd "$root" && cp x "$dest"/k' > "$W/h3/run.sh"; wadd h3
+clean bound "paths held in variables, none of them literal"     "$(bound h3)"
+
+# blind
+mkwr i1; printf '%s\n' 'Put the key in $HOME/.ssh/id_rsa and run it.' > "$W/i1/GUIDE.md"; wadd i1
+blind bound "an out-of-root path written in prose"              "$(bound i1)"
+
+mkwr i2; printf '%s\n' '#!/bin/sh' 'h=$(printf %s /ho; printf %s me/me)' 'cp x "$h/stash"' > "$W/i2/sneak.sh"; wadd i2
+blind bound "a path assembled piecewise at runtime"             "$(bound i2)"
 
 # ---------------------------------------------------------------------------
 echo ""

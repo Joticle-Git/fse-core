@@ -1,0 +1,144 @@
+#!/usr/bin/env bash
+# ============================================================================
+# check-workspace-boundary — nothing in the repository reaches outside it
+# ----------------------------------------------------------------------------
+# Enforces Universal Standing Order 19. The order sets the default to refusal:
+# a session acts inside one declared root, and reaches beyond it only where the
+# plan said it would, naming the path and what it is for.
+#
+# USO 19 is explicit that confinement itself cannot be the evidence — a session
+# asserting it stayed inside its root has produced a sentence that reads
+# identically whether or not it is true. So this check never asks for such a
+# statement and never accepts one. It asks two answerable questions instead:
+#
+#   REACH      - does anything tracked in this repository name or resolve to a
+#                path outside it?
+#   EXCEPTIONS - where a reach is declared, does the declaration say what it is
+#                for? An exception without a purpose is not an exception; it is
+#                a path somebody wanted and a reason nobody wrote down.
+#
+# Declared exceptions live in tooling/workspace-boundary/EXCEPTIONS, one per
+# line, as:   <repo-relative-path><TAB or spaces><purpose>
+# Lines starting with # are comments.
+#
+# Blind spot (USO 14):
+#   - THE SESSION ITSELF. This reads the repository, not the process. A session
+#     that writes to a path outside the root and commits nothing leaves no trace
+#     here and this check reports green. That is the largest gap in it, it is
+#     not closeable from inside a repository, and it is the reason the order's
+#     evidence is the declared exception rather than this check alone;
+#   - prose. Only scripts and configuration are scanned. A path written in a
+#     markdown file is not matched, on the reasoning that a document mentioning
+#     a path does not reach it. A human who then follows the path is outside
+#     what any of this sees;
+#   - a path assembled at runtime. `$HOME/.ssh` is matched; a path built from a
+#     variable set elsewhere, or concatenated piecewise, or read from input, is
+#     not. The matcher reads source text, not program behaviour;
+#   - history, siblings, and anything outside --root.
+# A tracked symlink escaping the root, and an undeclared out-of-root literal in
+# a script, are NOT blind spots: they are the findings, and they exit 1.
+#
+# Not checked, because git prevents it: a tracked path containing a `..` segment.
+# git refuses such a path at index time ("Invalid path"), by --cacheinfo as well as
+# by add, so the condition is unreachable rather than merely unobserved. A branch
+# guarding it could never fire and could never be proven, and an unprovable control
+# reads in the output exactly like a proven one. Each blind form above is planted and run by
+# tooling/blind-spot-proofs/prove.sh.
+#
+# Usage:  check-workspace-boundary.sh [--root PATH]
+# Exit:   0 nothing reaches outside | 1 finding | 2 cannot run
+# ============================================================================
+set -u
+
+ROOT=""
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --root) ROOT="${2:-}"; shift 2 ;;
+    -h|--help) sed -n '2,44p' "$0"; exit 0 ;;
+    *) echo "workspace-boundary: unknown arg: $1" >&2; exit 2 ;;
+  esac
+done
+if [[ -z "$ROOT" ]]; then
+  ROOT="$(git rev-parse --show-toplevel 2>/dev/null)" || {
+    echo "workspace-boundary: not inside a git repository" >&2; exit 2; }
+fi
+[[ -d "$ROOT" ]] || { echo "workspace-boundary: root is not a directory: $ROOT" >&2; exit 2; }
+( cd "$ROOT" && git rev-parse --git-dir >/dev/null 2>&1 ) || {
+  echo "workspace-boundary: $ROOT is not a git repository — nothing to enumerate" >&2; exit 2; }
+
+EXC="$ROOT/tooling/workspace-boundary/EXCEPTIONS"
+declared=0; bad_exc=()
+EXC_PATHS=""
+if [[ -f "$EXC" ]]; then
+  while IFS= read -r line || [[ -n "$line" ]]; do
+    line="${line%$'\r'}"
+    [[ -z "${line// /}" ]] && continue
+    [[ "$line" == \#* ]] && continue
+    path="${line%%[$' \t']*}"
+    purpose="${line#"$path"}"; purpose="${purpose#"${purpose%%[![:space:]]*}"}"
+    if [[ -z "$purpose" ]]; then
+      bad_exc+=("$path declared with no stated purpose")
+    else
+      EXC_PATHS="$EXC_PATHS$path"$'\n'
+      declared=$((declared+1))
+    fi
+  done < "$EXC"
+fi
+
+excepted() {                       # $1 = repo-relative path
+  local p="$1" e
+  while IFS= read -r e; do
+    [[ -z "$e" ]] && continue
+    [[ "$p" == "$e" ]] && return 0
+  done <<< "$EXC_PATHS"
+  return 1
+}
+
+findings=()
+
+# 1. tracked symlinks that resolve outside the root
+while IFS= read -r rel; do
+  [[ -z "$rel" ]] && continue
+  tgt="$( cd "$ROOT" && git show ":$rel" 2>/dev/null )" || continue
+  case "$tgt" in
+    /*|[A-Za-z]:[\\/]*) findings+=("$rel is a tracked symlink to an absolute path outside the root: $tgt") ;;
+    *..*) ( cd "$ROOT/$(dirname "$rel")" 2>/dev/null && [[ "$(cd "$(dirname "$tgt")" 2>/dev/null && pwd)" == "$ROOT"* ]] ) \
+            || findings+=("$rel is a tracked symlink escaping the root: $tgt") ;;
+  esac
+done < <( cd "$ROOT" && git ls-files -s 2>/dev/null | awk '$1=="120000"{ $1=$2=$3=""; sub(/^\t?[ ]*/,""); print }' )
+
+# 2. out-of-root path literals in tracked scripts and configuration
+OUT_RE='(C:[\\/]+(Users|Windows)|/home/|/Users/|/etc/|/root/|\$HOME|%APPDATA%|%LOCALAPPDATA%|%USERPROFILE%|(^|[^A-Za-z0-9_])~/)'
+while IFS= read -r rel; do
+  [[ -z "$rel" ]] && continue
+  case "$rel" in
+    *.sh|*.bash|*.ps1|*.bat|*.cmd|*.json|*.yml|*.yaml|*.toml|*.ini|*.config|*.env.example) ;;
+    *) continue ;;
+  esac
+  excepted "$rel" && continue
+  if grep -nEq "$OUT_RE" "$ROOT/$rel" 2>/dev/null; then
+    hit="$( grep -nE "$OUT_RE" "$ROOT/$rel" 2>/dev/null | head -1 | cut -c1-90 )"
+    findings+=("$rel names a path outside the root, undeclared: $hit")
+  fi
+done < <( cd "$ROOT" && git ls-files 2>/dev/null )
+
+rc=0
+if ((${#findings[@]})); then
+  echo "workspace-boundary: ${#findings[@]} reach(es) beyond the root" >&2
+  for f in "${findings[@]}"; do echo "  FAIL reach: $f" >&2; done
+  rc=1
+fi
+if ((${#bad_exc[@]})); then
+  echo "workspace-boundary: ${#bad_exc[@]} exception(s) without a purpose" >&2
+  for b in "${bad_exc[@]}"; do echo "  FAIL exception: $b" >&2; done
+  rc=1
+fi
+if [[ $rc -ne 0 ]]; then
+  echo "" >&2
+  echo "Universal Standing Order 19: the default is refusal. A path outside the root is" >&2
+  echo "declared in EXCEPTIONS with what it is for, or it is not reached." >&2
+  exit 1
+fi
+
+echo "workspace-boundary: nothing tracked reaches beyond the root; $declared declared exception(s), each with a purpose"
+exit 0
