@@ -139,6 +139,7 @@ N/A — no build. The gate is documentation integrity.
 | SESSION_18 | 2026-11-01 | Extend USO 15 to delegated custody and bounded session span; correct the split-trigger rationale; add the stale-claim check — v1.6.0 → v1.7.0 | success | (no separate report — recorded inline under Session History) |
 | SESSION_19 | 2026-11-13 | Build the notification-gate check; surface that Standing Order 2 is stricter than seven months of practice. Arc open — PLAN step held pending a scope ruling | partial | (no separate report — recorded inline under Session History) |
 | SESSION_20 | 2026-12-30 | Promote Run Provenance to USO 17; add the run-provenance check — v1.7.0 → v1.8.0 | success | (no separate report — recorded inline under Session History) |
+| SESSION_21 | 2026-12-30 | *(claimed at VERIFY — record held; taken at `d3d57c5`)* Untrusted Input Quarantine: USO 18, FSE_MCP.md, mcp-audit | in progress | (no separate report — recorded inline under Session History) |
 
 ## Session History
 
