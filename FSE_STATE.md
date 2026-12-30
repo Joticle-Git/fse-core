@@ -142,6 +142,7 @@ N/A — no build. The gate is documentation integrity.
 | SESSION_21 | 2026-12-30 | Promote Untrusted Input Quarantine to USO 18; add `templates/FSE_MCP.md` and the mcp-audit check — v1.8.0 → v1.9.0 | success | (no separate report — recorded inline under Session History) |
 | SESSION_22 | 2026-12-30 | Protocol hooks: read-surface hygiene at VERIFY, blast-radius declaration at PLAN, `context-fence` — v1.9.0 → v1.10.0 | success | (no separate report — recorded inline under Session History) |
 | SESSION_23 | 2026-12-30 | Universal Standing Order 19: Workspace Boundary, default-deny with declared exceptions — v1.10.0 → v1.11.0 | success | (no separate report — recorded inline under Session History) |
+| SESSION_24 | 2026-12-30 | *(claimed at VERIFY — record held; taken at `7251395`)* Counter-Point: refusal and silent-alteration triggers | in progress | (no separate report — recorded inline under Session History) |
 
 ## Session History
 
