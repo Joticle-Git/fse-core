@@ -6,7 +6,7 @@ This file is written twice in every session: once at VERIFY, to claim the sessio
 
 - **Project:** fse-core — the FlowState Engineering methodology repository
 - **FSE Version:** 1.7.0
-- **Last Updated:** 2026-11-01
+- **Last Updated:** 2026-12-30
 - **Last Session By:** Scott Michael Wilson
 
 ## Build State
@@ -137,11 +137,31 @@ N/A — no build. The gate is documentation integrity.
 | SESSION_16 | 2026-09-24 | Patch-debt cleanup: VERIFY + normative-rule inventory across `FSE.md` and `.claude/instructions.md` (read-only beyond the claim) | success | (no separate report — recorded inline under Session History) |
 | SESSION_17 | 2026-11-01 | Fix three stale methodology-version restatements in `FSE.md` — pointers replace the numbers (USO 16 self-application; no version event) | success | (no separate report — recorded inline under Session History) |
 | SESSION_18 | 2026-11-01 | Extend USO 15 to delegated custody and bounded session span; correct the split-trigger rationale; add the stale-claim check — v1.6.0 → v1.7.0 | success | (no separate report — recorded inline under Session History) |
-| SESSION_19 | 2026-11-13 | *(claimed at VERIFY — record held; taken at `ce875d1`)* Encode the gating-artifact rule as a PLAN step; add the notification-gate check | in progress | (no separate report — recorded inline under Session History) |
+| SESSION_19 | 2026-11-13 | Build the notification-gate check; surface that Standing Order 2 is stricter than seven months of practice. Arc open — PLAN step held pending a scope ruling | partial | (no separate report — recorded inline under Session History) |
 
 ## Session History
 
 Most recent session first. Each entry is short — the diff tells the story of *what*; this log captures *why*.
+
+---
+
+### SESSION_19 — 2026-11-13 → 2026-12-30 — Notification gate built; the rule it enforces found stricter than practice (partial)
+**Verified at:** commit `ce875d1`. Tree clean, record not held, all three gates green. SESSION_19 claimed before any other write.
+**Done:**
+- Filed `docs/methodology/gating-artifacts/NOTIFICATION-2026-11-13.md` **before** implementation, committed alone at `9b5af30`. The arc that encodes the notification rule honoured it.
+- Built `tooling/notification-gate/check-notification-gate.sh`: for a commit that changes the `FSE START … FSE END` block, it requires a notification committed ahead of it within the arc, where an arc is bounded by version tags. Fails loudly — not a repo, no block, or no bounding tag exits 2.
+**The finding that stopped the arc.** Run across all history, the gate flagged six block-changing commits with no notification. They are not scattered. The correlation is exact across nine arcs and seven months:
+
+| bump | notification filed |
+|---|---|
+| minor (v1.2.0, v1.3.0, v1.4.0, v1.5.0, v1.6.0, v1.7.0) | **yes, 6 of 6** |
+| patch (v1.2.1, v1.3.1, v1.4.1) | **no, 0 of 3** |
+
+Every arc that added or altered a rule filed a notification. Every arc that was editorial or corrective did not. SESSION_13 stated that distinction explicitly when it skipped one — *"Standing Order 2 governs methodology and extension changes; this removes editorial residue and alters no rule"* — and `CHANGELOG.md`'s own policy already draws the same line at "patch — clarification or terminology with no behavioural change."
+**Why the arc stopped rather than shipped.** Whether Standing Order 2 binds every block edit or only rule-altering ones is a ruling about what the order *means*, not a threshold to pick. Shipped strict, the gate fires on every future patch arc, every patch arc overrides it, and it becomes the ceremony the rule-classification notification described. Shipped scoped, it encodes nine-for-nine practice but narrows a standing order by implication. That belongs to the operator, and the question went unanswered when the session was overtaken.
+**Scope held back:** the PLAN step 6 text and the Standing Order 2 restatement were written, reviewed and then **reverted uncommitted**, because landing a rule whose enforcement is unscoped would breach the principle that a rule lands satisfied or it does not land. The diff is preserved outside the repository for whichever session resumes the arc. `VERSION` is unchanged at 1.7.0; no version event occurred. The tool ships unreferenced and unwired, which is why it needs none.
+**Custody failure, recorded by the guard that was built to catch it.** This claim was held **47 days**. `tooling/stale-claim/check-stale-claim.sh`, added in SESSION_18 precisely because a 38-day hold had gone unnoticed, fired on it: *"SESSION_19 open 47 day(s)."* That is the first time one of this repository's guards has caught real drift rather than a planted fixture. It worked, and it was still 47 days — the check reports, it does not interrupt, and nothing runs it between sessions. Running the guards is a VERIFY step for the session that comes next, which is exactly the gap USO 14 names one level up.
+**Next:** rule the gate's scope — every block edit, or rule-altering edits only — then resume the arc under its filed notification.
 
 ---
 
