@@ -25,12 +25,15 @@
 # the triggers are addressed to the session's conduct rather than to this file.
 #
 # Blind spot (USO 14):
-#   - a session that diverged and closed itself `success`. Invisible here, and
+#   - [B1] a session that diverged and closed itself `success`. Invisible here, and
 #     the largest gap in the check by a wide margin;
-#   - a `**Diverged:**` line that is present, well-formed and false. The check
+#   - [B2] a `**Diverged:**` line that is present, well-formed and false. The check
 #     reads for the marker and for content after it; it cannot read for truth;
-#   - divergence recorded somewhere other than the session's own history entry;
-#   - any session at or before the grandfather threshold.
+#     (A fourth form was declared here in the first draft — divergence recorded in
+#     a commit message rather than the entry — and found to FIRE when tested in
+#     SESSION_25. It is a loud direction, not a blindness: the check demands the
+#     marker where it looks, and not finding it there is the finding.)
+#   - [B4] any session at or before the grandfather threshold.
 # A non-clean close with no marker, and a marker with nothing after it, are NOT
 # blind spots: they are the findings, and they exit 1. Each blind form above is
 # planted and run by tooling/blind-spot-proofs/prove.sh.

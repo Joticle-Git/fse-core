@@ -5,7 +5,7 @@ This file is written twice in every session: once at VERIFY, to claim the sessio
 ## Identity
 
 - **Project:** fse-core — the FlowState Engineering methodology repository
-- **FSE Version:** 1.12.0
+- **FSE Version:** 1.13.0
 - **Last Updated:** 2026-12-30
 - **Last Session By:** Scott Michael Wilson
 
@@ -143,11 +143,38 @@ N/A — no build. The gate is documentation integrity.
 | SESSION_22 | 2026-12-30 | Protocol hooks: read-surface hygiene at VERIFY, blast-radius declaration at PLAN, `context-fence` — v1.9.0 → v1.10.0 | success | (no separate report — recorded inline under Session History) |
 | SESSION_23 | 2026-12-30 | Universal Standing Order 19: Workspace Boundary, default-deny with declared exceptions — v1.10.0 → v1.11.0 | success | (no separate report — recorded inline under Session History) |
 | SESSION_24 | 2026-12-30 | Counter-Point: refusal and substitution triggers — v1.11.0 → v1.12.0 | success | (no separate report — recorded inline under Session History) |
-| SESSION_25 | 2026-12-30 | *(claimed at VERIFY — record held; taken at `50b7820`)* VALIDATE path audit, `tooling/path-sanitizer`, deny-by-default settings template | in progress | (no separate report — recorded inline under Session History) |
+| SESSION_25 | 2026-12-30 | VALIDATE path audit, `path-sanitizer`, `declaration-coverage`, deny-by-default template — v1.12.0 → v1.13.0 | success | (no separate report — recorded inline under Session History) |
 
 ## Session History
 
 Most recent session first. Each entry is short — the diff tells the story of *what*; this log captures *why*.
+
+---
+
+### SESSION_25 — 2026-12-30 — VALIDATE path audit, and the guard set audited against itself (v1.13.0)
+**Verified at:** commit `50b782007419113e6c7a8949abf19491f91f8ea1`. Tree clean, 4 commits ahead of origin. **The record was not held** — SESSION_24 closed `success`. Custody claimed as the first write; released at this entry. First session to run VERIFY step 6 and VALIDATE step 2 on itself.
+**Run:** model `claude-opus-5`, as named by the session environment · mode/effort: not exposed to the session · substitution: **undetectable from inside the session**. Stated rather than omitted, per USO 17.
+**Notification:** `docs/methodology/path-audit/NOTIFICATION-2026-12-30.md`, committed at `3bcc7e4` before any implementation.
+
+Arc 5 of five, the last of the aligned specification. **Diverged:** the operator twice directed that weaknesses be closed rather than catalogued — "always improve if we have weak spots", "this needs to be bulletproof" — which expanded the arc well beyond its filed scope to include `tooling/declaration-coverage` and a full remediation of the guard set. Recorded under Counter-Point trigger 3, which this is the first live instance of: a substitution is resolved by the operator and not by the session, and here the operator directed it outright.
+
+**The arc began with a finding against arc 3.** Measuring what a second path guard would add turned up two forms `workspace-boundary` does not catch and did not declare — relative traversal to a destination outside its pattern set, and untracked files. `cp ../../sibling-checkout/.env .` is tracked, committed, and exits 0 there. `../../../etc/passwd` is caught, and caught for the wrong reason: the `/etc/` matched, not the `..`. Both were demonstrated in throwaway repositories rather than argued. Arc 3 declared four blind forms and had six.
+
+**That generalised.** Auditing every guard the same way: **50 declared blind forms, 21 with a planted proof.** Twenty-nine untested claims. `notification-gate` and `path-sanitizer` declared five each and proved none. USO 14 clause 4 obliges a guard to state the form it cannot see *and* to carry the known violation it is proven against; nothing had ever checked the second half.
+
+**The count was not the defect.** Some declared forms genuinely cannot be planted — "the session itself", "anything outside the working tree", "a client configured to ignore its own ignore files". Those are true blindnesses no fixture reproduces, and deleting them would be worse than leaving them unproven, because the blindness is real. The defect is that *unproven because untestable* and *unproven because nobody tried* **read identically in a file**. `tooling/declaration-coverage` removes that: every declared form carries a tag resolving either to a planted fixture or to a stated reason no fixture can exist, and `unprovable` asserted without a reason is itself a finding — unprovability without argument being the same move as a restated invariant, which USO 18 already rules on.
+
+**What the remediation turned up, none of which was visible by reading:**
+- **Two declarations were false.** `path-sanitizer` B5 and `counter-point` B3 were declared blind and *fire* when tested. Fourth and fifth instances of a declared blind spot being a claim nobody had tested.
+- **Four fixtures failed for the wrong reason.** `notification-gate` bounds an arc by the previous version tag and refuses to report green without one — the first fixtures had no tag, so two forms fired for that reason and not the declared one. `mcp-audit`'s deleted its config, so the guard refused to report green rather than passing. Two more passed flags the guards do not accept. `prove.sh` caught all four as contradicted declarations, which is precisely what it is for: **a fixture failing for the wrong reason is the same defect as a guard passing for the wrong reason.**
+- **Two fixture sections used the form id as the label** rather than the guard name, which is why the first audit undercounted secret-scan at 2 when it had 6. One label per guard is what makes the audit possible at all.
+- **`path-sanitizer` printed a remedy it did not implement** — "declare it in EXCEPTIONS" while never reading that file. An operator would have followed the instruction and watched nothing change. Found by running the guard against this repository after the settings template landed, which is also the first time the new VALIDATE step caught something real.
+
+**Closing state:** `declaration-coverage` reports **49 declared forms — 40 planted, 9 justified unprovable, 0 unaccounted**. `prove.sh` is at **94 declarations** confirmed by observation, up from 74. Ten gates green.
+
+**What arc 5 does not close, stated rather than implied:** USO 19's deepest blind spot is that its evidence reads the repository rather than the process. The sanitizer narrows it — untracked working-tree files are now in scope, which is where such a write most often lands — and does not close it. A write to a path entirely outside the working tree leaves nothing for any repository-scoped guard to find, and no check shipped from inside a repository can change that.
+
+**Still open:** SESSION_19's question on whether Standing Order 2 binds every methodology-block edit or only rule-altering ones. The website is four versions behind at 1.9.0. `templates/FSE_STATE.md:8` still ships a literal `1.0.0`. Known Technical Debt #1, the vacuous test gate in the website repository, is untouched.
 
 ---
 

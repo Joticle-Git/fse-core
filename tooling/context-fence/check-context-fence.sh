@@ -24,19 +24,20 @@
 # the count of patterns it looked for.
 #
 # Blind spot (USO 14):
-#   - the ignore matcher is simplified. It matches a declared pattern against a
+#   - [B1] the ignore matcher is simplified. It matches a declared pattern against a
 #     file's name and path with shell globbing. It does not implement negation
 #     (!), directory-anchored semantics, or ** across segments, so a file that
 #     a real client excludes by one of those forms reads here as exposed. That
 #     direction is loud and safe. The dangerous direction is the reverse: an
 #     over-broad declared pattern can mark a file covered when the client would
 #     not exclude it;
-#   - it reads ignore FILES, never the client. A client configured to ignore
+#   - [B2 unprovable: the client is not an artifact in the repository, so no
+#     fixture can express one that disregards its own ignore files] it reads ignore FILES, never the client. A client configured to ignore
 #     ignore-files, or one that indexes a path regardless, is invisible here;
-#   - the secret-shaped list is a list of names. A credential in a file named
+#   - [B3] the secret-shaped list is a list of names. A credential in a file named
 #     nothing in particular - config.json, notes.md - is not shaped like one
 #     and is not found. This check narrows the surface; it does not search it;
-#   - anything but the working tree.
+#   - [B4] anything but the working tree.
 # A secret-shaped file that is tracked or unignored is not a blind spot: it is
 # the finding, and it exits 1. Each blind form above is planted and run by
 # tooling/blind-spot-proofs/prove.sh.

@@ -17,12 +17,12 @@
 #
 # Blind spot (USO 14). This guard keys on two hard-coded paths and on the literal
 # marker prefixes "<!-- FSE START" / "<!-- FSE END". It is therefore blind to:
-#   - a third copy of the methodology block anywhere else — another template, a
+#   - [B1] a third copy of the methodology block anywhere else — another template, a
 #     docs mirror, a published page, an adopter's tree;
-#   - everything below FSE END, which is outside the compared subject entirely, so
+#   - [B2] everything below FSE END, which is outside the compared subject entirely, so
 #     a rule accidentally written there is unguarded;
-#   - whether the block's content is correct — identical wrong text passes;
-#   - anything but the working tree, so a divergence present only in the index or
+#   - [B3] whether the block's content is correct — identical wrong text passes;
+#   - [B4] anything but the working tree, so a divergence present only in the index or
 #     in an already-pushed commit is invisible.
 # A renamed marker is NOT a blind spot: it empties the subject set and exits 2.
 # Each form above is planted and run by tooling/blind-spot-proofs/prove.sh.

@@ -17,13 +17,13 @@
 #
 # Blind spot (USO 14). This guard keys on the session-log table's shape and
 # vocabulary. It is therefore blind to:
-#   - a claim that never became a row — written as prose, or simply not logged.
+#   - [B1] a claim that never became a row — written as prose, or simply not logged.
 #     No row means no subject. This repository's own 38-day claim existed in
 #     prose before it was logged, so this is the live form, not a hypothetical;
-#   - a row whose outcome cell holds a closing word (success, partial,
+#   - [B2] a row whose outcome cell holds a closing word (success, partial,
 #     reverted, stood down) while the work is in fact unfinished — the cell is
 #     taken at its word;
-#   - anything but the working tree, so a claim open only in a committed state
+#   - [B3] anything but the working tree, so a claim open only in a committed state
 #     is invisible.
 # Three things are NOT blind spots, each checked rather than assumed: a date
 # that is not YYYY-MM-DD on an open claim exits 2; a literal "|" inside the

@@ -14,3 +14,5 @@
 tooling/workspace-boundary/check-workspace-boundary.sh	Holds the out-of-root pattern set this check matches against. The literals are the matcher, not a destination.
 tooling/blind-spot-proofs/prove.sh	Plants out-of-root paths in throwaway temp repositories so each control here is proven to fire. The paths exist to be caught.
 tooling/context-fence/check-context-fence.sh	Resolves ignore files under the root it is given; the home-directory literals are pattern text for the required credential-file set.
+tooling/path-sanitizer/check-path-sanitizer.sh	Holds traversal and out-of-root pattern text, and documents the forms the VERIFY-time companion misses. The literals are the matcher and its argument, not a destination.
+templates/.claude/settings.json	A deny-by-default permission floor shipped for adopters. The home-directory and parent-directory paths in it are the shapes it DENIES; the file reaches nothing.

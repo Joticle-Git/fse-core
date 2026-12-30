@@ -25,16 +25,17 @@
 # audit never goes looking through a user profile on its own.
 #
 # Blind spot (USO 14):
-#   - JSON is matched by pattern, not parsed. A server key that appears inside
+#   - [B1] JSON is matched by pattern, not parsed. A server key that appears inside
 #     a string value, or a configuration written on one line, can be read
 #     wrongly in either direction;
-#   - only project-local configuration is read unless --client-config names
+#   - [B2] only project-local configuration is read unless --client-config names
 #     another file, so an unnamed client config is invisible;
-#   - it reads configuration, never what is actually running. A connector
+#   - [B3 unprovable: a running process is not a file a fixture can plant] it reads configuration, never what is actually running. A connector
 #     started outside configuration does not appear;
-#   - it checks that a pin is present and not floating, never that the pin
+#   - [B4 unprovable: confirming a pin resolves to the content it claims requires
+#     the upstream registry, which a fixture cannot stand in for] it checks that a pin is present and not floating, never that the pin
 #     matches what is installed. The registry can name 1.4.2 while 1.5.0 runs;
-#   - anything but the working tree.
+#   - [B5] anything but the working tree.
 # A configured server missing from the registry is not a blind spot: it is the
 # finding, and it exits 1. Each blind form above is planted and run by
 # tooling/blind-spot-proofs/prove.sh.

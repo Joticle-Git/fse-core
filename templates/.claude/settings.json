@@ -1,0 +1,52 @@
+{
+  "_fse": {
+    "purpose": "Deny-by-default permission floor for an FSE project. Copy to .claude/settings.json and extend.",
+    "read_this_first": [
+      "This is a floor, not a finished policy. A deny list that is wrong is worse than none: too permissive and it reassures, too strict and it is switched off inside a week. Every entry below earns its place by naming the standing order it serves, and anything you cannot justify that way should be removed rather than carried.",
+      "Permission rules are matched by command shape, which means they are a name-keyed guard in the sense of Universal Standing Order 14 clause 4. They are blind to the same command reached another way: a different flag spelling, a wrapper script, a shell function, an equivalent built into a language runtime. Treat this as narrowing the blast radius, never as preventing an action.",
+      "The deny list cannot see intent. It stops a shape, and a session that needs a denied action should surface that at PLAN as part of the blast radius rather than finding another spelling."
+    ],
+    "entries": {
+      "recursive deletion": "USO 4 and USO 19 — the blast radius of a recursive delete is rarely what the plan described, and it is not reversible.",
+      "history rewriting": "USO 15 — the record has one accountable holder; a force push or a hard reset discards what another session is accountable for.",
+      "secret writes": "USO 1 — a secret written from a session is a secret that was in the session.",
+      "schema migration": "USO 13 — schema changes are explicit, human-authored, versioned artifacts, not a side effect of a session.",
+      "out-of-root reach": "USO 19 — the default is refusal; a path outside the root is declared at PLAN or it is not reached."
+    }
+  },
+
+  "permissions": {
+    "deny": [
+      "Bash(rm -rf*)",
+      "Bash(rm -fr*)",
+      "Bash(rm -r *)",
+      "Bash(rm --recursive*)",
+      "Bash(find * -delete*)",
+      "PowerShell(Remove-Item *-Recurse*)",
+
+      "Bash(git push --force*)",
+      "Bash(git push -f*)",
+      "Bash(git reset --hard*)",
+      "Bash(git clean*)",
+      "PowerShell(git push --force*)",
+      "PowerShell(git reset --hard*)",
+      "PowerShell(git clean*)",
+
+      "Bash(*keyvault secret set*)",
+      "Bash(*keyvault secret delete*)",
+      "Bash(*secretsmanager put-secret-value*)",
+      "Bash(gh secret set*)",
+
+      "Bash(*ef database update*)",
+      "Bash(*migrate deploy*)",
+      "Bash(*db push*)",
+
+      "Read(~/.ssh/**)",
+      "Read(~/.aws/**)",
+      "Read(~/.config/gh/**)",
+      "Read(../**)",
+      "Edit(../**)",
+      "Write(../**)"
+    ]
+  }
+}

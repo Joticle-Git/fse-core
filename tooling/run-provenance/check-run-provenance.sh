@@ -26,20 +26,21 @@
 #
 # Blind spot (USO 14). The first one is load-bearing and is the honest limit of
 # the whole idea:
-#   - this reads the RECORD, never the runtime. It can enforce that a session
+#   - [B1 unprovable: the runtime that would have to disagree with the record does
+#     not exist inside a fixture] this reads the RECORD, never the runtime. It can enforce that a session
 #     wrote down its model and whether it was substituted. It cannot verify the
 #     claim. A session that records "no substitution" while it was in fact
 #     swapped passes this check, and no check running inside that session could
 #     do better, because the session is the thing being misinformed. USO 17
 #     buys disclosure, not accuracy, and says so.
 # It is further blind to:
-#   - a run line whose markers are present but empty. Presence is checked, not
+#   - [B2] a run line whose markers are present but empty. Presence is checked, not
 #     values, so `**Run:** model substitution:` satisfies it;
-#   - a hierarchically numbered entry sitting alongside `### SESSION_NN` ones:
+#   - [B3] a hierarchically numbered entry sitting alongside `### SESSION_NN` ones:
 #     it is skipped without comment. A record where EVERY entry is hierarchical
 #     is not blind - the subject set is empty and it exits 2;
-#   - a second, contradictory run line in the same entry. Only the first is read;
-#   - anything but the working tree.
+#   - [B4] a second, contradictory run line in the same entry. Only the first is read;
+#   - [B5] anything but the working tree.
 # Two things are NOT blind spots, each checked rather than assumed: provenance
 # written in prose without the marker FIRES, and so does a missing model or a
 # missing substitution statement. Each blind form above is planted and run by

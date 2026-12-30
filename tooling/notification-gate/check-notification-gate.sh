@@ -19,19 +19,19 @@
 #
 # Blind spot (USO 14). Load-bearing, and stated first because the rule's own
 # failures live here:
-#   - git records commit order, not authoring order. This proves a notification
+#   - [B1] git records commit order, not authoring order. This proves a notification
 #     was COMMITTED first. It cannot prove it was WRITTEN first. The two real
 #     breaches this guard was built for both preserved commit order while
 #     reversing authoring order, so this check would have passed both of them.
 #     It closes the half that is mechanically knowable and claims nothing more.
 # It is further blind to:
-#   - a notification filed outside docs/methodology/*/NOTIFICATION-*.md, or
+#   - [B2 loud: the gate reports no notification, which is the finding] a notification filed outside docs/methodology/*/NOTIFICATION-*.md, or
 #     named differently;
-#   - substance. It reads existence and path, never content, so a notification
+#   - [B3] substance. It reads existence and path, never content, so a notification
 #     describing a different change satisfies it;
-#   - a methodology change made outside the FSE START/END markers - the
+#   - [B4] a methodology change made outside the FSE START/END markers - the
 #     project-specific sections below the block are not watched;
-#   - anything uncommitted: this reads history, not the working tree.
+#   - [B5] anything uncommitted: this reads history, not the working tree.
 # A block-changing commit with NO notification in its arc is not a blind spot:
 # it is the finding, and it exits 1. Each blind form above is planted and run
 # by tooling/blind-spot-proofs/prove.sh.

@@ -2,7 +2,7 @@
 
 **The constraint-based AI development methodology.**
 
-**FSE methodology version: 1.12.0**
+**FSE methodology version: 1.13.0**
 
 ---
 
@@ -57,7 +57,7 @@ Every coding session follows the same four phases:
 - **VERIFY** — Read the foundation files. Check the build. Confirm what exists. Establish what the session must *not* read. Take custody. Note open technical debt.
 - **PLAN** — State what will be built. List files that will change. Declare the blast radius outside the repository. Get approval before writing.
 - **EXECUTE** — Complete code only. No stubs. No silent scope expansion. No reach outside the declared root that the plan did not name.
-- **VALIDATE** — Run the self-healing build loop. Confirm 0 errors. Update `FSE_STATE.md`.
+- **VALIDATE** — Run the self-healing build loop. Audit what the change reaches. Confirm 0 errors. Update `FSE_STATE.md`.
 
 ### Self-Healing Build Loop
 
@@ -221,6 +221,8 @@ fse-core/
     FSE_CONFORMANCE.md   ← pin/conformance model: pinned core version, bindings, deviations
     FSE_MCP.md           ← Tier 2 connector registry: pinned tools, scopes, transport rules
     ONBOARDING_PROMPT.md ← copy-paste prompt for the first AI session
+    .claude/
+      settings.json      ← deny-by-default permission floor, each entry naming the order it serves
   tooling/               ← zero-dependency enforcement scripts (USO 14)
     fse-doctor/          ← conformance validator, pin drift, structural pass
     secret-scan/         ← pre-push secret scanner
@@ -232,6 +234,8 @@ fse-core/
     context-fence/       ← fails when a secret-shaped file is on the session's read surface
     workspace-boundary/  ← fails when anything tracked reaches outside the declared root
     counter-point/       ← fails when a session closes non-clean without naming the divergence
+    path-sanitizer/      ← fails on traversal escaping the root, or an untracked out-of-root reach
+    declaration-coverage/← fails when a declared blind form has neither a proof nor a stated reason
     notification-gate/   ← fails a methodology-block commit with no notification ahead of it
   docs/                  ← methodology extension notifications & specs
     methodology/

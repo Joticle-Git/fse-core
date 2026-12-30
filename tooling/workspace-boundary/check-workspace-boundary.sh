@@ -21,20 +21,34 @@
 # line, as:   <repo-relative-path><TAB or spaces><purpose>
 # Lines starting with # are comments.
 #
-# Blind spot (USO 14):
-#   - THE SESSION ITSELF. This reads the repository, not the process. A session
+# Blind spot (USO 14). Two of these were found missing AFTER this guard shipped,
+# and missing from this list as well: relative traversal and untracked files, both
+# demonstrated in SESSION_25. A blind form that goes undeclared is the one nobody
+# compensates for, which is the whole point of clause 4. Recorded here rather than
+# quietly corrected:
+#   - [B1 unprovable: a session that wrote outside the root and committed nothing
+#     leaves no artifact for a fixture to contain] THE SESSION ITSELF. This reads the repository, not the process. A session
 #     that writes to a path outside the root and commits nothing leaves no trace
 #     here and this check reports green. That is the largest gap in it, it is
 #     not closeable from inside a repository, and it is the reason the order's
 #     evidence is the declared exception rather than this check alone;
-#   - prose. Only scripts and configuration are scanned. A path written in a
+#   - [B2] prose. Only scripts and configuration are scanned. A path written in a
 #     markdown file is not matched, on the reasoning that a document mentioning
 #     a path does not reach it. A human who then follows the path is outside
 #     what any of this sees;
-#   - a path assembled at runtime. `$HOME/.ssh` is matched; a path built from a
+#   - [B3] a path assembled at runtime. `$HOME/.ssh` is matched; a path built from a
 #     variable set elsewhere, or concatenated piecewise, or read from input, is
 #     not. The matcher reads source text, not program behaviour;
-#   - history, siblings, and anything outside --root.
+#   - [B4] RELATIVE TRAVERSAL that escapes the root. This matcher keys on absolute
+#     forms, so `cp ../../sibling/.env .` is not matched: a traversal lands here
+#     only when its destination happens to be one of the absolute forms, and
+#     `../../../etc/passwd` is caught for the wrong reason — the `/etc/` matched,
+#     not the `..`. Covered at VALIDATE by tooling/path-sanitizer, which resolves
+#     the traversal instead of matching it;
+#   - [B5] UNTRACKED FILES. git ls-files enumerates the index, so a script that reaches
+#     outside the root and is never added is invisible here. Also covered by
+#     path-sanitizer, which reads the working tree;
+#   - [B6] history, siblings, and anything outside --root.
 # A tracked symlink escaping the root, and an undeclared out-of-root literal in
 # a script, are NOT blind spots: they are the findings, and they exit 1.
 #

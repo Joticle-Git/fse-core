@@ -15,6 +15,61 @@ This project follows [Semantic Versioning](https://semver.org/):
 
 Dates are the release (tag) dates.
 
+## [1.13.0] — 2026-12-30
+
+### Added
+- **VALIDATE step 2 — audit what the change reaches.** The path audit runs over
+  the working tree and what is staged, not only over what was already committed.
+  A reach introduced by this change is the change's to answer for, and it is
+  cheapest to see before it lands. Steps 2–4 renumber to 3–5.
+
+### Notes
+- Additive. No standing order is added, altered, renumbered or withdrawn; the roll
+  stays 1–19 with order 2 withdrawn in place.
+- Ships `tooling/path-sanitizer`, scoped so it is not a second copy of the
+  VERIFY-time guard: that one reads the index, this one reads the working tree
+  including untracked files, and resolves relative traversal rather than matching
+  it. Where they overlap this one does not re-report.
+- Ships `templates/.claude/settings.json`, a deny-by-default permission floor,
+  each entry naming the standing order it serves and the file stating in its own
+  header that it is a floor to extend rather than a finished policy.
+
+### Fixed — against this repository's own shipped work
+- **`workspace-boundary` declared four blind forms and had six.** Relative
+  traversal to a destination outside its pattern set, and untracked files, were
+  neither caught nor declared. `cp ../../sibling/.env .` exits 0 there, and
+  `../../../etc/passwd` is caught for the wrong reason — the `/etc/` matched, not
+  the `..`. Both demonstrated, both now declared, both covered by the new guard.
+- **Two declared blind forms were false.** `path-sanitizer` B5 and
+  `counter-point` B3 were declared blind and *fire* when tested. Recorded as loud
+  directions instead. That is the fourth and fifth instance of a declared blind
+  spot turning out to be a claim nobody had tested.
+- **`path-sanitizer` printed a remedy it did not implement** — "declare it in
+  EXCEPTIONS" while never reading that file. An operator would have followed the
+  instruction and watched nothing change. A check whose stated remedy does not
+  work spends the operator's trust as well as their time. Found by running the
+  guard against this repository after the settings template was added.
+
+### Added — the systemic fix
+- **`tooling/declaration-coverage`.** USO 14 clause 4 obliges a guard to state the
+  form it cannot see *and* to carry the known violation it is proven against.
+  Nothing checked the second half, and an audit found **50 declared forms with 21
+  proofs** — twenty-nine untested claims, two guards declaring five each and
+  proving none.
+- The real defect was not the count. Some forms genuinely cannot be planted — "the
+  session itself", "anything outside the working tree" — and deleting them would be
+  worse than leaving them unproven, because the blindness is real. But *unproven
+  because untestable* and *unproven because nobody tried* read identically in a
+  file. Each declared form now carries a tag resolving either to a planted fixture
+  or to a stated reason no fixture can exist, and `unprovable` asserted without a
+  reason is itself a finding.
+- Bringing the set into compliance exposed four fixtures that **failed for the
+  wrong reason** and two fixture sections whose labels held the form id rather than
+  the guard name, which is why the original audit undercounted. A fixture failing
+  for the wrong reason is the same defect as a guard passing for the wrong reason.
+- Coverage now: **49 declared forms — 40 planted, 9 justified unprovable, 0
+  unaccounted**, with `prove.sh` at **94 declarations** confirmed by observation.
+
 ## [1.12.0] — 2026-12-30
 
 ### Added

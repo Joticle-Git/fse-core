@@ -55,13 +55,14 @@ Once approved:
 After every change:
 
 1. Run the self-healing build loop (below).
-2. Confirm zero errors and no new warnings above the baseline.
-3. Update `FSE_STATE.md`:
+2. Audit what the change reaches. Run the project's path audit over the working tree and what is staged, not only over what was already committed. A reach introduced by this change is the change's to answer for, and it is cheapest to see before it lands; a session that discovers one afterwards is reporting history rather than deciding anything.
+3. Confirm zero errors and no new warnings above the baseline.
+4. Update `FSE_STATE.md`:
    - Append a session history entry
    - Update build state
    - Record any new lessons learned
    - Record any new technical debt
-4. Never commit with a broken build.
+5. Never commit with a broken build.
 
 ## Self-Healing Build Loop
 
