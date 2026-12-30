@@ -2,7 +2,7 @@
 
 **The constraint-based AI development methodology.**
 
-**FSE methodology version: 1.9.0**
+**FSE methodology version: 1.10.0**
 
 > Your AI assistant forgets everything between sessions. FSE makes it remember.
 
@@ -56,8 +56,8 @@ That's it. No frameworks to install. No dependencies to add. No services to subs
 
 Every coding session follows the same four phases:
 
-- **VERIFY** — Read the foundation files. Check the build. Confirm what exists. Note open technical debt.
-- **PLAN** — State what will be built. List files that will change. Get approval before writing.
+- **VERIFY** — Read the foundation files. Check the build. Confirm what exists. Establish what the session must *not* read. Take custody. Note open technical debt.
+- **PLAN** — State what will be built. List files that will change. Declare the blast radius outside the repository. Get approval before writing.
 - **EXECUTE** — Complete code only. No stubs. No silent scope expansion.
 - **VALIDATE** — Run the self-healing build loop. Confirm 0 errors. Update `FSE_STATE.md`.
 
@@ -228,6 +228,7 @@ fse-core/
     stale-claim/         ← fails when a session claim is held past the threshold
     run-provenance/      ← fails when a session record does not name the run
     mcp-audit/           ← fails when a connector is enabled but unregistered or unpinned
+    context-fence/       ← fails when a secret-shaped file is on the session's read surface
     notification-gate/   ← fails a methodology-block commit with no notification ahead of it
   docs/                  ← methodology extension notifications & specs
     methodology/

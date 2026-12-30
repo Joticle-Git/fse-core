@@ -1,0 +1,39 @@
+# ============================================================================
+# .claudeignore — the read surface (VERIFY step 6, Universal Standing Order 1)
+# ----------------------------------------------------------------------------
+# What a session must not read. Enforced by tooling/context-fence.
+#
+# This is not a duplicate of .gitignore. .gitignore governs what is committed;
+# this governs what is read. A file can be absent from version control and
+# still be indexed into a context window on the next broad read, and once a
+# secret is in a context window it has left the file that was protecting it.
+# The two lists overlap because the same files are usually wrong on both
+# counts, not because either implies the other.
+# ============================================================================
+
+# --- credentials and keys: never read, in any project ---
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+*.keystore
+id_rsa
+id_rsa.*
+id_ed25519
+id_ed25519.*
+credentials
+credentials.*
+*.pat
+
+# --- agent and editor state that can carry tokens or local paths ---
+.claude/settings.local.json
+.mcp.local.json
+
+# --- this project's own: the secret-scan corpus and its test fixtures ---
+# .fse-secrets-patterns holds the shapes the scanner looks for. Reading it
+# into a context window teaches a session the detector rather than the rule,
+# and *.fse-test files exist to be caught, not to be learned from.
+.fse-secrets-patterns
+*.fse-test

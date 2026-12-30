@@ -15,6 +15,44 @@ This project follows [Semantic Versioning](https://semver.org/):
 
 Dates are the release (tag) dates.
 
+## [1.10.0] — 2026-12-30
+
+### Added
+- **VERIFY step 6 — what the session must not read.** Secrets, keys, credential
+  stores and anything outside the project's declared scope are excluded from the
+  agent's read surface before any broad read begins, rather than discovered in it
+  afterwards. Once a secret has entered a context window it has left the file that
+  was protecting it, and no later phase can put it back; VERIFY is the only phase
+  that runs before the reading starts. An ignore surface that does not cover them
+  is a finding at VERIFY, stated like any other. Steps 6–8 renumber to 7–9.
+- **PLAN step 3 — the blast radius outside the repository.** PLAN already
+  enumerated the files a task would change, which is the radius within the repo,
+  and said nothing about the radius beyond it: the endpoints a task will reach,
+  the tools it will invoke, the paths outside the project it will touch, and the
+  exact text of any command that changes state outside the working tree.
+  "Install the dependencies" is not a declaration; the command is. An approval
+  covers what was declared rather than what was intended. Steps 3–6 renumber to
+  4–7.
+
+### Notes
+- No standing order is added, altered, renumbered or withdrawn. The roll stays
+  1–18 with order 2 withdrawn in place. Protocol steps are internal to their
+  phase and are renumbered, per the v1.4.0 resolution.
+- Both steps ship with enforcement. `tooling/context-fence` fails when a
+  secret-shaped file is readable, and when a required pattern is declared by no
+  ignore file at all — the second being the preventive half, and the half worth
+  having before anything has gone wrong.
+- Lands satisfied by this repository in the same arc. fse-core carried a
+  `.gitignore` and no AI-specific ignore file, so the new check had a finding
+  about the repository that introduced it. The finding was recorded in the
+  notification *before* the check was written, and fixed in the same session: the
+  repository now carries a `.claudeignore` that also excludes the secret-scan
+  corpus, which teaches a session the detector rather than the rule.
+- The specification's EXECUTE and VALIDATE hooks are deliberately not taken here.
+  The EXECUTE hook cites a workspace-boundary order the roll does not yet
+  contain, and the VALIDATE hook runs a guard that does not yet exist. A step
+  citing either would be prose.
+
 ## [1.9.0] — 2026-12-30
 
 ### Added

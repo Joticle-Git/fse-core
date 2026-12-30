@@ -18,9 +18,10 @@ At the start of every session, before doing anything else:
 3. Read any Tier 2 files that exist (`FSE_POLICE.md`, `FSE_SCHEMA.md`, `FSE_UI.md`, `FSE_PACKAGES.md`, `FSE_MCP.md`, `PATTERNS.md`).
 4. Run the project's build/check command. Capture the current state.
 5. Confirm the working tree is clean (or note what is dirty and why).
-6. Establish custody, per Universal Standing Order 15. If a session claim is open, the record is held: name the holder and stop. It is taken only by closing that claim deliberately, never by working around it. If no claim is open, **say so in words** — an unheld record is a finding to be stated, not a silence to be assumed, and a check performed without being written is indistinguishable afterward from a check skipped.
-7. Claim the session identifier in `FSE_STATE.md`, marking the record held. This is the first change the session makes to the record; nothing else is written before it.
-8. Report:
+6. Confirm what the session must not read. Secrets, keys, credential stores, and anything outside the project's declared scope are excluded from the agent's read surface before any broad read begins — not discovered in it afterwards. Once a secret has entered a context window it has left the file that was protecting it, and no later phase can put it back; this is the only phase that runs before the reading starts. An ignore surface that does not cover them is a finding here, stated like any other.
+7. Establish custody, per Universal Standing Order 15. If a session claim is open, the record is held: name the holder and stop. It is taken only by closing that claim deliberately, never by working around it. If no claim is open, **say so in words** — an unheld record is a finding to be stated, not a silence to be assumed, and a check performed without being written is indistinguishable afterward from a check skipped.
+8. Claim the session identifier in `FSE_STATE.md`, marking the record held. This is the first change the session makes to the record; nothing else is written before it.
+9. Report:
    - The commit this session is taken at
    - Whether the record was held, and by what
    - The session identifier claimed
@@ -35,10 +36,11 @@ Before writing or modifying any file:
 
 1. State what will be built, in plain language.
 2. List every file that will be created, modified, or deleted.
-3. Tag every element of the plan with its provenance — D (Directed), E (Extrapolated), I (Inferred), or S (Scaffold) — per Universal Standing Order 12.
-4. Surface every Inferred (I) element as a separate, explicit list for operator confirmation before any build begins. State each Extrapolated (E) element alongside the directed requirement it derives from. Directed (D) elements reference their directive; Scaffold (S) needs no surfacing.
-5. Call out any architectural decision that is not already in `FSE.md`.
-6. Wait for explicit approval.
+3. Declare the blast radius outside the repository. The file list above is the radius within it; this is the rest — every external endpoint the task will reach, every tool or connector it will invoke, every path beyond the project it will touch, and the exact text of any command that changes state outside the working tree. "Install the dependencies" is not a declaration; the command is. An approval covers what was declared, not what was intended, so what is not declared is not approved.
+4. Tag every element of the plan with its provenance — D (Directed), E (Extrapolated), I (Inferred), or S (Scaffold) — per Universal Standing Order 12.
+5. Surface every Inferred (I) element as a separate, explicit list for operator confirmation before any build begins. State each Extrapolated (E) element alongside the directed requirement it derives from. Directed (D) elements reference their directive; Scaffold (S) needs no surfacing.
+6. Call out any architectural decision that is not already in `FSE.md`.
+7. Wait for explicit approval.
 
 One approval covers one plan. A new scope means a new plan.
 

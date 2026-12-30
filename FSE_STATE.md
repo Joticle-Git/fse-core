@@ -5,7 +5,7 @@ This file is written twice in every session: once at VERIFY, to claim the sessio
 ## Identity
 
 - **Project:** fse-core — the FlowState Engineering methodology repository
-- **FSE Version:** 1.9.0
+- **FSE Version:** 1.10.0
 - **Last Updated:** 2026-12-30
 - **Last Session By:** Scott Michael Wilson
 
@@ -140,11 +140,35 @@ N/A — no build. The gate is documentation integrity.
 | SESSION_19 | 2026-11-13 | Build the notification-gate check; surface that Standing Order 2 is stricter than seven months of practice. Arc open — PLAN step held pending a scope ruling | partial | (no separate report — recorded inline under Session History) |
 | SESSION_20 | 2026-12-30 | Promote Run Provenance to USO 17; add the run-provenance check — v1.7.0 → v1.8.0 | success | (no separate report — recorded inline under Session History) |
 | SESSION_21 | 2026-12-30 | Promote Untrusted Input Quarantine to USO 18; add `templates/FSE_MCP.md` and the mcp-audit check — v1.8.0 → v1.9.0 | success | (no separate report — recorded inline under Session History) |
-| SESSION_22 | 2026-12-30 | *(claimed at VERIFY — record held; taken at `b4a8056`)* Protocol hooks: read-surface hygiene at VERIFY, blast-radius declaration at PLAN, context-fence | in progress | (no separate report — recorded inline under Session History) |
+| SESSION_22 | 2026-12-30 | Protocol hooks: read-surface hygiene at VERIFY, blast-radius declaration at PLAN, `context-fence` — v1.9.0 → v1.10.0 | success | (no separate report — recorded inline under Session History) |
 
 ## Session History
 
 Most recent session first. Each entry is short — the diff tells the story of *what*; this log captures *why*.
+
+---
+
+### SESSION_22 — 2026-12-30 — Protocol hooks: the read surface and the blast radius (v1.10.0)
+**Verified at:** commit `b4a805622031ec5cd00a1cc2e5aa985f3612659d`. Tree clean, in sync with origin. **The record was not held** — SESSION_21 closed `success` with no open claim markers. Custody claimed as the first write of the session; released at this entry.
+**Run:** model `claude-opus-5`, as named by the session environment · mode/effort: not exposed to the session · substitution: **undetectable from inside the session** — nothing available here would report a mid-session model swap, and the identity line would continue naming the model the session started as. Stated rather than omitted, per USO 17.
+**Notification:** `docs/methodology/protocol-hooks/NOTIFICATION-2026-12-30.md`, committed at `aac4854` before any implementation.
+
+Arc 2 of five from the aligned Security & Isolation specification.
+
+**Why hooks at all.** Arc 1 put Untrusted Input Quarantine in the roll. A principle in the roll is read once per session, in a list of eighteen. The argument for putting an obligation on the path a session actually walks is the one SESSION_15 made for Session Custody and SESSION_19 made for the gating artifact: an obligation off that path gets satisfied by accident or not at all. Both steps here were placed where the information they need already exists, which is the test of whether a step belongs in a phase.
+
+- **VERIFY step 6** — what the session must not read, before any broad read begins. Steps 6–8 renumbered to 7–9. VERIFY is the only phase that runs before the reading starts; once a secret is in a context window it has left the file that was protecting it and no later phase can put it back.
+- **PLAN step 3** — the blast radius outside the repository: endpoints, tools, paths beyond the project, and the exact text of state-changing commands. Steps 3–6 renumbered to 4–7. PLAN already enumerated the radius inside the repo and said nothing about the radius beyond it.
+
+**Scope held deliberately short.** The specification also places hooks in EXECUTE and VALIDATE. Neither was taken: the EXECUTE hook cites a workspace-boundary order the roll does not yet contain, and the VALIDATE hook runs a guard arc 5 builds. A step citing an absent order is the numbering hole v1.3.1 was cut to fix, and a step naming an absent guard is prose. Both are sequenced, not dropped.
+
+**It cost this repository something, as filed in advance.** fse-core carried a `.gitignore` and no AI-specific ignore file, so `context-fence` failed on the repository that introduced it — 7 of 7 required patterns declared by no ignore file. The cost was written into the notification *before* the check existed, specifically so it could not quietly become a deferral the way SESSION_14's did. Fixed in the same session: the repository now carries a `.claudeignore`, which also excludes the secret-scan corpus — reading `.fse-secrets-patterns` into a context window teaches a session the detector rather than the rule.
+
+**The lesson that nearly repeated.** The first green `context-fence` run found zero secret-shaped files, which means `covered()` — the branch that decides whether a protected secret *reads* as protected — never executed. That is `mcp-audit`'s failure exactly: two faults masking each other, four controls firing for the wrong reason, green the whole way, found only by running a known-good input. So the proof declarations include three clean cases with real secret-shaped files present, not only the four violations. Nine planted cases run, then folded into `prove.sh`: **46 → 54 declarations**, all confirmed.
+
+**Gates at close:** block-parity identical (296 lines) · context-fence clean · prove 54/54 · mcp-audit clean · run-provenance 3 entries · stale-claim 0 open · notification-gate engaged on the block commit and satisfied.
+
+**Not closed here:** SESSION_19's question on whether the notification gate binds every methodology-block edit or only rule-altering ones. Also noted in passing and left for its own session — `notification-gate` is absent from `prove.sh`'s guard list, so whatever blind spots its header declares are unproven. That is a USO 14 clause 4 gap in the guard SESSION_19 built, not in this arc's work.
 
 ---
 

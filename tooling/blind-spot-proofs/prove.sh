@@ -38,7 +38,8 @@ PARITY="$ROOT/tooling/block-parity/check-block-parity.sh"
 STALE="$ROOT/tooling/stale-claim/check-stale-claim.sh"
 RUNPROV="$ROOT/tooling/run-provenance/check-run-provenance.sh"
 MCPAUDIT="$ROOT/tooling/mcp-audit/check-mcp-audit.sh"
-for g in "$DOCTOR" "$HOOK" "$PARITY" "$STALE" "$RUNPROV" "$MCPAUDIT"; do
+FENCE="$ROOT/tooling/context-fence/check-context-fence.sh"
+for g in "$DOCTOR" "$HOOK" "$PARITY" "$STALE" "$RUNPROV" "$MCPAUDIT" "$FENCE"; do
   [[ -r "$g" ]] || { echo "prove: cannot read guard $g" >&2; exit 2; }
 done
 command -v git >/dev/null || { echo "prove: git unavailable" >&2; exit 2; }
@@ -277,6 +278,47 @@ catch mcp "a connector pinned to a floating ref"                "$(mcp c4)"
 
 mkcfg ok; mkreg ok "example-fs" "1.4.2"
 clean mcp "a connector registered and pinned"                   "$(mcp ok)"
+
+# ---------------------------------------------------------------------------
+# context-fence
+# ---------------------------------------------------------------------------
+echo "context-fence"
+F="$WORK/fence"
+FULL=$'.env\n*.pem\n*.key\n*.p12\n*.pfx\nid_rsa\n*.keystore'
+mkfr() { mkdir -p "$F/$1"; ( cd "$F/$1" && git init -q . && git config user.email t@t && git config user.name t ); }
+fence() { bash "$FENCE" --root "$F/$1" >/dev/null 2>&1; [[ $? -eq 0 ]] && echo silent || echo fired; }
+
+# controls
+mkfr d1; printf '%s\n' "$FULL" | grep -v '^\.env$' > "$F/d1/.claudeignore"; echo "x=1" > "$F/d1/.env"
+catch fence "a required pattern declared by no ignore file"     "$(fence d1)"
+
+mkfr d2; printf '%s\n' "$FULL" > "$F/d2/.claudeignore"; echo "not-a-key" > "$F/d2/host.pem"
+( cd "$F/d2" && git add -f host.pem .claudeignore && git commit -qm x >/dev/null 2>&1 )
+catch fence "a secret-shaped file already tracked by git"       "$(fence d2)"
+
+mkfr d3; printf '%s\n' "$FULL" | grep -v '^\*\.key$' > "$F/d3/.claudeignore"
+mkdir -p "$F/d3/sub"; echo k > "$F/d3/sub/private.key"
+catch fence "a secret-shaped file excluded by nothing"          "$(fence d3)"
+
+mkfr d4
+catch fence "no ignore file at all — refuses to report green"   "$(fence d4)"
+
+# clean inputs. A fence proven only on violations can pass without ever deciding
+# whether a secret that IS protected reads as protected: the first green run in
+# this repository found zero secret-shaped files and so never ran that branch.
+mkfr e1; printf '%s\n' "$FULL" > "$F/e1/.claudeignore"; echo "x=1" > "$F/e1/.env"; echo k > "$F/e1/tls.pem"
+clean fence "secret-shaped files present and covered"           "$(fence e1)"
+
+mkfr e2; printf '%s\n' "$FULL" > "$F/e2/.gitignore"; mkdir -p "$F/e2/a/b"; echo k > "$F/e2/a/b/tls.key"
+clean fence "covered by .gitignore alone, nested"               "$(fence e2)"
+
+mkfr e3; printf '%s\n' "$FULL" > "$F/e3/.claudeignore"; echo hi > "$F/e3/README.md"
+clean fence "patterns declared, no secret-shaped files present" "$(fence e3)"
+
+# blind
+mkfr b3; printf '%s\n' "$FULL" > "$F/b3/.claudeignore"
+echo 'password = "NOT-A-REAL-VALUE"' > "$F/b3/notes.md"
+blind fence "a credential in a file not shaped like one"        "$(fence b3)"
 
 # ---------------------------------------------------------------------------
 echo ""
