@@ -4,8 +4,6 @@
 
 **FSE methodology version: 1.10.0**
 
-> Your AI assistant forgets everything between sessions. FSE makes it remember.
-
 ---
 
 ## What FSE Is
