@@ -149,12 +149,22 @@ N/A — no build. The gate is documentation integrity.
 
 Most recent session first. Each entry is short — the diff tells the story of *what*; this log captures *why*.
 
+**Record rewrite, 2026-12-30.** The commit identifiers in the SESSION_23, SESSION_24 and SESSION_25 entries below were rewritten once, and this note exists because changing a recorded identifier without saying so would be the kind of quiet edit USO 16 and USO 17 were written against.
+
+What happened: `main` had diverged. A commit removing a tagline from `README.md` was made directly on the remote while sessions 22 through 25 ran locally, so the local branch stood 6 ahead and 1 behind and the push was refused as a non-fast-forward. The operator chose rebase over merge and directed that the version tags be re-pointed to the rebased commits.
+
+Consequence, stated rather than left to be discovered: rebasing gave every local commit a new identifier, which orphaned five identifiers these entries had already recorded as evidence. Each was remapped to its rebased counterpart and each mapping was verified by commit subject rather than by position — `7251395`→`36bd8a7`, `50b7820`→`399eea2`, `82d4d87`→`5e16384`, `dec3a33`→`3b69fbb`, `3bcc7e4`→`52e3f54`. Identifiers at or before the divergence point (`b4a8056`, `998425d`, `aac4854`) were unaffected and are unchanged. `v1.10.0` predates the divergence and did not move; `v1.11.0`, `v1.12.0` and `v1.13.0` were re-pointed, keeping their original annotation messages.
+
+The content these entries describe is byte-identical before and after — a rebase moves commits, it does not alter their trees. What changed is the names, and the names were the evidence. A merge would have preserved every identifier and needed none of this, which is worth knowing the next time the same choice appears.
+
+---
+
 ---
 
 ### SESSION_25 — 2026-12-30 — VALIDATE path audit, and the guard set audited against itself (v1.13.0)
-**Verified at:** commit `50b782007419113e6c7a8949abf19491f91f8ea1`. Tree clean, 4 commits ahead of origin. **The record was not held** — SESSION_24 closed `success`. Custody claimed as the first write; released at this entry. First session to run VERIFY step 6 and VALIDATE step 2 on itself.
+**Verified at:** commit `399eea20f528`. Tree clean, 4 commits ahead of origin. **The record was not held** — SESSION_24 closed `success`. Custody claimed as the first write; released at this entry. First session to run VERIFY step 6 and VALIDATE step 2 on itself.
 **Run:** model `claude-opus-5`, as named by the session environment · mode/effort: not exposed to the session · substitution: **undetectable from inside the session**. Stated rather than omitted, per USO 17.
-**Notification:** `docs/methodology/path-audit/NOTIFICATION-2026-12-30.md`, committed at `3bcc7e4` before any implementation.
+**Notification:** `docs/methodology/path-audit/NOTIFICATION-2026-12-30.md`, committed at `52e3f54` before any implementation.
 
 Arc 5 of five, the last of the aligned specification. **Diverged:** the operator twice directed that weaknesses be closed rather than catalogued — "always improve if we have weak spots", "this needs to be bulletproof" — which expanded the arc well beyond its filed scope to include `tooling/declaration-coverage` and a full remediation of the guard set. Recorded under Counter-Point trigger 3, which this is the first live instance of: a substitution is resolved by the operator and not by the session, and here the operator directed it outright.
 
@@ -179,9 +189,9 @@ Arc 5 of five, the last of the aligned specification. **Diverged:** the operator
 ---
 
 ### SESSION_24 — 2026-12-30 — Counter-Point gains refusal and substitution triggers (v1.12.0)
-**Verified at:** commit `72513950f3abc2e7021ccea8cf14f5250d76d296`. Tree clean, 2 commits ahead of origin (v1.11.0 awaiting push). **The record was not held** — SESSION_23 closed `success`. Custody claimed as the first write; released at this entry.
+**Verified at:** commit `36bd8a7a2935`. Tree clean, 2 commits ahead of origin (v1.11.0 awaiting push). **The record was not held** — SESSION_23 closed `success`. Custody claimed as the first write; released at this entry.
 **Run:** model `claude-opus-5`, as named by the session environment · mode/effort: not exposed to the session · substitution: **undetectable from inside the session**. Stated rather than omitted, per USO 17.
-**Notification:** `docs/methodology/counter-point-triggers/NOTIFICATION-2026-12-30.md`, committed at `dec3a33` before any implementation.
+**Notification:** `docs/methodology/counter-point-triggers/NOTIFICATION-2026-12-30.md`, committed at `3b69fbb` before any implementation.
 
 Arc 4 of five.
 
@@ -204,7 +214,7 @@ Arc 4 of five.
 ### SESSION_23 — 2026-12-30 — Workspace Boundary becomes USO 19 (v1.11.0)
 **Verified at:** commit `998425d1e07a1bd97510399fab2341a9a483e40c`. Tree clean, in sync with origin. **The record was not held** — SESSION_22 closed `success` with no open claim markers. Custody claimed as the first write; released at this entry. First session to run the new VERIFY step 6 on itself: 2 ignore files, all 7 required patterns declared, 0 secret-shaped files exposed.
 **Run:** model `claude-opus-5`, as named by the session environment · mode/effort: not exposed to the session · substitution: **undetectable from inside the session**. Stated rather than omitted, per USO 17.
-**Notification:** `docs/methodology/workspace-boundary/NOTIFICATION-2026-12-30.md`, committed at `82d4d87` before any implementation.
+**Notification:** `docs/methodology/workspace-boundary/NOTIFICATION-2026-12-30.md`, committed at `5e16384` before any implementation.
 
 Arc 3 of five.
 
