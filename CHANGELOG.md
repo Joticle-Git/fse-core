@@ -70,8 +70,8 @@ switch it off.
   shipped a README that said 1.0.0. The definitions are added here. The tags are not
   rewritten.
 - **`tooling/adoption-rehearsal`.** Builds a project from the published templates and
-  guards, clones it the way a colleague on a default Windows installation receives it,
-  and runs that project's roster on both sides. It exists because of what the first
+  guards, gives it one check of its own, clones it the way a colleague on a default
+  Windows installation receives it, and runs that project's roster on both sides. It exists because of what the first
   rehearsal found, run by hand before the script was written: **of the fifteen gates
   then on the roster, eight failed in a project built from the templates as they
   stood.** Six of the eight were guards released in 1.13.1 or earlier, failing on
@@ -79,7 +79,7 @@ switch it off.
   repository; what it publishes is used somewhere else.
 
 ### Fixed — guards that reported green on what they had not read
-Each of the first fourteen was reproduced against the guard as released before it was
+Each of the first fifteen was reproduced against the guard as it stood before it was
 changed, and is now a planted proof.
 - **`run-provenance` has not been reading the newest entry.** Since 1.8.0, the release
   that introduced it, the guard read each session entry from its heading to the end of
@@ -206,6 +206,23 @@ changed, and is now a planted proof.
   a finding. The sanitizer's declared form narrows to a file over the scan ceiling,
   and a working tree in which it read no file at all is a refusal, where one holding
   only files it had skipped used to pass.
+- **A project's own check had nowhere to keep its proofs.** This release tells a
+  project to carry `tooling/` whole and not edit it, and to put its own checks beside
+  the carried ones. `declaration-coverage`, which the published roster runs, accepted
+  a planted proof in one place: the proof harness, which is a carried file. A project
+  that named its check the way the guards are named and declared one form it cannot
+  see failed its own gate, and could answer only by editing the harness, by calling
+  the form unprovable when it was not, or by switching the guard off. A guard's proofs
+  now count in the harness or in a `prove.sh` in the guard's own directory, which is
+  the project's and goes on its roster. The closing line says how many forms are
+  planted beside their guard, and names every directory under `tooling/` that holds
+  no script it reads as a guard, where it used to say nothing of them. Nothing had
+  shown any of this because the rehearsed project held no check of its own. It holds
+  one now, made the way the published text describes. Giving it one showed a second
+  fault in the same guard: it read a blind-spot block wherever one stood in a script,
+  and counted the header the rehearsal writes for the project's check as the
+  rehearsal's own declarations. It reads a guard's header now, and declares a block
+  below the header as a form it does not see.
 - **The proof harness counted any non-zero exit as a catch.** A guard that could not run
   at all satisfied a declaration that it catches a planted violation. The harness now
   tells fired from silent from could-not-run. Three declarations had been passing on a
@@ -312,10 +329,17 @@ changed, and is now a planted proof.
   of the scanner's own documentation and of the proofs. None is a credential. An
   exemption its beneficiary approved is the defect the next arc exists to close; until
   then all seven are listed in the session record for the operator's review.
-- Proofs at release: `prove.sh` confirms **354 declarations** by observation,
-  against 94 recorded at 1.13.0. `declaration-coverage` reads **15 guards and 97
-  declared forms — 83 planted, 14 justified unprovable, 0 unaccounted.** Both derived
+- Proofs at release: `prove.sh` confirms **363 declarations** by observation,
+  against 94 recorded at 1.13.0. `declaration-coverage` reads **15 guards and 99
+  declared forms — 85 planted, 14 justified unprovable, 0 unaccounted.** Both derived
   by running them in SESSION_26.
+- **The proofs released with 1.13.1 were run against these guards.** 88 of their 94
+  declarations hold. The six that do not are each a guard that is now stricter: four
+  are refusals where a guard used to pass having read nothing, one is an exception a
+  project no longer declares in a carried file, and one is a default floor that no
+  longer exists. No control that fired at 1.13.1 has stopped firing. This was done
+  by hand, once. Nothing yet does it on every change, and a change that weakens a
+  guard is still run through the weakened guard.
 - **fse-core's own roster had never been run from a fresh clone of fse-core.** The
   rehearsal clones the project it builds, and nothing cloned this one. Run that way in
   SESSION_26, one gate refused: `mcp-audit` had been passing on a settings file that is
@@ -332,8 +356,8 @@ changed, and is now a planted proof.
   because a project carries them at a release. And the dates are the release commit's:
   that was already true of all eighteen earlier entries, where "the tag date" was not —
   v1.1.0 was tagged a day after the commit it names.
-- Eleven notifications precede this release under
-  `docs/methodology/independent-enforcement/`: the opening artifact and ten addenda,
+- Thirteen notifications precede this release under
+  `docs/methodology/independent-enforcement/`: the opening artifact and twelve addenda,
   each committed ahead of the commit that carries what it describes. The addenda exist
   because the opening notification promised that no guard's decisions would change, and
   running the guards somewhere other than the session that wrote them, then reading
@@ -341,7 +365,9 @@ changed, and is now a planted proof.
   kept honestly. Every change they record makes a guard stricter, with one exception
   the eighth states: a symlink that stays inside the root no longer fails where its
   target has not been created. The tenth corrects the ninth, which had said that a
-  script saved as UTF-16 would still be matched by nothing.
+  script saved as UTF-16 would still be matched by nothing. The twelfth states the
+  second: `declaration-coverage` no longer reads a blind-spot block written below a
+  guard's header, where an untagged form used to be a finding.
 - **One change in this arc made a guard weaker, and no notification named it.** The
   rewrite of `workspace-boundary` committed midway asked `grep` whether a file was
   binary and passed over one that was. The guard as released had reported a reach in a

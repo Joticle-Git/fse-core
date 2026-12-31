@@ -1316,6 +1316,52 @@ blind doccov "[B5] an untagged form in a guard whose script is not named check-*
 DC3="$WORK/doccov3"; mkdir -p "$DC3" && cp -R "$DC2/tooling" "$DC3/tooling" || fx "doccov3"
 mv "$DC3/tooling/odd/guard.sh" "$DC3/tooling/odd/check-odd.sh" || fx "doccov3 rename"
 catch doccov "the same header under a name the check recognises"           "$(dc2 "$DC3")"
+# A block below the header is not a declaration of the guard's own. The guard
+# here writes another script, and holds that script's header as text: an
+# untagged form in it is the other script's business. The control is the one
+# above, where the same untagged form stands in a header.
+DC4="$WORK/doccov4"; mkdir -p "$DC4/tooling/blind-spot-proofs" "$DC4/tooling/low" || fx "doccov4"
+printf '%s\n' '#!/usr/bin/env bash' 'echo fine' > "$DC4/tooling/blind-spot-proofs/prove.sh"
+printf '%s\n' '#!/usr/bin/env bash' '# Blind spot (USO 14):' \
+  '#   - [B1 unprovable: the condition exists outside any repository at all] a thing no fixture holds' \
+  '# Usage:  check-low.sh' 'set -u' 'cat > "$1" <<EOF' '# Blind spot (USO 14):' \
+  '#   - a form with no tag, in the header this script writes for another' \
+  '# Usage:  other.sh' 'EOF' > "$DC4/tooling/low/check-low.sh"
+blind doccov "[B7] an untagged form in a block below the header"           "$(dc2 "$DC4")"
+
+line="$("$BASH" "$DOCCOV" --root "$DC2" 2>&1 | tail -1)"
+if [[ "$line" == *"not read, holding no script named"*": odd"* ]]; then
+  ok doccov "control: a directory holding no script it reads as a guard is named in the closing line"
+else
+  bad doccov "A DIRECTORY THAT WAS NOT READ WAS NOT NAMED — the closing line was: $line"
+fi
+
+# A project's own check keeps its proofs beside it, in a prove.sh of its own:
+# the harness is a file a project carries and does not edit. Until SESSION_26
+# the harness was the only place a proof counted, and the first of these was a
+# finding that a project could answer only by editing a carried file.
+dc_own() {               # $1 = a tree holding the harness and one guard of the project's own
+  mkdir -p "$WORK/$1/tooling/blind-spot-proofs" "$WORK/$1/tooling/own" "$WORK/$1/tooling/other" || fx "$1"
+  printf '%s\n' '#!/usr/bin/env bash' 'echo harness' > "$WORK/$1/tooling/blind-spot-proofs/prove.sh"
+  printf '%s\n' '#!/usr/bin/env bash' '# Blind spot (USO 14):' \
+    '#   - [B1] a form that this check of the project cannot see' \
+    '# Usage:  check-own.sh' 'exit 0' > "$WORK/$1/tooling/own/check-own.sh"
+}
+OWN_PLANT='blind own "[B1] a form this check cannot see" "$(run it)"'
+dc_own dco1; printf '%s\n' '#!/usr/bin/env bash' "$OWN_PLANT" > "$WORK/dco1/tooling/own/prove.sh"
+clean doccov "a project's own guard whose form is planted in a prove.sh beside it" "$(dc2 "$WORK/dco1")"
+line="$("$BASH" "$DOCCOV" --root "$WORK/dco1" 2>&1 | tail -1)"
+if [[ "$line" == *"1 planted (1 of them in a prove.sh beside the guard)"* ]]; then
+  ok doccov "control: the closing line says how many forms are planted beside their guard"
+else
+  bad doccov "A PROOF BESIDE THE GUARD WAS NOT COUNTED AS ONE — the closing line was: $line"
+fi
+dc_own dco2
+catch doccov "a project's own guard whose form is planted nowhere"         "$(dc2 "$WORK/dco2")"
+dc_own dco3; printf '%s\n' '#!/usr/bin/env bash' "$OWN_PLANT" > "$WORK/dco3/tooling/other/prove.sh"
+catch doccov "a proof that stands beside a different guard"                "$(dc2 "$WORK/dco3")"
+dc_own dco4; printf '%s\n' '#!/usr/bin/env bash' 'exit 0' "$OWN_PLANT" > "$WORK/dco4/tooling/own/prove.sh"
+blind doccov "[B6] a proof beside the guard that its script never reaches" "$(dc2 "$WORK/dco4")"
 
 # ---------------------------------------------------------------------------
 # gates — the roster guard, the entry point, the hook installer
@@ -1857,6 +1903,16 @@ catch adopt "the same broken link, in a template the rehearsal installs"    "$(a
 ar_new c1; ar_toy 'echo "toy: finding" >&2' 'exit 1'
 catch adopt "a published guard that fails in the adopted project"           "$(ar_run c1)"
 
+# The rehearsed project holds a check of its own, in tooling/project-check, as
+# the published roster's text tells a project to add one. A published guard
+# that cannot digest such a check is found here. Until SESSION_26 the rehearsed
+# project held none, and declaration-coverage was that guard.
+ar_new c4
+ar_toy 'root="$(git rev-parse --show-toplevel)" || exit 2' \
+       '[[ -e "$root/tooling/project-check/check-readme.sh" ]] || exit 0' \
+       'echo "toy: this guard cannot digest a check of the project'"'"'s own" >&2; exit 1'
+catch adopt "a published guard that fails on a project's own check"         "$(ar_run c4)"
+
 ar_new c2; sedi 's|^gate all     tooling/toy/check-toy.sh$|gate all     tooling/toy/check-toy.sh --since [the session this project adopted at]|' "$AR/c2/templates/FSE.md"
 catch adopt "a roster slot the template gained and onboarding does not fill" "$(ar_run c2)"
 
@@ -1864,6 +1920,12 @@ catch adopt "a roster slot the template gained and onboarding does not fill" "$(
 # converts line endings converts the scripts too, and they do not run.
 ar_new c3; ( cd "$AR/c3" && git rm -q --cached tooling/.gitattributes && rm -f tooling/.gitattributes ) || fx "adoption/c3"
 catch adopt "carried scripts with no attributes file of their own"          "$(ar_run c3)"
+
+# The attributes file covers everything under tooling/, a project's own check
+# included. One that names only the carried directories keeps the carried
+# scripts as they were published and leaves the project's own to be converted.
+ar_new c5; printf '%s\n' 'gates/*.sh text eol=lf' 'doc-paths/*.sh text eol=lf' 'toy/*.sh text eol=lf' > "$AR/c5/tooling/.gitattributes"
+catch adopt "an attributes file that keeps the carried scripts and not the project's own" "$(ar_run c5)"
 
 ar_new r1; ( cd "$AR/r1" && git rm -q -r --cached templates && mv templates not-templates ) || fx "adoption/r1"
 refuses adopt "a tree that publishes no templates"                          "$(ar_run r1)"

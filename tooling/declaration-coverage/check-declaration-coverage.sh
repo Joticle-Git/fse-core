@@ -28,8 +28,15 @@
 #
 # and resolves one of exactly two ways:
 #
-#   PROVEN      prove.sh carries a declaration whose text begins with the same
-#               tag, so the form has a fixture and the fixture is run.
+#   PROVEN      a proof script carries a declaration whose text begins with the
+#               same tag, so the form has a fixture and the fixture is run. The
+#               proof script is the harness, tooling/blind-spot-proofs/prove.sh,
+#               under the section named for the guard's directory — or a script
+#               named prove.sh in the guard's own directory. The second is
+#               where a project's own check keeps its proofs: the harness is a
+#               file a project carries and does not edit, and until SESSION_26
+#               said so a project could add a section to it. A proof beside
+#               one guard does not count for another.
 #   UNPROVABLE  the tag itself states why no fixture can exist:
 #
 #   #   - [B4 unprovable: the condition exists outside any repository] a session
@@ -61,10 +68,23 @@
 #     keys on text.
 #   - [B5] a guard this check does not recognise as one. A guard is found by the
 #     name of its script — check-*.sh, or pre-push.sh — and a directory whose
-#     script is named anything else is skipped without a word. fse-doctor is
-#     one: its blind forms are stated in its README and are not held to this
-#     scheme. Found in SESSION_26 by reading how this check finds a guard; the
-#     count it printed had been one short of the directories all along.
+#     script is named anything else is not read. The closing line names each
+#     such directory; it cannot say whether what stands in one is a guard.
+#     fse-doctor is one: its blind forms are stated in its README and are not
+#     held to this scheme. Found in SESSION_26 by reading how this check finds
+#     a guard; the count it printed had been one short of the directories all
+#     along, and through 1.13.1 it said nothing of the ones it had not read.
+#   - [B6] a proof that is written and never run. This reads that a declaration
+#     stands in a proof script, never that the script reaches it: one that
+#     exits first still counts, and so does a proof script switched off on the
+#     roster. Whether a proof runs is the roster's matter, where a script that
+#     is off says why.
+#   - [B7] a blind-spot block written below the header. Declarations are read
+#     from the comment block at the top of the script, down to the first line
+#     that is not a comment, and one written further down is not read. Until
+#     SESSION_26 it was, and with it the header a script holds for another
+#     script it writes: the rehearsal writes a project's check, and that
+#     check's declared form was counted as the rehearsal's own.
 #
 # Usage:  check-declaration-coverage.sh [--root PATH] [--guard NAME]
 # Exit:   0 every declared form proven or justified | 1 finding | 2 cannot run
@@ -97,7 +117,7 @@ PROVE="$TOOLING/blind-spot-proofs/prove.sh"
 PROVEN="$(grep -oE '(blind|catch|clean|ok) +[a-z-]+ +"\[[A-Z][0-9]+\]' "$PROVE" 2>/dev/null \
           | sed -E 's/(blind|catch|clean|ok) +([a-z-]+) +"\[([A-Z][0-9]+)\]/\2\/\3/' | sort -u)"
 
-guards=0; forms=0; proven=0; unprov=0; findings=()
+guards=0; forms=0; proven=0; beside_n=0; unprov=0; findings=(); notread=()
 TAG_RE='\[([A-Z][0-9]+)([^]]*)\]'      # held in a variable: bash 3.2 parses it reliably there
 
 for d in "$TOOLING"/*/; do
@@ -105,8 +125,17 @@ for d in "$TOOLING"/*/; do
   [[ "$name" == "blind-spot-proofs" ]] && continue
   [[ -n "$ONLY" && "$name" != "$ONLY" ]] && continue
   src="$(ls "$d"check-*.sh "$d"pre-push.sh 2>/dev/null | head -1)"
-  [[ -n "$src" && -r "$src" ]] || continue
+  [[ -n "$src" && -r "$src" ]] || { notread+=("$name"); continue; }
   guards=$((guards+1))
+
+  # A proof script of the guard's own, beside it: where a project's own check
+  # keeps its proofs. Its tags are taken whatever label its declarations use.
+  # The file stands in the guard's directory, and that is what ties the two.
+  beside=""
+  if [[ -r "${d}prove.sh" ]]; then
+    beside="$(grep -oE '(blind|catch|clean|ok) +[a-z-]+ +"\[[A-Z][0-9]+\]' "${d}prove.sh" 2>/dev/null \
+              | sed -E 's/.*"\[([A-Z][0-9]+)\]$/\1/' | sort -u)"
+  fi
 
   # a guard's declared forms: its own header, else its README's "cannot see" section
   # Declarations are joined to one logical line each: a `#   - ` opener plus its
@@ -114,7 +143,10 @@ for d in "$TOOLING"/*/; do
   # text wrapped — `[B3 unprovable: ...` with the `]` on the next line — parsed
   # as untagged. The check found that in its own header, which is the behaviour
   # wanted, but it found it as the wrong finding.
-  decl="$(sed -n '/[Bb]lind spot/,/^# Usage/p' "$src" 2>/dev/null | awk '
+  # The header is the comment block at the top, down to the first line that is
+  # not a comment. Nothing below it is read: a script that writes another
+  # script holds the other's header as text.
+  decl="$(awk 'NR > 1 && !/^#/ { exit } /[Bb]lind spot/ { on = 1 } on { print } on && /^# Usage/ { on = 0 }' "$src" 2>/dev/null | awk '
     /^#   - / { if (buf != "") print buf; buf = $0; next }
     /^#     / { if (buf != "") { sub(/^#     /, " ", $0); buf = buf $0 } ; next }
     { if (buf != "") { print buf; buf = "" } }
@@ -153,14 +185,22 @@ for d in "$TOOLING"/*/; do
       fi
       continue
     fi
+    if [[ -n "$beside" ]] && grep -qx "$tag" <<< "$beside"; then
+      proven=$((proven+1)); beside_n=$((beside_n+1))
+      continue
+    fi
     if [[ -z "$label" ]]; then
-      findings+=("$name [$tag] has no proof: prove.sh carries no section for this guard at all")
+      if [[ -r "${d}prove.sh" ]]; then
+        findings+=("$name [$tag] is declared, and the prove.sh beside the guard does not plant it; the harness carries no section for this guard")
+      else
+        findings+=("$name [$tag] has no proof: the harness carries no section for this guard, and no prove.sh stands beside it")
+      fi
       continue
     fi
     if grep -qx "$label/$tag" <<< "$PROVEN"; then
       proven=$((proven+1))
     else
-      findings+=("$name [$tag] is declared but neither planted in prove.sh nor marked unprovable")
+      findings+=("$name [$tag] is declared but neither planted in a proof script nor marked unprovable")
     fi
   done <<< "$decl"
 done
@@ -170,15 +210,26 @@ if (( guards == 0 )); then
   exit 2
 fi
 
+# What was not read, said on every run that reads the whole of tooling/. A
+# directory that holds no script named the way a guard is named was not opened,
+# and a green line that did not say so would cover it.
+NOTREAD=""
+if [[ -z "$ONLY" ]] && ((${#notread[@]})); then
+  NOTREAD="; not read, holding no script named check-*.sh or pre-push.sh: ${notread[*]}"
+fi
+
 if ((${#findings[@]})); then
-  echo "declaration-coverage: ${#findings[@]} declared form(s) unaccounted for across $guards guard(s)" >&2
+  echo "declaration-coverage: ${#findings[@]} declared form(s) unaccounted for across $guards guard(s)$NOTREAD" >&2
   for f in "${findings[@]}"; do echo "  FAIL: $f" >&2; done
   echo "" >&2
   echo "USO 14 clause 4: a declared blind form carries the known violation it is proven" >&2
-  echo "against. Plant it in prove.sh under a matching [tag], or mark the tag" >&2
+  echo "against. Plant it under a matching [tag] — in the harness for a guard that ships" >&2
+  echo "with it, in a prove.sh beside the guard for a project's own — or mark the tag" >&2
   echo "[Bn unprovable: <why no fixture can exist>] so a reader can tell the two apart." >&2
   exit 1
 fi
 
-echo "declaration-coverage: $guards guard(s), $forms declared form(s) — $proven planted, $unprov justified unprovable, 0 unaccounted"
+BESIDE=""
+(( beside_n )) && BESIDE=" ($beside_n of them in a prove.sh beside the guard)"
+echo "declaration-coverage: $guards guard(s), $forms declared form(s) — $proven planted$BESIDE, $unprov justified unprovable, 0 unaccounted$NOTREAD"
 exit 0

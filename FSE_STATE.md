@@ -11,45 +11,106 @@ This file is written twice in every session: once at VERIFY, to claim the sessio
 
 ## Build State
 
-- **Build:** N/A — documentation repository, no build
-- **Tests:** N/A — no tests
-- **Lint:** N/A — no lint configured
+- **Build:** N/A — nothing is compiled. The repository is the methodology text, its templates, and the guards under `tooling/`, which are POSIX shell.
+- **Tests:** `tooling/blind-spot-proofs/prove.sh` runs every guard against a planted violation, a clean case, and each form the guard declares it cannot see. It is a gate on the roster.
+- **Lint:** N/A — none configured
 - **Type check:** N/A — not applicable
-- **Last verified:** 2026-06-08
+- **Last verified:** 2026-12-31, by SESSION_26 — session-run
 
-Verification for this repository is the documentation-integrity gate, not a build command:
+The gate is the roster in `FSE.md` under *Gates*, run through its entry point and nothing else:
 
 ```
-Manual review: internal links/paths resolve; templates' FSE START/END blocks
-unedited outside a version bump. (No tooling wired yet.)
+bash tooling/gates/run-gates.sh
 ```
+
+Where each run of it stands. Universal Standing Order 20 makes the first row preparation and the third the evidence.
+
+| Where | State |
+|-------|-------|
+| The session | Run by SESSION_26 on 2026-12-31, on one Windows 11 machine under Git Bash, against the working tree this record was committed from: every gate on the session side passed. **Session-run.** |
+| The pre-push hook | Mounted on 2026-12-31 in the clone SESSION_26 worked in. A hook lives in a clone: any other clone has none until `bash tooling/gates/install-hooks.sh` is run in it. |
+| The enforcement point | `.github/workflows/fse-gates.yml`. **It has never run.** The branch that adds it has not been pushed. |
+| The platform rule | **Not set.** Until it is, the enforcement point's run blocks nothing, and this repository does not meet the order it publishes. |
 
 ## Current Blockers
 
-*None.*
+Nothing blocks work in the repository. Three things stand between the branch `enterprise/arc-1-independent-enforcement` and a release, and each is the operator's:
+
+1. **Push the branch.** It has not left the machine it was written on. The push starts the first run on Linux and macOS, where nothing in 1.14.0 has yet executed. Whatever that run finds is fixed before anything else is done. The pre-push hook runs the session side of the roster first, which in this repository takes several minutes.
+2. **Set the platform rule, and record it.** A rule on the default branch that requires the `fse-gates` check before a change is merged. Once it is set, `FSE.md` records who set it and when, in place of OPEN DECISION 1, in a commit ahead of the tag.
+3. **Merge and tag.** No session cuts a tag. The changelog heading for 1.14.0 carries the date of the release commit, so if that commit is made on a later day the heading moves with it; `tooling/version-event` does not yet hold the two together.
 
 ## Open Decisions
 
-No decisions are currently open. The four SESSION_01 adoption decisions were made and cleared this session:
+Two decisions are open, both recorded in `FSE.md` under OPEN DECISIONS and both opened in SESSION_26:
+
+1. **Whether the platform requires the enforcement point.** The operator's to set. See *Current Blockers*.
+2. **Everything SESSION_26 built that the approved plan did not name.** Listed under the next heading.
+
+### Inferred elements awaiting confirmation
+
+Universal Standing Order 12. Each element below was chosen by SESSION_26 without a directive that names it, under the instruction quoted in that session's entry. Each is in force in the repository as committed, and none is ground truth until the operator confirms it. Rejecting one is a change to make, and the record of having made it stays.
+
+1. **`tooling/doc-paths`**, its `--record` and `--carried` arguments, its treatment of text inside the methodology block as carried text, and its line on the roster.
+2. **`tooling/version-event`** and its line on the roster.
+3. **The published-roster mode of `tooling/gates/check-gates.sh`** — `--template` and `--definition` — and the rule that the published enforcement definition and the running one are identical byte for byte.
+4. **The base commit**, `38b18d5de7da`, from which the history scan and the notification gate read forward.
+5. **The floors on the roster** — `counter-point --from 24` and `run-provenance --since 20` — and the two guards' default of the first session.
+6. **`failed` is no longer an outcome `counter-point` accepts**, since the methodology's own list does not contain it.
+7. **`counter-point` refuses when no row is in scope**, and its closing line says what was not read.
+8. **What a project carries and what it owns:** the file `.fse-boundary` and its place at the root; the rule that the list shipped with the guards names paths under `tooling/` only; the rule that an exception naming an untracked file is a finding.
+9. **fse-core's own entry in `.fse-boundary`**, moved there from the shipped list.
+10. **`tooling/adoption-rehearsal`**, on this roster, and switched off on the published one.
+11. **The published roster runs the proofs at the enforcement point only** (`gate ci`), and this one runs them on both sides.
+12. **The two `.gitattributes` files**, at the root and under `tooling/`.
+13. **Three template additions:** `templates/.claudeignore`; the session log and first entry in `templates/FSE_STATE.md`; the enforcement table in `templates/FSE_DISCOVERY.md`.
+14. **The design of `templates/ONBOARDING_PROMPT.md`:** three phases, the operator names the release, the enforcement point is decided with the operator, no guard is edited and no exception granted by the session.
+15. **The changelog's preamble:** guards and templates are listed from 1.14.0; a patch may be a correction to a template or a guard that adds no rule; a heading's date is the release commit's.
+16. **`SECURITY.md`:** the guards are in scope as executable code, and the newest release is the supported one.
+17. **`README.md` addresses teams**, and states what binds and what does not.
+18. **The gate policy in `CONTRIBUTING.md` and the pull-request template.**
+19. **The `off` line for `fse-doctor`** on this roster, and its reason.
+20. **The enforcement definition's particulars:** three named system images, a 45-minute ceiling on the roster job, a read-only token, and one aggregate check named `fse-gates`.
+21. **The two path guards read one list of names for one set of forms**; the forms added to the set; and the two declared residues, a file named otherwise and a root the set does not hold.
+22. **Both path guards refuse when they read nothing**, and three guards take file names from git exactly.
+23. **A symlink is judged from the index, as text.** One consequence makes a guard pass where it failed: a link that stays inside the root, to a target that has not been created.
+24. **The connector audit is given the published settings file by name** on this roster, and its closing line says how many of the files it read git does not track.
+25. **Seven `fse-allow` annotations**, each written by the session that benefits from it. Listed in the SESSION_26 entry.
+26. **Every script under `tooling/` sets the C locale**, on the line after `set -u`; the entry point starts each gate under the locale it was itself given; and the proof harness refuses on a system where no UTF-8 locale takes effect.
+27. **The two path guards and `fse-doctor` read a file with its NUL bytes taken out.** A script saved as UTF-16 is read, the boundary guard's declared form for one is withdrawn, the sanitizer's declared form narrows to the scan ceiling, and the sanitizer refuses when it read no file.
+28. **A guard's proofs count in a `prove.sh` beside it**, as well as in the harness; `declaration-coverage` names the directories it did not read, and reads a guard's declarations from its header and nowhere below it; and the rehearsed project holds one check of its own.
+
+The four decisions taken at adoption stand as recorded, with one superseded:
 
 - **Session numbering scheme** → Flat (`SESSION_01` forward). Cleared SESSION_01.
-- **VALIDATE gate** → Documentation integrity (links/paths resolve; methodology blocks unedited outside a version bump). Cleared SESSION_01.
+- **VALIDATE gate** → Documentation integrity (links/paths resolve; methodology blocks unedited outside a version bump). Cleared SESSION_01. **Superseded in SESSION_26 by the gate roster**, which holds both clauses as checks.
 - **AI wiring file** → `.claude/instructions.md` pointing at the three root foundation files. Cleared SESSION_01.
 - **Project-Specific Standing Orders** → Two orders ratified (published-contract integrity; notification-before-implementation). Cleared SESSION_01.
 
 ## Next Session Priorities
 
-1. **Close the vacuous-gate debt (USO 14, self-application).** Fix the methodology website's test step so it cannot pass without verifying anything, and audit the other holdings' gates for the same shape — empty subject set, skip-on-unreachable-dependency, silently non-matching filter. The standing order binds forward, but this estate's own known instance should not sit open.
-2. **Encode Project-Specific Standing Order 2, or retire it deliberately.** The notification-before-implementation rule has now been breached by two consecutive sessions in the same way — SESSION_15 repeating it immediately after SESSION_14 recorded it. It exists only as prose and nothing in the session path executes it, which is the exact condition USO 14 names. Either wire a check that fails when a methodology-block edit lands without a notification committed ahead of it, or decide the rule no longer earns its place and withdraw it in the open. A rule breached twice running and left as prose is neither enforced nor honestly retired.
-3. **Pin-model USO promotion** (notification-gated, version event) — promote the pin/conformance model to a standing order via a filed notification. Both blockers are now cleared: fetch base resolved (SESSION_08) and fse-doctor built + schema validated (SESSION_09). Must inscribe: (a) fse-core stays **public** — holdings fetch rules unauthenticated over raw; (b) `tooling/fse-doctor/` is the enforcer, version-locked to the schema by the same pin.
-4. Wire fse-doctor as a gate in a pilot holding — add `FSE_CONFORMANCE.md` to one holding and run fse-doctor in CI or a `pre-push` hook (alongside `secret-scan`). Until a holding actually runs it, the model is validated but unadopted.
-5. Carry the stack-specific enforcement mechanics into fse-extensions (`dotnet/`) — architecture tests as build-time guards, and relational-fixture testing for retrying execution strategies. These are USO 14 bindings, not principles: they name a framework and a provider, so they belong in the stack extension, not in Core.
-6. Decide the DAOBoard inscription path — the Public Surface Discipline standing order (`docs/methodology/daoboard/NOTIFICATION-2026-05-17.md`) is notified but not yet inscribed. Session N+1 of the arc authors the schema + example and inscribes the standing order; it is a minor version event (next minor after 1.3.0) and needs explicit operator go.
-7. Audit fse-extensions content status (separate repository) — DAOBoard aggregator and .NET extension state (tracked gap). Partially answered in SESSION_08: no fse-doctor/conformance tooling exists there.
+1. **Operator: the three steps under *Current Blockers*.** Nothing after this is a release until they are done.
+2. **Operator: confirm or reject each Inferred element** under *Open Decisions*, and review the seven annotations named in the SESSION_26 entry.
+3. **Enterprise Assurance, arc 2 — Control Integrity.** Who may change a guard, a roster line or an exception, and what records that they did. Independent execution does not protect the definition of a control: a change that weakens a guard is run through the weakened guard. Two things SESSION_26 measured for it. The proofs released with 1.13.1 were run against the changed guards by hand, once, and no control had stopped firing; nothing does that on every change. And every exception in force in this repository has no recorded approver: one entry in `.fse-boundary`, four in the list shipped with the guards, twenty lines carrying an `fse-allow` annotation, one gate switched off on the roster and four bounds on it. **This arc needs a decision before it has a plan:** separation of duties requires that a session act under an identity that is not its operator's, and whether that is a machine account is the operator's to say.
+4. **Arc 3 — Release Integrity.** That the guards a project runs are the guards that were published, and that a release is what its tag says it is.
+5. **Arc 4 — Containment and Audit.** What a session can do outside the repository, and what is left behind when it does.
+6. **Arc 5 — Read Surface and Data.** What a session is able to read, whether a client honours the ignore file, and what connectors are given.
+7. **Arc 6 — Accountability.** A session that holds its operator's credential is its operator, as far as any platform record can tell.
+8. **Arc 7 — Team Custody.** The record has one writer at a time, on one branch, in one clone. A team has several of each.
+9. **Arc 8 — Publication.** The website, the extensions repository and the specification document, brought to the release they describe.
+10. **Carried from this list as it stood before SESSION_26, and not re-examined by it:**
+    - Close the vacuous test gate in the methodology website's pipeline (*Known Technical Debt* 1), and audit the other holdings' gates for the same shape.
+    - Promote the pin and conformance model to a standing order, by a filed notification.
+    - Run `fse-doctor` as a gate in one holding. Until a holding runs it, the model is validated and unadopted.
+    - Carry the stack-specific enforcement mechanics into the extensions repository.
+    - Decide the DAOBoard inscription path (`docs/methodology/daoboard/NOTIFICATION-2026-05-17.md` is notified and not inscribed).
+    - Audit the extensions repository's content.
+
+    One item on that list is done and is removed: encoding Project-Specific Standing Order 2. `tooling/notification-gate` was built in SESSION_19 and has been on the roster since SESSION_26. SESSION_19's question — whether the order binds every edit to the methodology block or only those that alter a rule — is still open.
 
 ## Warning Baseline
 
-N/A — no build. The gate is documentation integrity.
+N/A — no build. The gate is the roster in `FSE.md` under *Gates*.
 
 ## Lessons Learned
 
@@ -101,6 +162,79 @@ N/A — no build. The gate is documentation integrity.
    sessions is a mechanism problem, not a discipline problem — the rule sits in prose off the
    session path, and every instruction sequence naturally starts with the work. This is USO
    14 pointed at fse-core's own governance rather than at its code.
+9. **A guard run only where it was written has been shown to work there.** Every guard
+   here passed, release after release, on the repository that wrote it. Run in a project
+   built from the published templates, eight of fifteen gates failed, and none of the
+   failures was the adopter's doing. What a repository publishes is used somewhere else,
+   and a check that reads only the publisher cannot find a fault that appears on arrival.
+   `tooling/adoption-rehearsal` is this lesson as a gate.
+10. **A proof with one case cannot show a fault in a bound.** `run-provenance` read every
+    entry to the end of the file from the release it shipped in. Each of its proofs used
+    a record holding one entry, where the end of the entry and the end of the file are
+    the same place. Anything that reads a range is proven with a neighbour on each side
+    of the range.
+11. **A default that is the author's own number is an exemption for everyone else.** Two
+    record guards defaulted to the sessions at which fse-core adopted their rules. Here
+    that was a floor. In any other project it skipped the history or refused to run. A
+    default belongs to the reader; the author's own value goes on the author's roster,
+    where it can be seen.
+12. **Read each closing line against what the guard read in order to print it.**
+    `counter-point` reported rows as checked that lay below its floor. `workspace-boundary`
+    reported that nothing tracked reached beyond the root, having read files by a list of
+    names for a list of forms. The sentence is what a person reads and what a report
+    quotes. A green line states its scope — how many it read, and what it did not read
+    and why — and a guard that read nothing refuses.
+13. **A guard's answer must not depend on where it is started, and the only proof is to
+    start it somewhere else.** `path-sanitizer` read two of twenty-seven planted files
+    from inside a project and twenty-six from outside it, for two releases, because the
+    shell expanded its list of names against the current directory. Every fixture was run
+    from the harness's directory, so every proof passed. The same holds of what stands
+    beside a checkout: the symlink check passed a link into a sibling directory wherever
+    that directory existed.
+14. **A proof is proven by running it against the fault.** The first fixture written for
+    lesson 13 gave its decoy and its plant the same name, which the expanded pattern
+    still matched, so it passed against the faulty guard. It was found only because the
+    new proof was run against the old guard. A control that has been run only against
+    the corrected code has been shown to pass, and nothing else. This is lesson 3 applied
+    to the proofs.
+15. **Copying a matcher copies its faults.** Giving the boundary guard the sanitizer's
+    list of names also gave it, in SESSION_26's working tree, the sanitizer's way of
+    walking the list — and with it a fault the boundary guard had never had. All the
+    proofs passed. It was caught by asking, while writing something else, what a shell
+    does with an unquoted pattern. Unifying two implementations is a change to both.
+16. **"It passes here" includes everything here that the repository does not hold.** The
+    rehearsal clones the project it builds; nothing had cloned this one. `mcp-audit`
+    passed in the clone SESSION_26 worked in on a settings file that is local to it and
+    ignored by git, and refused in a fresh clone, which is what the enforcement point
+    checks out. A session's run happens in a working tree with a history. Before a push,
+    the roster is run once from a clone that has none.
+17. **No locale is a locale, and it is not the one a build server has.** Every run in
+    SESSION_26 was made in a shell with nothing set, where a text tool takes a file as
+    bytes. Under a UTF-8 locale the same `grep` answers a matching line that holds a
+    byte which is no character with a notice in place of the line. `stale-claim` then
+    refused and said nothing of an open claim; `run-provenance` stopped on its own
+    error with the exit code of a finding. A guard sets its own locale, on the line
+    after `set -u`, and its proofs start it under another one by name. This is lesson
+    13 with a different "where".
+18. **A rewrite changes things nobody listed.** SESSION_26's rewrite of the boundary
+    guard added a test for binary files that the released guard did not have, and with
+    it passed over a script the released guard reported. No addendum named it, every
+    proof passed, and it was committed. The session that weakened the guard was the
+    one running it, which is the case the next arc exists for. Until something holds
+    it, a rewritten guard is run against the catches its predecessor made, not only
+    against the proofs written for the rewrite.
+19. **A notification can over-state a limit as easily as a strength.** The ninth
+    addendum said a script saved as UTF-16 would still be matched by nothing. Trying
+    the fix on three such files, before writing it into a guard, showed each matched at
+    its line. The tenth corrects the ninth. What a change will not do is a claim like
+    any other, and is tried before it is filed.
+20. **The rule and the place to obey it were written by the same arc, and never put
+    together.** This arc told a project to carry the guards whole and to keep its own
+    checks beside them. `declaration-coverage` counted a proof only in the harness,
+    which is carried. A project's own check that declared a blind form therefore
+    failed with no honest answer, and the rehearsal could not show it because the
+    project it built had no check of its own. Found by asking what a new rule would do
+    to a project's own script. A rehearsal covers what the rehearsed project holds.
 
 ## Known Technical Debt
 
@@ -114,6 +248,92 @@ N/A — no build. The gate is documentation integrity.
    that do not match the underlying commits (e.g. the v1.2.1 arc is logged as 2026-07-09
    but tagged 2026-07-07). `CHANGELOG.md` is authored from tag dates and is authoritative
    for releases. The session log should be reconciled to git truth in a later pass.
+
+**Open after SESSION_26.** Found by that arc and not closed by it. Each names where it is
+expected to be closed; none is scheduled until the operator says so.
+
+*The definition of a control — arc 2*
+- A change that weakens a guard is run through the weakened guard. A pull request's run
+  uses the pull request's own copy of every script and of the enforcement definition.
+- An exception is for a whole file. It has no owner, no approver and no expiry, and once
+  granted the file is unread. A wider set of forms makes a false match cost more.
+- Seven `fse-allow` annotations were approved by the session they benefit.
+- An exception cannot name a path that contains a blank. A symlink finding cannot be
+  excepted at all.
+
+*What was published and what is run — arc 3*
+- Nothing shows that the guards a project runs are the guards that were published.
+  "Carried, not edited" is a rule 1.14.0 states and no check holds.
+- Nothing holds a changelog heading's date to the commit its tag names.
+- Arcs stacked without a tag between them share one notification-gate window.
+- `tooling/` is a fixed location, and carrying part of it is unsupported.
+
+*Outside the repository — arc 4*
+- Nothing here bounds what a session does outside the repository.
+- The path guards read files by a list of names and for a set of forms. Neither reads by
+  default. A file named otherwise, and a root the set does not hold, are declared in
+  both guards and not seen.
+- fse-core publishes a permission template and does not apply it to itself.
+
+*What a session can read — arc 5*
+- A client may not honour `.claudeignore`. `context-fence` checks that the file declares
+  seven patterns, and cannot check that anything obeys them.
+- `mcp-audit` reports no connectors on a configuration it could not fully read in the
+  same words as on one that declares none. It also walks connector names as shell words,
+  so a name holding a blank or a pattern character is reported as something else.
+
+- The secret scan passes over a file that holds a NUL byte, and with it text saved as
+  UTF-16. Declared, and left as it was in 1.14.0, where the path guards and
+  `fse-doctor` were changed to read such a file: read as bytes, a compiled file is a
+  great deal of noise to a detector that measures entropy.
+
+*Who did it — arc 6*
+- A session that holds its operator's credential is its operator, to any platform record.
+
+*More than one writer — arc 7*
+- `stale-claim` does not fail when two claims are open at once.
+- The record guards find rows without regard to code fences, and do not read the
+  hierarchical identifiers the methodology permits.
+
+*The guards themselves — no arc assigned*
+- Only the two path guards are proven from inside a project. No other guard has been run
+  from a directory other than the proof harness's.
+- Nothing runs this repository's own roster from a fresh clone before a push. SESSION_26
+  did it by hand, once. The enforcement point is the first place it happens by itself.
+- `doc-paths` takes names from git with quoting off for characters outside ASCII, which
+  leaves a name holding a double quote, a backslash or a control character quoted.
+  Whether it skips a document so named is not demonstrated: the machine SESSION_26 ran on
+  cannot hold such a name.
+- `notification-gate` passes its pattern to git unquoted. Read in the code and not
+  demonstrated: a commit that edits an older notification is a commit touching a
+  notification, and may satisfy the gate.
+- `fse-doctor` states its blind forms in a table of its own, outside the scheme
+  `declaration-coverage` reads.
+- The pre-push hook runs the gates against the checkout, not against the commits being
+  pushed. fse-core's own session side includes the proofs and the rehearsal, so its hook
+  takes several minutes.
+- The secret scan's entropy layer warns on this repository's own prose. Its carve-out
+  for `.GetConnectionString` is suspected dead and was not examined.
+- The locale faults were shown on one machine, by setting the locale. What the guards
+  did under a `grep` of 3.5 or later is read from that tool's release notes, and what
+  the tools macOS ships do with a byte that is no character was not seen at all.
+- Read with its NUL bytes out, UTF-16 text outside the ASCII range is left as whatever
+  bytes remain, and those can spell a form the text does not hold. A false finding,
+  loud, and answered by an exception.
+- A project's own check is read by `declaration-coverage` only when its script is named
+  `check-*.sh` or `pre-push.sh`. One named otherwise is named in the closing line as
+  not read, and nothing obliges it to declare anything.
+- `declaration-coverage` reads that a proof was written, never that it is run: a proof
+  script switched off on the roster still counts.
+- **Nothing in 1.14.0 has run on Linux, on macOS, or under bash 3.2.**
+
+*The record — no arc assigned*
+- Six changes to the methodology block made before the base commit have no notification
+  committed ahead of them. `tooling/gates/README.md` names them.
+- `SECURITY.md` says every fix ships as a tagged release, and `CONTRIBUTING.md` says a
+  pull request failing the gate is not merged. Both are policy, and no platform rule
+  yet backs either.
+- The website is a release behind and will be two behind when 1.14.0 is tagged.
 
 ## Session Log
 
@@ -144,7 +364,7 @@ N/A — no build. The gate is documentation integrity.
 | SESSION_23 | 2026-12-30 | Universal Standing Order 19: Workspace Boundary, default-deny with declared exceptions — v1.10.0 → v1.11.0 | success | (no separate report — recorded inline under Session History) |
 | SESSION_24 | 2026-12-30 | Counter-Point: refusal and substitution triggers — v1.11.0 → v1.12.0 | success | (no separate report — recorded inline under Session History) |
 | SESSION_25 | 2026-12-30 | VALIDATE path audit, `path-sanitizer`, `declaration-coverage`, deny-by-default template — v1.12.0 → v1.13.0 | success | (no separate report — recorded inline under Session History) |
-| SESSION_26 | 2026-12-30 | Enterprise Assurance arc 1 — Universal Standing Order 20, Independent Enforcement: one gate roster and entry point, a build-server workflow, a verifiable hook, and the onboarding wiring (absorbs phase 4 of the Security & Isolation specification) — v1.13.1 → v1.14.0 | in progress | (no separate report — recorded inline under Session History) |
+| SESSION_26 | 2026-12-30 | Enterprise Assurance arc 1 — Universal Standing Order 20, Independent Enforcement: one gate roster and entry point, a build-server workflow, a verifiable hook, and the onboarding wiring (absorbs phase 4 of the Security & Isolation specification) — v1.13.1 → v1.14.0 | partial | (no separate report — recorded inline under Session History) |
 
 ## Session History
 
@@ -159,6 +379,49 @@ Consequence, stated rather than left to be discovered: rebasing gave every local
 The content these entries describe is byte-identical before and after — a rebase moves commits, it does not alter their trees. What changed is the names, and the names were the evidence. A merge would have preserved every identifier and needed none of this, which is worth knowing the next time the same choice appears.
 
 ---
+
+---
+
+### SESSION_26 — 2026-12-30 → 2026-12-31 — Independent Enforcement becomes USO 20; the guards are run where they will be used (v1.14.0, partial)
+**Verified at:** commit `38b18d5de7da`, the commit released as v1.13.1. Tree clean. **The record was not held** — SESSION_25 closed `success`. Custody claimed in the session's first commit, `0cb3d1d`, beside the opening notification; released at this entry.
+**Run:** model `claude-fable-5-2`, as named by the session environment when this entry was written. The session opened under the model the SESSION_25 entry names, and the operator moved it to this one before the Enterprise Assurance work began — a change the operator made, carried here from the session's own notes and not re-derived · mode/effort: not exposed to the session · substitution: **undetectable from inside the session**. The session's context was compacted several times; what this entry says of its earlier hours was re-derived from the repository wherever it could be.
+**Notification:** thirteen files under `docs/methodology/independent-enforcement/` — the opening artifact at `0cb3d1d`, and twelve addenda at `9b7e5f5`, `e1105a1`, `e12d5e6`, `e4a35fb`, `18e0f01`, `1c25ae9`, `54d9fdd`, `b4102a9`, `3262a1d`, `7fe743c`, `9a23845` and `ae9d2a4`. Each is committed ahead of the commit that carries what it describes, which is the order the notification gate reads. It is not always the order of writing, and the addenda say so where it is not: the first says its edits were already in the working tree, and the seventh says the same of one of its two changes. The tenth corrects the ninth, and was filed before either was written into a guard. The twelfth narrows what the eleventh's guard reads, and was filed when carrying the eleventh out showed the need, before that was committed.
+**Diverged:** approved was arc 1 as planned — the order, the roster and its guard, the entry point, the hook, the enforcement definition, the secret scan as a gate, portability, and the onboarding and documentation work — under a promise, written into the opening notification, that no existing guard's decisions would change. What happened instead: the session ran the guards outside the conditions they were written in, found that promise could not be kept honestly, changed what `run-provenance`, `counter-point`, `notification-gate`, the secret scan, the two path guards and `fse-doctor` decide and what the proof harness counts as a catch, added `doc-paths`, `version-event` and `adoption-rehearsal`, which the plan did not name, divided what a project carries from what it owns, made every guard set its own locale and read a file's bytes whatever they hold, and gave a project's own check a place to keep its proofs. Nothing the plan named was refused, dropped or replaced; the divergence is addition. The operator decided the manner and not the items. Asked whether to go on arc 1 as planned, the operator answered "yes run overnight all you need to without my assirtance", having directed earlier in the engagement "always improve if we have weak spots improve them this needs to be bullet proof". The session read those as leave to build what it found necessary without stopping to ask. That reading is the session's own. Every element it covers is listed under *Open Decisions* as Inferred, and none is confirmed.
+
+Arc 1 of eight in the Enterprise Assurance programme, and the absorption of phase 4 of the Security & Isolation specification, which this session was first opened to finish. The programme exists because an external review graded the published record's record-keeping high and the protection it describes low. Checked against the repository at `38b18d5` rather than conceded: no guard ran by itself, there was no build server, the default branch was unprotected, the secret-scanning hook was mounted nowhere, and this session's own VERIFY had run eleven gates typed from the previous session's list — the twelfth guard was missing and nothing noticed, because there was no list for it to be missing from.
+
+**The order.** Universal Standing Order 20: a gate binds only where the party it constrains cannot alter it. One declared list, one entry point, an enforcement point outside the session's reach, and a project without one says so and reports every result as session-run. VERIFY step 4 and Session End step 1 are reworded in place. The machinery is `tooling/gates/`, a workflow on three operating systems, and a hook that is preparation and says so.
+
+**Pricing the order against this repository found that its two oldest checks had never been checks.** The VALIDATE gate written in SESSION_01 has two clauses — links and paths resolve, and the methodology block changes only with a version. Each was a sentence a session read and reported on. Both had failed: the changelog's five newest headings had no link definition, and three released tags carry a README that says 1.0.0. They are `tooling/doc-paths` and `tooling/version-event` now.
+
+**Then the guards were run somewhere other than where they were written, and that is where the arc's size came from.** A throwaway project was built from the templates exactly as published, with the guards copied in, and the roster was run in it. **Eight of fifteen gates did not pass, and none of the eight failures was the adopter's doing.** The state template had no session log for three record guards to read. Two of those guards defaulted to fse-core's own session numbers, so that every other project had its whole history skipped or refused. No ignore file was published for the read-surface guard to find. The boundary guard fired on fse-core's own permission template once it was installed where the template says to install it. And the fix first designed for that would have had every adopter edit a file they carry — which is how the distinction between what a project carries and what it owns came to be written down, in the fourth addendum, before any of it was built.
+
+**Reading the guards in order to fix them found faults the fixes had nothing to do with.** Each was reproduced against the guard as released before it was changed:
+- `run-provenance` read every entry to the end of the file. In a record kept newest first, a new entry with no run line passed on an older entry's. **No entry in this record was passing that way:** read with the corrected guard, each of the six from SESSION_20 on names its own run.
+- `notification-gate` reported itself not engaged in a shallow clone, the checkout a build server makes by default.
+- The pre-push scan read the net difference of a push, read only the newest commit of a new branch, and passed when git could not make the comparison.
+- The proof harness counted a guard that could not run as a guard that caught something. Three declarations had been passing on a refusal.
+- `counter-point` read past the end of an entry, accepted an outcome the methodology does not list, and reported every row in the file as checked, whatever its floor.
+- The two path guards read different files, and each one's text said the other read the rest. A tracked Python file copying a key out of a home directory was read by neither. The forms both look for left most absolute paths unmatched, under a closing line that said nothing tracked reaches beyond the root.
+- `path-sanitizer` expanded its list of file names against the directory it was started in. Given a project with a file of every listed kind at the top and a traversal out of the root one directory down in another, the guard as released reported **two of twenty-seven** when started inside the project and twenty-six when started outside it.
+- Three guards — the two path guards and `fse-doctor` — took file names from git in the form it prints them, and skipped any file whose name is outside ASCII.
+- `workspace-boundary` decided where a symlink led by changing directory along its target. A link into a sibling directory whose name begins with the root's passed wherever that directory existed.
+
+**Five of the session's own mistakes, each caught by running something and none by reading.** Giving the boundary guard the sanitizer's list of names also gave it, in the working tree and never in a commit, the sanitizer's way of walking the list, and with it the fault in the seventh bullet above; every proof passed. The fixture then written to prove that fault passed against the faulty guard, because its decoy and its plant shared a name; it was found by running the new proof against the released guard. And fse-core's own roster had never been run from a fresh clone of fse-core: `mcp-audit` passed in this clone on a settings file that is local to it and ignored by git, and refused in a fresh one. It would have failed the first independent run on every system. The roster line now names the settings file the repository publishes, and the guard's closing line says how many of the files it read git does not track. The fourth was committed. The rewrite of the boundary guard asked `grep` whether a file was binary and passed over one that was, so a script holding one NUL byte, which the released guard reported, was counted as not read under a green line — in `a1de952`, with no addendum naming the change. The same session found it before anything was pushed, which is luck and not a control: the session that weakened the guard was the one running it. The fifth was in a notification. The ninth addendum said a script saved as UTF-16 would still be matched by nothing; trying the fix on three such files showed each matched at its line, and the tenth corrects it.
+
+**The locale was the last place the guards had never been run.** Every run in this arc was made in a shell with no locale set, where a text tool takes a file as bytes. A build server's shell sets a UTF-8 locale, and there `grep` answers a matching line that holds a byte which is no character with a notice in place of the line, and reads no further in the file. Shown on this machine by setting the locale: given a log with such a byte one row above a claim held open 358 days, `stale-claim` as released refused on a date it could not parse and said nothing of the claim; `run-provenance` stopped on an error of its own with the exit code of a finding; the two path guards quoted the notice as the line they had found. With the `grep` this machine holds, 3.0, each of those is loud. Its release notes say that from 3.5 the notice goes to standard error, which no guard reads; read against that, the same inputs pass. That was not observed. Every script under `tooling/` now sets the C locale on the line after `set -u`, the entry point starts each gate under the locale it was given, and the proofs start the guards under a UTF-8 locale by name and hold them to the same finding in the same words. The two path guards and `fse-doctor` also read a file with its NUL bytes taken out, so that one stray byte does not make a script a file they pass over; read that way a script saved as UTF-16 is read too.
+
+**And a project's own check had nowhere to keep its proofs.** Asking which scripts the locale rule should bind led to what a project's own script under `tooling/` is bound by already. This arc had told a project to carry the guards whole and to keep its own checks beside them, and `declaration-coverage` counted a proof only in the harness, which is carried. A project's check that declared one blind form failed with no honest answer. A proof now counts in a `prove.sh` beside its guard, and the rehearsed project holds a check of its own — the absence of one is why the rehearsal had not shown this. Giving it one showed a second fault in the same guard: it read a blind-spot block wherever one stood in a script, and counted the header the rehearsal writes for the project's check as the rehearsal's own. One form too many, under a green line. It reads a guard's header now.
+
+**Closing state, all of it session-run on one Windows machine.** The session side of the roster passes, in the working tree and, for the enforcement side, in a fresh local clone. `prove.sh` confirms **363 declarations** by observation, against 94 recorded by SESSION_25, with each proof that names a locale run under two UTF-8 locales and under none. `declaration-coverage` reads **15 guards and 99 declared forms — 85 planted, 14 justified unprovable, 0 unaccounted**. The adoption rehearsal builds a project from 7 templates and the carried guards, gives it one check of its own, clones it with line-ending conversion on, and that project's roster passes on both sides. The proofs released with 1.13.1 were also run against the guards as they now stand: 88 of their 94 declarations hold, the six that do not are each a guard that is now stricter, and no control that fired at 1.13.1 has stopped firing. Each figure was derived by running the thing in this session.
+
+**What this arc does not close, stated rather than implied.** A change that weakens a guard is run through the weakened guard. Nothing shows that the guards a project runs are the guards that were published. Whether the platform requires the run is a setting no file can show. A session holding its operator's credential is its operator. Nothing here bounds what a session does outside the repository. And nothing in 1.14.0 has run on Linux, on macOS, or under the shell macOS ships: the portability work was checked by reading, and a fresh clone on the same machine is not a second machine. The locale faults were shown by setting a locale on that machine, not by running on one that has it.
+
+**Why `partial`.** Under the order this arc adds, a session's green run is preparation, and no enforcement point has run. The push, the platform rule, the merge and the tag are the operator's and have not happened. The elements the session inferred are unconfirmed. Closing this `success` would be the sentence the order calls evidence of nothing.
+
+**Still open.** *Current Blockers* holds the three steps to a release. *Open Decisions* holds the Inferred elements. *Known Technical Debt* holds what the arc found and did not fix, each with the arc expected to. And for the operator's review, the seven `fse-allow` annotations written by the session they benefit, none of them on a credential:
+- `tooling/secret-scan/README.md` — the table row that names the connection-string pattern, and the worked example of a keyword catch
+- `tooling/blind-spot-proofs/prove.sh` — git's all-zero object id; an object id that names nothing; the planted control value for the keyword detector; a planted value shaped like a provider token; and the planted fixture for `context-fence`
 
 ---
 

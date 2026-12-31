@@ -23,6 +23,10 @@
 #   3. the slots filled that onboarding fills — the enforcement definition, the
 #      commit the project adopted at, the pin, the first session's row — and
 #      the one boundary exception an adopter declares for the permission floor;
+#      then a check of the project's own, made the way the roster's text says
+#      to make one: a directory of its own under tooling/, a script that
+#      declares one form it cannot see, its proofs in a prove.sh beside it, and
+#      both on the roster;
 #   4. committed, then CLONED with line-ending conversion turned on, which is
 #      what a colleague on a default Windows installation receives;
 #   5. in that clone, the hook mounted and the roster run on both sides: the
@@ -58,9 +62,11 @@
 #     enforcement point runs it on three; a fourth is not rehearsed anywhere.
 #   - [B3 unprovable: the rehearsal builds its project itself, so no fixture can
 #     hand it one that holds something else] the project it builds, which is
-#     one source file and one readme. What a real project already holds — its
-#     own scripts under tooling/, its own documents — is not there to trip a
-#     guard.
+#     one source file, one readme and one check of its own. What a real project
+#     holds beyond that — its build, its own documents, a dozen checks written
+#     by different hands — is not there to trip a guard. Until the check was
+#     added, in SESSION_26, a project's own check had nowhere to keep its
+#     proofs and nothing here could show it.
 #   - [B4] a template it does not install. The Tier 2 templates are added by a
 #     project when it needs them; a guard that fires on one of those is seen by
 #     the project that adds it and not here.
@@ -215,6 +221,110 @@ if [[ -f "$P/.claude/settings.json" ]]; then
     > "$P/.fse-boundary"
 fi
 
+# -- 3b. a check of the project's own ------------------------------------------
+# The published roster's text tells a project to add a gate line for each check
+# it relies on, in a directory of its own under tooling/. This is that: one
+# check, the form it cannot see declared in its header, and its proofs beside
+# it, where tooling/declaration-coverage reads them — the harness is a file a
+# project carries and does not edit. Both scripts go on the roster, after the
+# last gate line the template holds. These two files are also the shortest
+# working example of a project's own check that this repository has.
+OWN="tooling/project-check"
+mkdir -p "$P/$OWN" || cannot "the directory for the project's own check"
+cat > "$P/$OWN/check-readme.sh" <<'OWNCHECK' || cannot "the project's own check"
+#!/usr/bin/env bash
+# ============================================================================
+# check-readme — this project's own check: its readme opens with a heading
+# ----------------------------------------------------------------------------
+# Fails when README.md at the root has no first-level heading.
+#
+# Blind spot (USO 14 clause 4):
+#   - [B1] a heading that says nothing. This reads that a heading is there,
+#     never what it says.
+#
+# Usage:  check-readme.sh [--root DIR]
+# Exit:   0 the heading is there | 1 it is not | 2 cannot run
+# ============================================================================
+set -u
+export LC_ALL=C
+
+ROOT=""
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --root) ROOT="${2:-}"; shift 2 ;;
+    *) echo "check-readme: unknown arg: $1" >&2; exit 2 ;;
+  esac
+done
+if [[ -z "$ROOT" ]]; then
+  ROOT="$(git rev-parse --show-toplevel 2>/dev/null)" || {
+    echo "check-readme: not inside a git repository" >&2; exit 2; }
+fi
+[[ -r "$ROOT/README.md" ]] || {
+  echo "check-readme: no README.md under $ROOT — nothing read is not nothing found" >&2; exit 2; }
+
+if grep -q '^# ' "$ROOT/README.md"; then
+  echo "check-readme: README.md opens with a first-level heading"
+  exit 0
+fi
+echo "check-readme: README.md has no first-level heading" >&2
+exit 1
+OWNCHECK
+cat > "$P/$OWN/prove.sh" <<'OWNPROOFS' || cannot "the proofs for the project's own check"
+#!/usr/bin/env bash
+# ============================================================================
+# prove — this project's proofs for its own check
+# ----------------------------------------------------------------------------
+# One declaration for each form check-readme.sh says it cannot see, and a
+# control that makes the check fire. tooling/declaration-coverage reads the
+# tags here, beside the check they belong to.
+#
+# Usage:  prove.sh
+# Exit:   0 every declaration matches what was observed | 1 one does not |
+#         2 cannot run
+# ============================================================================
+set -u
+export LC_ALL=C
+
+HERE="$(cd "$(dirname "$0")" && pwd)" || exit 2
+WORK="$(mktemp -d 2>/dev/null)" || { echo "prove: cannot create a working directory" >&2; exit 2; }
+tidy() {
+  rm -f "$WORK/said/README.md" "$WORK/silent/README.md"
+  rmdir "$WORK/said" "$WORK/silent" "$WORK" 2>/dev/null
+}
+trap tidy EXIT
+
+pass=0; failed=0
+verdict() { case "$1" in 0) echo silent ;; 1) echo fired ;; *) echo "could-not-run($1)" ;; esac; }
+blind() {
+  if [[ "$3" == "silent" ]]; then pass=$((pass+1)); echo "  ok    $1 blind: $2"
+  else failed=$((failed+1)); echo "  FAIL  $1 declared blind but fired: $2" >&2; fi
+}
+catch() {
+  if [[ "$3" == "fired" ]]; then pass=$((pass+1)); echo "  ok    $1 control: $2"
+  else failed=$((failed+1)); echo "  FAIL  $1 control did not fire: $2" >&2; fi
+}
+readme() { "$BASH" "$HERE/check-readme.sh" --root "$1" >/dev/null 2>&1; verdict $?; }
+
+mkdir -p "$WORK/said" "$WORK/silent" || { echo "prove: cannot build the fixtures" >&2; exit 2; }
+printf '%s\n' '# x' > "$WORK/said/README.md"
+printf '%s\n' 'A readme with no heading in it.' > "$WORK/silent/README.md"
+
+blind readme "[B1] a heading that says nothing"  "$(readme "$WORK/said")"
+catch readme "a readme with no heading at all"   "$(readme "$WORK/silent")"
+
+if (( failed )); then
+  echo "prove: $failed declaration(s) contradicted by observation, $pass confirmed" >&2
+  exit 1
+fi
+echo "prove: $pass declaration(s) confirmed by observation"
+exit 0
+OWNPROOFS
+last="$(awk '/^```gates[[:space:]]*$/ { g = 1; next } g && /^```/ { g = 0 } g && /^gate[[:space:]]/ { n = NR } END { print n + 0 }' "$P/FSE.md")"
+(( last > 0 )) || cannot "the published roster holds no gate line to put the project's own check after"
+awk -v at="$last" -v a="gate all     $OWN/check-readme.sh" -v b="gate all     $OWN/prove.sh" \
+    '{ print } NR == at { print a; print b }' "$P/FSE.md" > "$P/FSE.md.own" \
+  && mv "$P/FSE.md.own" "$P/FSE.md" || cannot "the project's own check could not be put on its roster"
+
 ( cd "$P" && git add -A >/dev/null 2>&1 && git commit -q -m "adopt FSE" >/dev/null 2>&1 ) || cannot "the adoption commit"
 
 # -- 4. a colleague's clone, with line-ending conversion on -------------------
@@ -225,6 +335,9 @@ git clone -q -c core.autocrlf=true "$P" "$C" >/dev/null 2>&1 || cannot "the clon
 has_cr() { [[ -f "$1" ]] && ! tr -d '\r' < "$1" | cmp -s - "$1"; }
 has_cr "$C/FSE.md" || cannot "the clone was not converted, so the line-ending half of this did not run"
 
+# Every script under tooling/ is read: the carried ones, and the project's own
+# two. The attributes file that travels with the guards is written to cover
+# the whole directory, and a project's own check lives in it.
 findings=()
 while IFS= read -r f; do
   [[ -n "$f" ]] || continue
@@ -232,7 +345,9 @@ while IFS= read -r f; do
   if has_cr "$C/$f"; then
     findings+=("$f arrives in a colleague's clone with CRLF line endings — Git for Windows' shell forgives that, and WSL or a container reading the same checkout does not")
   fi
-done <<<"$TRACKED"
+done <<<"$TRACKED
+$OWN/check-readme.sh
+$OWN/prove.sh"
 
 # -- 5. in that clone: the hook, then the roster on both sides ----------------
 side() {                       # $1 = session|ci ; leaves its output in $WORK/$1.out
@@ -266,6 +381,6 @@ if ((${#findings[@]})); then
   exit 1
 fi
 
-echo "adoption: a project built from $installed template(s) and $carried carried file(s), committed, and cloned with line-ending conversion on"
+echo "adoption: a project built from $installed template(s) and $carried carried file(s), given one check of its own with its proofs, committed, and cloned with line-ending conversion on"
 echo "adoption: its roster passes in the clone — session side $(count pass session) gate(s) run and $(count off session) switched off, enforcement side $(count pass ci) run and $(count off ci) switched off"
 exit 0

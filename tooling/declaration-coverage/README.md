@@ -33,8 +33,9 @@ one of two ways:
 ```
 #   - [B1] a credential in a file not shaped like one. ...
 ```
-→ **proven**: `prove.sh` carries a declaration whose text begins with `[B1]`, so
-the form has a fixture and the fixture is run.
+→ **proven**: a proof script carries a declaration whose text begins with `[B1]`,
+so the form has a fixture and the fixture is run. Which proof script is the next
+section.
 
 ```
 #   - [B4 unprovable: a write that left no artifact leaves nothing for a
@@ -46,6 +47,32 @@ An untagged form is a finding. A tag that is neither proven nor justified is a
 finding. `unprovable` with no reason after the colon is a finding — unprovability
 asserted without argument is the same move as a restated invariant, and USO 18
 already rules on that.
+
+## Where a proof stands
+
+Two places count, and each belongs to someone.
+
+| The guard | Its proofs |
+|-----------|------------|
+| ships with fse-core, and a project carries it | the harness, `tooling/blind-spot-proofs/prove.sh`, under the section named for the guard's directory |
+| is the project's own | a script named `prove.sh` in the guard's own directory |
+
+The harness is a carried file. A project does not edit it, so a project's own
+check cannot keep its proofs there. Until SESSION_26 it had nowhere else: a
+project that put a check of its own under `tooling/`, named it the way the
+guards are named, and declared one form, failed this guard and could answer
+only by editing a carried file, by calling the form unprovable when it was not,
+or by switching the guard off. A `prove.sh` beside the check is a script like
+any other under `tooling/`. It goes on the roster, and the roster guard fails
+when it is on no line. A proof beside one guard does not count for another.
+
+`tooling/adoption-rehearsal/check-adoption.sh` writes such a check and its
+proofs into the project it rehearses. They are a few dozen lines, and the
+shortest working example there is.
+
+The closing line says how many forms are planted beside their guard. It also
+names every directory under `tooling/` that holds no script named `check-*.sh`
+or `pre-push.sh`: those were not read.
 
 ## What it found on the way in
 
@@ -77,3 +104,18 @@ already rules on that.
 - **[B4]** a guard whose header uses an unrecognised comment style, read as
   declaring nothing. Mitigated by failing when a guard declares no blind forms at
   all, which is itself suspicious for a guard that keys on text.
+- **[B5]** a guard this check does not recognise as one. A guard is found by the
+  name of its script, and a directory whose script is named anything else is not
+  read. The closing line names the directory; it cannot say whether what stands
+  there is a guard. `fse-doctor` is one, and states its blind forms in its own
+  README.
+- **[B6]** a proof that is written and never run: a proof script that exits
+  before the declaration, or one switched off on the roster. This reads that a
+  declaration stands in a proof script, never that the script reaches it.
+  Whether a proof runs is the roster's matter, where a script that is off says
+  why.
+- **[B7]** a blind-spot block written below the header. Declarations are read
+  from the comment block at the top of a guard's script, down to the first line
+  that is not a comment. One written further down is not read. A script that
+  writes another script holds the other's header as text, and until SESSION_26
+  that text was counted as the writer's own declarations.

@@ -12,7 +12,7 @@ Update this file only when a gap is closed or a new structural fact is discovere
 | Primary purpose | Open-source FlowState Engineering methodology repository — publishes templates, prompts, governance docs, and methodology extensions |
 | Production status | Production — public and published |
 | Primary users | Developers adopting FSE; AI coding assistants that read the templates |
-| Primary stack | Not applicable — documentation/methodology repository (Markdown) |
+| Primary stack | Markdown, and POSIX shell under `tooling/`. At discovery this row read "not applicable — documentation repository". The first guard landed in SESSION_05, and from 1.14.0 a project carries `tooling/` at a release, which makes it shipped code. Corrected in SESSION_26. |
 | Repository | https://github.com/Joticle-Git/fse-core |
 | Discovery date | 2026-06-08 |
 | Discovered by | Scott Michael Wilson |
@@ -39,7 +39,7 @@ Items that do not apply to a documentation repository are marked **N/A** explici
 - [x] CODE_OF_CONDUCT.md present
 - [x] SECURITY.md present
 - [x] `.github/` issue templates and PR template present
-- [ ] CI runs on every push / PR — none configured (low priority for a docs repo; a markdown-link / lint check could be added later)
+- [ ] CI runs on every push / PR — at discovery, none configured, and recorded here as low priority for a documentation repository. SESSION_26 added a definition, `.github/workflows/fse-gates.yml`. It has not run: the branch that adds it has not been pushed. The box stays open until a run is recorded against a commit. See *Enforcement*, below.
 - N/A — Dependency manifest / lockfile (no dependencies)
 - N/A — Environment variables documented (none)
 - N/A — Local dev environment from clean clone (no build; clone-and-read)
@@ -64,6 +64,9 @@ Items that do not apply to a documentation repository are marked **N/A** explici
 | Gap | Impact | Priority | Owner |
 |-----|--------|----------|-------|
 | fse-extensions content status not audited this session | DAOBoard aggregator and .NET extension state is unknown from within fse-core (separate repository) | Low | Scott Michael Wilson |
+| No platform rule requires the gate | The enforcement point's run blocks nothing. fse-core does not meet Universal Standing Order 20, which it publishes | High | Scott Michael Wilson |
+| The enforcement definition has never run | Nothing in 1.14.0 has executed on Linux, on macOS, or under bash 3.2 | High | Scott Michael Wilson — it runs when the branch is pushed |
+| fse-core publishes a permission template and does not apply it to itself | Sessions in this repository run under whatever each clone's local settings hold | Medium | Scott Michael Wilson |
 
 Close a gap by fixing it and removing the row. Large gaps graduate to `FSE_STATE.md` as priorities.
 
@@ -79,3 +82,27 @@ Close a gap by fixing it and removing the row. Large gaps graduate to `FSE_STATE
 - [x] First session priorities recorded in `FSE_STATE.md`
 
 FSE self-hosting onboarding is complete.
+
+## Enforcement
+
+Added in SESSION_26, when Universal Standing Order 20 was inscribed. Discovery predates the order by six months, so this is not a record of the day of adoption: it is where the order stands in this repository on the date beside each row. `FSE_STATE.md` holds the current state and this section is not kept in step with it.
+
+| Field | Value |
+|-------|-------|
+| Guards carried from | Not carried. This repository is their source |
+| Entry point | `tooling/gates/run-gates.sh` |
+| Gate roster | Filled, in `FSE.md` under *Gates*. No slot is open. One guard is switched off, with its reason on the line |
+| First run through the entry point | 2026-12-31 · session side · by SESSION_26, on the working tree that session committed · every gate passed. Session-run |
+| Enforcement point | `.github/workflows/fse-gates.yml`. First committed on 2026-12-31. Not yet run |
+| Rule that makes a failure block a change | Not set: a failure would be reported and would block nothing. Open in `FSE.md` under OPEN DECISIONS |
+| Who can change that rule | Whoever administers the repository on the platform that hosts it. Not recorded here by name: the rule does not exist yet, and the session that wrote this cannot see the platform's settings |
+| Pre-push hook | Mounted on 2026-12-31 in the clone SESSION_26 worked in. No other clone is known to have it |
+| Read surface | `.claudeignore` at the root, and `templates/.claudeignore` for adopters. `tooling/context-fence` reported 2 ignore files, every required pattern declared, and no secret-shaped file exposed |
+| Agent permission floor | Not installed. The template is published at `templates/.claude/settings.json` and is not applied here. A gap, above |
+| Boundary exceptions declared | One, in `.fse-boundary`: `templates/.claude/settings.json`, the published permission floor, which holds the path shapes it denies and reaches nothing |
+
+- [x] The entry point has been run, and its result is recorded above
+- [x] The enforcement point is named in `FSE.md`
+- [x] The absence of the rule that makes it bind is an open decision in `FSE.md`
+- [ ] The enforcement point has run against a commit
+- [ ] The rule is set, and who set it is recorded

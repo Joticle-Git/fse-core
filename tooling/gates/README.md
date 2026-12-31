@@ -176,7 +176,10 @@ reason, or fixed upstream. It is not edited in place: a carried file that has
 been edited is no longer the release it was taken from, and nothing can then
 show that the guards a project runs are the guards that were published. A
 project's own checks live beside the carried ones, in directories of their own
-under `tooling/`, and go on the roster like any other.
+under `tooling/`, and go on the roster like any other. A check of the project's
+own that declares a form it cannot see keeps its proofs in a `prove.sh` beside
+it, on the roster too: the proof harness is carried, and is not where a project
+writes. `tooling/declaration-coverage` reads the proofs there.
 
 A partial copy is not supported. The list shipped with the boundary guard names
 guard files, and a copy missing one of them fails on the entry that names it.
