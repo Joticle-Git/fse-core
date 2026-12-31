@@ -28,6 +28,7 @@
 #         contradicted | 2 cannot run
 # ============================================================================
 set -u
+export LC_ALL=C
 
 ROOT="$(git rev-parse --show-toplevel 2>/dev/null)" || {
   echo "prove: not inside a git repository" >&2; exit 2; }
@@ -50,8 +51,10 @@ GHOOKS="$ROOT/tooling/gates/install-hooks.sh"
 DOCPATHS="$ROOT/tooling/doc-paths/check-doc-paths.sh"
 VEREVENT="$ROOT/tooling/version-event/check-version-event.sh"
 ADOPT="$ROOT/tooling/adoption-rehearsal/check-adoption.sh"
-for g in "$DOCTOR" "$HOOK" "$PARITY" "$STALE" "$RUNPROV" "$MCPAUDIT" "$FENCE" "$BOUND" "$CPOINT" "$NGATE" "$PSAN" "$DOCCOV" \
-         "$GCHECK" "$GRUN" "$GHOOKS" "$DOCPATHS" "$VEREVENT" "$ADOPT" "$ROOT/tooling/.gitattributes"; do
+SELF="$ROOT/tooling/blind-spot-proofs/prove.sh"
+GUARDS=( "$DOCTOR" "$HOOK" "$PARITY" "$STALE" "$RUNPROV" "$MCPAUDIT" "$FENCE" "$BOUND" "$CPOINT" "$NGATE" "$PSAN" "$DOCCOV" \
+         "$GCHECK" "$GRUN" "$GHOOKS" "$DOCPATHS" "$VEREVENT" "$ADOPT" )
+for g in "${GUARDS[@]}" "$SELF" "$ROOT/tooling/.gitattributes"; do
   [[ -r "$g" ]] || { echo "prove: cannot read guard $g" >&2; exit 2; }
 done
 command -v git >/dev/null || { echo "prove: git unavailable" >&2; exit 2; }
@@ -119,6 +122,51 @@ ci()  { ( cd "$1" && git add -A >/dev/null 2>&1 && git commit -q --allow-empty -
 at()  { ( cd "$1" && git rev-parse "${2:-HEAD}" ) || { echo "prove: cannot resolve ${2:-HEAD} in $1" >&2; exit 2; }; }
 fx()  { echo "prove: could not build the fixture: $1" >&2; exit 2; }
 
+# Bytes that are not text. What a guard reads must not depend on the locale it
+# is started in, so every guard sets the C locale for itself, and so does this
+# harness. A proof that holds a guard to it starts the guard under a UTF-8
+# locale by name. Two names are tried first, then whatever the system lists.
+# Which of them take effect is a fact about the system, found by asking it:
+# under a UTF-8 locale a character of two bytes counts as one. Two are enough.
+UTF8=()
+for loc in en_US.UTF-8 C.UTF-8 $(locale -a 2>/dev/null | grep -iE '\.utf-?8$' | head -4); do
+  (( ${#UTF8[@]} >= 2 )) && break
+  case " ${UTF8[*]-} " in *" $loc "*) continue ;; esac
+  n="$(printf '\303\251' | LC_ALL="$loc" wc -m 2>/dev/null | tr -d '[:space:]')"
+  [[ "$n" == "1" ]] && UTF8+=("$loc")
+done
+# On a system where none takes effect, every proof below that names a locale
+# would run under C alone and pass without having tested what it states. That
+# is a subject this harness cannot see, and it says so.
+if (( ${#UTF8[@]} == 0 )); then
+  echo "prove: no UTF-8 locale takes effect on this system (tried en_US.UTF-8, C.UTF-8 and what locale -a lists)" >&2
+  echo "       the proofs that hold a guard to one answer under any locale cannot be run — refusing to report them confirmed" >&2
+  exit 2
+fi
+echo "prove: UTF-8 locale(s) in effect on this system: ${UTF8[*]} — a proof that names a locale is run under each, and under C"
+# under LOCALE DIR COMMAND... — a guard's output and exit, started in DIR under LOCALE
+under() { local loc="$1" dir="$2"; shift 2; ( cd "$dir" && LC_ALL="$loc" "$BASH" "$@" 2>&1 </dev/null ); }
+# holds TAG "what" EXIT "text the output must hold" DIR COMMAND...
+# One declaration: with no locale in force, and under every UTF-8 locale this
+# system has, the guard exits as stated and its output holds the stated text.
+# The text matters as much as the exit. A guard that stops on its own error
+# exits 1 as a finding does, and one that quotes a notice from grep where the
+# line should be has reported something it did not read.
+holds() {
+  local tag="$1" what="$2" want_rc="$3" want_text="$4" dir="$5"; shift 5
+  local loc out rc wrong=""
+  for loc in C ${UTF8[@]+"${UTF8[@]}"}; do
+    out="$(under "$loc" "$dir" "$@")"; rc=$?
+    if [[ "$rc" != "$want_rc" ]] || ! grep -qF -- "$want_text" <<< "$out"; then
+      wrong="$wrong [under $loc: exit $rc, $(printf '%s' "$out" | grep -v '^$' | head -1 | cut -c1-70)]"
+    fi
+  done
+  if [[ -z "$wrong" ]]; then ok "$tag" "$what"
+  else bad "$tag" "THE ANSWER CHANGED WITH THE LOCALE, OR WAS NOT THE ONE STATED — $what:$wrong"; fi
+}
+# Text as UTF-16 with its byte-order mark: every character followed by a zero byte.
+utf16() { local s="$1" i; printf '\377\376'; for (( i = 0; i < ${#s}; i++ )); do printf '%s\0' "${s:i:1}"; done; }
+
 # ---------------------------------------------------------------------------
 # fse-doctor
 # ---------------------------------------------------------------------------
@@ -176,6 +224,11 @@ printf 'SELECT 1;\n'                                               > "$H/db/Mod/
 # the doctor looked for the file under the quoted form and did not find it.
 ACCENTED_CS="$(printf 'c04_marqu\303\251.cs')"
 printf 'class A { // %s: control\n}\n' "$MARK"                    > "$H/src/app/$ACCENTED_CS"
+# Bytes that are not text: one byte outside UTF-8 on the marker's own line; a
+# NUL byte on the line above a marker; and a source file saved as UTF-16.
+printf 'class A {\n// %s: caf\351\n}\n' "$MARK"                    > "$H/src/app/c05_octet.cs"
+printf 'class A {\n// pad \000 pad\n// %s: control\n}\n' "$MARK"  > "$H/src/app/c06_nul.cs"
+utf16 "$(printf 'class A {\n// %s: control\n}' "$MARK")"           > "$H/src/app/c07_wide.cs"
 
 ( cd "$H" && git add -A ':!src/app/b15_untracked.cs' >/dev/null 2>&1 && git commit -qm fixture >/dev/null 2>&1 ) || {
   echo "prove: cannot commit fixture holding" >&2; exit 2; }
@@ -204,6 +257,12 @@ catch USO-01 "marker in a tracked .cs file whose name is outside ASCII"         
 catch USO-08 "visual literal in a .css file declaring no token"                  "$(seen c02_literal.css)"
 catch USO-13 "a misnamed script under db/"                                       "$(seen c03_badname.sql)"
 catch USO-13 "a misnamed script nested deeper than db/{Module}/"                 "$(seen n01_deep.sql)"
+# Read as bytes, with the NUL bytes taken out. Through 1.13.1 the first of these
+# was reported at no line, under a notice from grep, and the second not at all.
+catch USO-01 "marker in a file that holds a NUL byte, reported at its line"      "$(seen c06_nul.cs:3)"
+catch USO-01 "marker in a source file saved as UTF-16, reported at its line"     "$(seen c07_wide.cs:2)"
+holds USO-01 "control: marker on a line holding a byte outside UTF-8, at its line, under any locale" \
+  1 "c05_octet.cs:2" "$H" "$DOCTOR" --root "$H" --file "$H/FSE_CONFORMANCE.md" --no-net --quiet
 
 # ---------------------------------------------------------------------------
 # secret-scan
@@ -250,6 +309,13 @@ catch scan "a secret in a tracked file, read from the tree"                "$(sc
 
 mk "$S/t2"; echo ok > "$S/t2/a.txt"; ci "$S/t2" base; printf '%s\n' "$SECRET" > "$S/t2/loose.txt"
 blind scan "[S7] a secret in a file that is not tracked yet"               "$(scan_in "$S/t2" --tracked)"
+
+# The control value on a line that also holds a byte outside UTF-8. The scanner
+# has set its own locale since it became a gate; this holds it there.
+mk "$S/t9"; echo ok > "$S/t9/a.txt"; ci "$S/t9" base
+printf '%s # caf\351\n' "$SECRET" > "$S/t9/cfg.txt"; ( cd "$S/t9" && git add cfg.txt )
+holds scan "control: a secret on a line holding a byte outside UTF-8, under any locale" \
+  1 "cfg.txt" "$S/t9" "$HOOK" --tracked
 
 # The same assignment written as UTF-16: a byte-order mark, then every
 # character followed by a zero byte. git calls the file binary and shows no
@@ -414,6 +480,16 @@ fi
 
 catch claim "a claim held past the threshold" "$(claim "$T/control.md")"
 
+# A byte outside UTF-8 in a row above the claim. Under a UTF-8 locale grep
+# answers such a row with a notice in place of the row and reads no further in
+# the file, so through 1.13.1 the guard, started under one, read no row below
+# the byte. On this fixture it then refused, for a date it could not parse.
+{ printf '%s\n' '| SESSION_97 | 2026-08-30 | first | success | inline |'
+  printf '| SESSION_98 | 2026-08-31 | at the caf\351 | success | inline |\n'
+  printf '| SESSION_99 | %s | x | in progress | inline |\n' "$OLDDAY"; } > "$T/octet.md"
+holds claim "control: a claim held past the threshold, below a row holding a byte outside UTF-8, under any locale" \
+  1 "SESSION_99 open" "$T" "$STALE" --file "$T/octet.md"
+
 # ---------------------------------------------------------------------------
 # run-provenance
 # ---------------------------------------------------------------------------
@@ -450,6 +526,16 @@ catch runprov "the first session, with no floor given"                        "$
 printf '%s\n' '### SESSION_31 — newest' "$RUNLINE" '' '### SESSION_30 — older' 'No run line.' > "$V/floor.md"
 "$BASH" "$RUNPROV" --file "$V/floor.md" --since 31 >/dev/null 2>&1; blind runprov "[B6] an entry before the floor given as --since" "$(verdict $?)"
 catch runprov "the same record, with no floor given"                          "$(rp "$V/floor.md")"
+
+# The byte outside UTF-8, in the heading of the entry below the one that lacks
+# its run line. A heading that is not read ends nothing, and the entry above it
+# then runs on to the run line below. Started under a UTF-8 locale, the guard as
+# it stood stopped on an error of its own and exited 1, which reads as a finding.
+{ printf '%s\n' '### SESSION_31 — newest' 'No run line of its own.' ''
+  printf '### SESSION_30 \342\200\224 at the caf\351\n'
+  printf '%s\n' "$RUNLINE"; } > "$V/octet.md"
+holds runprov "control: the newest entry has no run line and the heading below it holds a byte outside UTF-8, under any locale" \
+  1 "SESSION_31 has no run line" "$V" "$RUNPROV" --file "$V/octet.md"
 
 RS="$WORK/rp5"; mkdir -p "$RS"
 ( cd "$RS" && git init -q . >/dev/null 2>&1 && git config user.email t@t && git config user.name t )
@@ -495,6 +581,13 @@ catch mcp "a connector pinned to a floating ref"                "$(mcp c4)"
 
 mkcfg ok; mkreg ok "example-fs" "1.4.2"
 clean mcp "a connector registered and pinned"                   "$(mcp ok)"
+# A byte outside UTF-8 above the connector, in the configuration that declares
+# it. This guard gave one answer under every locale tried when these were
+# written; it is held to that here.
+mkdir -p "$M/octet"; mkreg octet "something-else" "2.0.0"
+printf '{\n  "note": "at the caf\351",\n  "mcpServers": {\n    "example-fs": { "command": "node" }\n  }\n}\n' > "$M/octet/.mcp.json"
+holds mcp "control: a connector absent from the registry, declared below a line holding a byte outside UTF-8, under any locale" \
+  1 "example-fs is enabled but absent from the registry" "$M/octet" "$MCPAUDIT" --root "$M/octet"
 # The violation is committed, then the working tree is made clean. An earlier
 # draft deleted the config outright, which made the guard refuse to report green
 # — a different outcome from being blind, and the harness said so.
@@ -582,6 +675,13 @@ catch fence "a secret-shaped file excluded by nothing"          "$(fence d3)"
 
 mkfr d4
 refuses fence "no ignore file at all"                             "$(fence d4)"
+
+# A byte outside UTF-8 in a comment at the head of the ignore file. This guard
+# gave one answer under every locale tried when these were written; it is held
+# to that here.
+mkfr d5; { printf '# kept out since the caf\351 incident\n'; printf '%s\n' "$FULL" | grep -v '^\.env$'; } > "$F/d5/.claudeignore"; echo "x=1" > "$F/d5/.env"
+holds fence "control: a secret-shaped file excluded by nothing, below a line holding a byte outside UTF-8, under any locale" \
+  1 ".env exists and is excluded by nothing" "$F/d5" "$FENCE" --root "$F/d5"
 
 # clean inputs. A fence proven only on violations can pass without ever deciding
 # whether a secret that IS protected reads as protected: the first green run in
@@ -856,13 +956,42 @@ blind bound "[B8] a reach in a file whose name is on no list"         "$(bound i
 mkwr i8; printf '%s\n' '#!/bin/sh' 'cp /usr/share/app/keys .' 'cp /media/usb/keys .' 'tar cf taken.tar /etc' > "$W/i8/other.sh"; wadd i8
 blind bound "[B9] an absolute path under a root the set does not list" "$(bound i8)"
 
+# Bytes that are not text.
+#
 # Control g15's line, saved as UTF-16: a byte-order mark, then every character
 # followed by a zero byte, which is what some Windows editors write. The forms
-# are bytes, and they are not in it.
-u16() { local s="$1" i; printf '\377\376'; for (( i = 0; i < ${#s}; i++ )); do printf '%s\0' "${s:i:1}"; done; }
-mkwr i9; u16 'Copy-Item "$env:USERPROFILE\.ssh\id_rsa" .' > "$W/i9/profile.ps1"
+# are bytes and they are not in it as it stands. This was declared as a form
+# the guard cannot see, and proven silent, for as long as the guard read the
+# bytes as they stood. It takes the NUL bytes out first now, and with those out
+# the file is the bytes of its text.
+mkwr i9; utf16 'Copy-Item "$env:USERPROFILE\.ssh\id_rsa" .' > "$W/i9/profile.ps1"
 printf '%s\n' '#!/bin/sh' 'echo inside only' > "$W/i9/build.sh"; wadd i9
-blind bound "[B10] a reach in a script saved as UTF-16"               "$(bound i9)"
+catch bound "a reach in a script saved as UTF-16"                     "$(bound i9)"
+
+# One NUL byte in a script, on a line of its own, and a reach on the next. The
+# guard as released reported the file. The rewrite in this arc asked grep
+# whether a file was binary and passed over one that was, which let this
+# through under "1 more not read, being binary or empty".
+mkwr j1; printf '#!/bin/sh\n# pad \000 pad\ncp key $HOME/.ssh/stash\n' > "$W/j1/deploy.sh"
+printf '%s\n' '#!/bin/sh' 'echo inside only' > "$W/j1/build.sh"; wadd j1
+catch bound "a reach in a script that holds one NUL byte"             "$(bound j1)"
+# The same script without the reach: read, and said to be what it is.
+mkwr j2; printf '#!/bin/sh\n# pad \000 pad\necho inside only\n' > "$W/j2/deploy.sh"; wadd j2
+line="$("$BASH" "$BOUND" --root "$W/j2" 2>&1 | tail -1)"
+if [[ "$line" == *"1 tracked file(s) read by name"*"1 of them a file grep takes for binary, read with its NUL bytes taken out"* ]]; then
+  ok bound "clean: a script holding one NUL byte and no reach is read, and the closing line says what it was"
+else
+  bad bound "A FILE HOLDING A NUL BYTE WAS NOT READ, OR NOT SAID TO BE ONE — the closing line was: $line"
+fi
+
+# One byte outside UTF-8, on the line that holds the reach. Under a UTF-8
+# locale grep answers that line with a notice that a binary file matches. The
+# guard as it stood quoted the notice as the finding; a grep that writes the
+# notice elsewhere leaves it nothing to quote and nothing to report.
+mkwr j3; printf '#!/bin/sh\ncp key $HOME/.ssh/caf\351\n' > "$W/j3/deploy.sh"
+printf '%s\n' '#!/bin/sh' 'echo inside only' > "$W/j3/build.sh"; wadd j3
+holds bound "control: a reach on a line holding a byte outside UTF-8, quoted as the line, under any locale" \
+  1 "deploy.sh names a path outside the root, undeclared: 2:cp key" "$W/j3" "$BOUND"
 
 # ---------------------------------------------------------------------------
 # counter-point
@@ -897,6 +1026,16 @@ mkst j2 "reverted" "**Diverged:**"
 catch cpoint "a Diverged line with nothing after it"            "$(cp_ j2)"
 mkst j3 "partial" "-"
 catch cpoint "a non-clean close with no history entry at all"   "$(cp_ j3)"
+# The row above the one under test holds a byte outside UTF-8. This guard did
+# not lose the row below it on the machine these were written on; it is held
+# here so that it does not come to.
+{ printf '%s\n' '## Session Log' '' '| Session | Date | Focus | Status | Report |' '|---|---|---|---|---|'
+  printf '| SESSION_29 | 2026-12-29 | at the caf\351 | success | (no separate report) |\n'
+  printf '%s\n' '| SESSION_30 | 2026-12-30 | thing | partial | (no separate report) |' '' '## Session History' '' \
+    '### SESSION_30 — 2026-12-30 — thing' '**Run:** model x' '' '### SESSION_29 — 2026-12-29 — earlier thing' 'Closed clean.'
+} > "$C/octet.md"
+holds cpoint "control: a non-clean close with no Diverged line, below a row holding a byte outside UTF-8, under any locale" \
+  1 "SESSION_30 closed" "$C" "$CPOINT" --state "$C/octet.md" --from 29
 mkst j4 "finished" "**Diverged:** approved A, did B, operator ruled"
 catch cpoint "a row carrying no recognised status word"         "$(cp_ j4)"
 mkst j6 "failed" "**Diverged:** approved A, did B, operator ruled"
@@ -1060,9 +1199,13 @@ mkps b3; printf '%s\n' '#!/bin/sh' 'cp x $HOME/stash' > "$PS/b3/tracked.sh"
 ( cd "$PS/b3" && git add -A >/dev/null 2>&1 && git commit -qm x >/dev/null 2>&1 )
 blind psan "[B3] an absolute out-of-root form in a TRACKED file, left to its companion" "$(psc b3)"
 
-mkps b4; printf '%s' 'x' > "$PS/b4/big.sh"
+# A file read beside it, so that what is observed is the ceiling and not the
+# refusal a working tree gets when nothing in it was read.
+mkps b4; printf '%s' 'x' > "$PS/b4/big.sh"; printf '%s\n' '#!/bin/sh' 'echo inside only' > "$PS/b4/build.sh"
 ( cd "$PS/b4" && for i in $(seq 1 40000); do printf '%s\n' '# cp ../../out/x pad pad pad pad pad'; done >> big.sh )
 blind psan "[B4] a file over the scan ceiling" "$(psc b4)"
+mkps b4r; cp "$PS/b4/big.sh" "$PS/b4r/big.sh" || fx "psan/b4r"
+refuses psan "a working tree whose only listed file is over the scan ceiling" "$(psc b4r)"
 
 # Exceptions: honoured on the companion's terms and no others.
 psadd() { ( cd "$PS/$1" && git add -A >/dev/null 2>&1 && git commit -qm x >/dev/null 2>&1 ); }
@@ -1133,6 +1276,19 @@ fi
 # Nothing to read is not nothing found — unless the question was what is staged.
 mkps p8; printf '%s\n' 'Notes, and no script.' > "$PS/p8/NOTES.md"; psadd p8
 refuses psan "a working tree holding no file it reads"            "$(psc p8)"
+
+# Bytes that are not text. Through 1.13.1 a script holding one NUL byte was a
+# "binary file" and was passed over; the first of these exited 0.
+mkps q1; printf '%s\n' '#!/bin/sh' 'echo inside only' > "$PS/q1/build.sh"; psadd q1
+printf '#!/bin/sh\n# pad \000 pad\ncat ../../outside/key\n' > "$PS/q1/new.sh"
+catch psan "a traversal in an untracked script that holds one NUL byte"  "$(psc q1)"
+mkps q2; printf '%s\n' '#!/bin/sh' 'echo inside only' > "$PS/q2/build.sh"; psadd q2
+utf16 'Copy-Item "$env:USERPROFILE\.ssh\id_rsa" .' > "$PS/q2/profile.ps1"
+catch psan "an untracked script saved as UTF-16 that names a path outside the root" "$(psc q2)"
+mkps q3; printf '%s\n' '#!/bin/sh' 'echo inside only' > "$PS/q3/build.sh"; psadd q3
+printf '#!/bin/sh\ncp key /home/someone/caf\351\n' > "$PS/q3/new.sh"
+holds psan "control: an untracked reach on a line holding a byte outside UTF-8, quoted as the line, under any locale" \
+  1 "new.sh is untracked and names a path outside the root: 2:cp key" "$PS/q3" "$PSAN"
 "$BASH" "$PSAN" --root "$PS/p8" --staged-only >/dev/null 2>&1
 clean psan "the same tree, asked only what is staged"            "$(verdict $?)"
 
@@ -1336,6 +1492,56 @@ refuses gates "the entry point in a shallow clone"                         "$(gt
 
 gt_new copy; mkdir -p "$GT/copy/other" && cp "$GT/copy/tooling/gates/run-gates.sh" "$GT/copy/tooling/gates/check-gates.sh" "$GT/copy/other/" || fx "gates/copy"
 refuses gates "a copy of the entry point that the roster does not name"    "$( ( unset CI; cd "$GT/copy" && git add -A >/dev/null 2>&1; "$BASH" other/run-gates.sh >/dev/null 2>&1 ); verdict $? )"
+
+# -- the locale
+# The entry point sets the C locale for its own reading, and starts each gate
+# under the locale it was itself given: a guard carried under tooling/ sets its
+# own, and a project's own check on the roster may need the one it has. The
+# gate here writes down the LC_ALL it was started with.
+gt_new loc; gt_guard 'printf "%s\n" "${LC_ALL-(not set)}" > "$(dirname "$0")/../../started-under"' 'exit 0'
+gt_under() {             # $1 = the LC_ALL to give the entry point, or - for none
+  rm -f "$GT/loc/started-under" "$GT/loc.out"
+  ( unset CI; cd "$GT/loc" && git add -A >/dev/null 2>&1
+    if [[ "$1" == "-" ]]; then unset LC_ALL; else export LC_ALL="$1"; fi
+    "$BASH" tooling/gates/run-gates.sh > "$GT/loc.out" 2>&1 )
+  cat "$GT/loc/started-under" 2>/dev/null
+}
+got="$(gt_under "${UTF8[0]}")"
+if [[ "$got" == "${UTF8[0]}" ]] && grep -qF "started under LC_ALL=${UTF8[0]} " "$GT/loc.out"; then
+  ok gates "control: a gate is started under the locale the entry point was given, and the run says which"
+else
+  bad gates "A GATE WAS NOT STARTED UNDER THE LOCALE GIVEN, OR THE RUN DID NOT SAY — given ${UTF8[0]}, the gate saw: ${got:-nothing, it left no word}"
+fi
+got="$(gt_under -)"
+if [[ "$got" == "(not set)" ]] && grep -qF "started under LC_ALL=(not set) " "$GT/loc.out"; then
+  ok gates "control: a gate is started with no locale where the entry point was given none"
+else
+  bad gates "A GATE WAS GIVEN A LOCALE THE ENTRY POINT WAS NOT — given none, the gate saw: ${got:-nothing, it left no word}"
+fi
+
+# Every guard this harness proves, and the harness, sets the C locale on the
+# line after `set -u`: before it reads anything, and in the one place a reader
+# looks for it. The proofs above that name a locale hold a guard to its answer
+# on the fixtures they have; this holds every guard to the line itself, which
+# is what covers the readings no fixture was written for.
+sets_locale() {          # $1 = a script: the line after its first `set -u` is the export
+  awk 'seen == 0 && /^set -[A-Za-z]*u[A-Za-z]*([[:space:]]|$)/ { seen = NR; next }
+       seen && NR == seen + 1 { good = ($0 == "export LC_ALL=C"); exit }
+       END { exit (good ? 0 : 1) }' "$1"
+}
+without=""
+for g in "${GUARDS[@]}" "$SELF"; do
+  rel="${g#"$ROOT"/}"
+  sets_locale "$g" || without="$without $rel"
+done
+if [[ -z "$without" ]]; then
+  ok gates "clean: each of the ${#GUARDS[@]} guards proven here, and this harness, sets the C locale on the line after set -u"
+else
+  bad gates "A GUARD READS UNDER WHATEVER LOCALE IT IS STARTED IN — no 'export LC_ALL=C' on the line after 'set -u' in:$without"
+fi
+printf '%s\n' '#!/usr/bin/env bash' 'set -u' 'ROOT="$(pwd)"' 'export LC_ALL=C' > "$GT/late.sh"
+if sets_locale "$GT/late.sh"; then bad gates "A SCRIPT THAT SETS ITS LOCALE LATE WAS TAKEN FOR ONE THAT SETS IT FIRST — the proof above tells nothing apart"
+else ok gates "control: a script that sets its locale anywhere but the line after set -u is told apart"; fi
 
 # -- the hook
 gt_hook() { local d="$GT/$1"; shift; ( cd "$d" && "$BASH" tooling/gates/install-hooks.sh "$@" >/dev/null 2>&1 ); verdict $?; }

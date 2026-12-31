@@ -64,6 +64,7 @@
 # Exit:   0 every entry in scope names its run | 1 one does not | 2 cannot run
 # ============================================================================
 set -u
+export LC_ALL=C
 
 FLOOR=1; STATE_OVERRIDE=""
 while [[ $# -gt 0 ]]; do

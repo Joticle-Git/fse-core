@@ -46,6 +46,7 @@
 # Exit:   0 read surface excludes what it must | 1 finding | 2 cannot run
 # ============================================================================
 set -u
+export LC_ALL=C
 
 ROOT=""
 while [[ $# -gt 0 ]]; do

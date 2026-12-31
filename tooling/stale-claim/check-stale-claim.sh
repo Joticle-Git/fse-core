@@ -36,6 +36,7 @@
 # Exit:   0 no claim open past the threshold | 1 stale claim | 2 cannot run
 # ============================================================================
 set -u
+export LC_ALL=C
 
 DAYS=7
 while [[ $# -gt 0 ]]; do

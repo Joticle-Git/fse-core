@@ -6,9 +6,16 @@ bash tooling/path-sanitizer/check-path-sanitizer.sh [--root PATH] [--staged-only
 ```
 
 Its closing line says how many files it read, and how many it did not and why:
-holding a declared exception, or binary, empty or over the scan ceiling. A
-working tree holding no file it reads is exit 2. With `--staged-only`, a change
-that stages no such file is a pass, and the line says that nothing was read.
+holding a declared exception, over the scan ceiling, or with nothing in them. A
+working tree in which it read no file, and none was excepted, is exit 2. With
+`--staged-only`, a change that stages no such file is a pass, and the line says
+that nothing was read.
+
+A file is read as bytes, the way the companion reads it: under the C locale
+whatever locale the guard was started in, and with its NUL bytes taken out
+first. A script holding one stray NUL byte is read, and so is one saved as
+UTF-16; the closing line says how many files `grep` would have called binary.
+Through 1.13.1 such a file was passed over, traversal and all.
 
 ## Why a second path guard is not a second copy
 
@@ -99,7 +106,9 @@ Tagged for `tooling/declaration-coverage`; each is planted in
   built from variables is not.
 - **[B3]** absolute out-of-root forms in tracked files — deliberately left to the
   companion guard.
-- **[B4]** binary files, and any file over the scan ceiling.
+- **[B4]** a file over the scan ceiling. Through 1.13.1 this read "binary files,
+  and any file over the scan ceiling", and a script holding one NUL byte was a
+  binary file.
 - **[B5]** a reach in a file that holds a standing exception. The exception is
   for the file, so a traversal added to it later is excused by a purpose written
   before the traversal existed.

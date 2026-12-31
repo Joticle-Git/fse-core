@@ -70,6 +70,7 @@
 # Exit:   0 every declared form proven or justified | 1 finding | 2 cannot run
 # ============================================================================
 set -u
+export LC_ALL=C
 
 ROOT=""; ONLY=""
 while [[ $# -gt 0 ]]; do

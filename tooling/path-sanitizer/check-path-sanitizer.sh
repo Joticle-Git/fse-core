@@ -43,7 +43,7 @@
 #     people to read one of the two outputs. That is true only because both
 #     guards read the same files: the list of names below is the companion's,
 #     written identically in both and held identical by the proofs;
-#   - [B4] binary files, and any file over the scan ceiling;
+#   - [B4] a file over the scan ceiling;
 #   - [B5] a reach in a file that holds a standing exception. The exception is for
 #     the file, as in the companion check, so a traversal added to it later is
 #     excused by a purpose written before the traversal existed;
@@ -62,14 +62,22 @@
 # out-of-root path, are NOT blind spots: they are the findings, and they exit 1.
 # Each blind form above is planted and run by tooling/blind-spot-proofs/prove.sh.
 #
-# With no --staged-only, a working tree holding no file this guard reads is
-# exit 2: nothing read is not nothing found. With it, a change that stages no
-# such file is a pass, and the closing line says so.
+# How a file is read: as bytes, as the companion reads it. The C locale is set
+# below, so a byte outside the locale's encoding is a byte like any other,
+# however the shell that started this was set up. And the NUL bytes are taken
+# out before anything is looked for, so a script is not passed over for holding
+# one — through 1.13.1 it was, as a "binary file" — and text saved as UTF-16 or
+# UTF-32 is read: with the NUL bytes out it is the bytes of its text.
+#
+# With no --staged-only, a working tree in which this guard reads no file, and
+# none excepted, is exit 2: nothing read is not nothing found. With it, a
+# change that stages no such file is a pass, and the closing line says so.
 #
 # Usage:  check-path-sanitizer.sh [--root PATH] [--staged-only]
 # Exit:   0 nothing in the change reaches out | 1 finding | 2 cannot run
 # ============================================================================
 set -u
+export LC_ALL=C
 
 ROOT=""; STAGED_ONLY=0
 while [[ $# -gt 0 ]]; do
@@ -189,7 +197,7 @@ excepted() {
   return 1
 }
 
-findings=(); scanned=0; held=0; skipped=0
+findings=(); scanned=0; held=0; over=0; empty=0; nul=0
 
 collect() {                          # emits repo-relative paths, NUL-terminated
   if (( STAGED_ONLY )); then
@@ -206,8 +214,15 @@ while IFS= read -r -d '' rel; do
   scannable "$rel" || continue
   if excepted "$rel"; then held=$((held+1)); continue; fi
   sz=$(wc -c < "$f" 2>/dev/null || echo 0)
-  if (( sz > MAXBYTES )); then skipped=$((skipped+1)); continue; fi
-  if ! grep -qI . "$f" 2>/dev/null; then skipped=$((skipped+1)); continue; fi   # binary, or empty
+  if (( sz > MAXBYTES )); then over=$((over+1)); continue; fi
+  # grep's own test for a binary file is asked for one purpose: so that the
+  # closing line can say how many such files there were. Whatever it answers,
+  # the file is read, with its NUL bytes taken out. A file in which no line
+  # holds a character once they are out is nothing to read.
+  if ! grep -qI . "$f" 2>/dev/null; then
+    if ! tr -d '\000' < "$f" 2>/dev/null | grep -qa .; then empty=$((empty+1)); continue; fi
+    nul=$((nul+1))
+  fi
   scanned=$((scanned+1))
 
   untracked=0
@@ -221,14 +236,15 @@ while IFS= read -r -d '' rel; do
       findings+=("$rel reaches outside the root by traversal: $raw")
       break
     fi
-  done < <( grep -oE '(^|[^A-Za-z0-9_./])\.\.(/[A-Za-z0-9_.@+-]+)+' "$f" 2>/dev/null \
+  done < <( tr -d '\000' < "$f" 2>/dev/null \
+            | grep -aoE '(^|[^A-Za-z0-9_./])\.\.(/[A-Za-z0-9_.@+-]+)+' \
             | sed -E 's/^[^.]*//' | sort -u | head -20 )
 
   # 2. untracked files naming an absolute out-of-root path. Tracked ones are
   #    workspace-boundary's finding and are not repeated here.
-  if (( untracked )) && grep -qE "$OUT_RE" "$f" 2>/dev/null; then
-    hit="$( grep -nE "$OUT_RE" "$f" 2>/dev/null | head -1 | cut -c1-80 )"
-    findings+=("$rel is untracked and names a path outside the root: $hit")
+  if (( untracked )); then
+    hit="$( tr -d '\000' < "$f" 2>/dev/null | grep -anE "$OUT_RE" | head -1 | cut -c1-80 )"
+    [[ -n "$hit" ]] && findings+=("$rel is untracked and names a path outside the root: $hit")
   fi
 done < <( collect )
 
@@ -243,17 +259,24 @@ if ((${#findings[@]})); then
 fi
 
 notread=""
-(( held ))    && notread="$held holding a declared exception"
-(( skipped )) && notread="${notread:+$notread, }$skipped binary, empty or over the scan ceiling"
+(( held ))  && notread="$held holding a declared exception"
+(( over ))  && notread="${notread:+$notread, }$over over the scan ceiling"
+(( empty )) && notread="${notread:+$notread, }$empty with nothing in them"
 [[ -n "$notread" ]] && notread=" (not read: $notread)"
+asbytes=""
+(( nul )) && asbytes="; $nul of them a file grep takes for binary, read with its NUL bytes taken out"
 if (( STAGED_ONLY )); then
-  echo "path-sanitizer: $scanned staged file(s) read by name, 0 reaches beyond the root$notread"
+  echo "path-sanitizer: $scanned staged file(s) read by name, 0 reaches beyond the root$asbytes$notread"
   exit 0
 fi
-if (( scanned == 0 && held == 0 && skipped == 0 )); then
-  echo "path-sanitizer: no file in the working tree under $ROOT has a name this guard reads" >&2
+if (( scanned == 0 && held == 0 )); then
+  if (( over + empty > 0 )); then
+    echo "path-sanitizer: the working tree under $ROOT holds file(s) with a name this guard reads, and none was read:$notread" >&2
+  else
+    echo "path-sanitizer: no file in the working tree under $ROOT has a name this guard reads" >&2
+  fi
   echo "               nothing read is not nothing found — refusing to report green" >&2
   exit 2
 fi
-echo "path-sanitizer: $scanned file(s) in the working tree read by name, 0 reaches beyond the root$notread"
+echo "path-sanitizer: $scanned file(s) in the working tree read by name, 0 reaches beyond the root$asbytes$notread"
 exit 0

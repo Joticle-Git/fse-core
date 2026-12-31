@@ -71,8 +71,21 @@ other read it.
 **Which copy.** Names are taken from the index, exactly as git holds them. The
 copy read is the working tree's, so a reach added and not yet committed is
 seen. Where the working tree holds no copy — a file removed and not staged — the
-index's copy is read. A file that is binary or empty is not read, and the
-closing line counts it.
+index's copy is read. A file with nothing in it is not read, and the closing
+line counts it.
+
+**As bytes.** A file is read as the bytes it holds, under the C locale whatever
+locale the guard was started in, and with its NUL bytes taken out before the
+forms are looked for. Three things follow. A script holding one stray NUL byte
+is read: `grep` calls such a file binary, and the closing line says how many of
+those there were. Text saved as UTF-16 or UTF-32, which is what some Windows
+editors write, is read: with the NUL bytes out it is the bytes of its text, line
+for line. And a line holding a byte that is no character in the locale is
+quoted as the line it is; under a UTF-8 locale `grep` answers such a line with
+a notice in place of it, and reads no further in the file. Nothing is decoded.
+A character outside the ASCII range is left as its bytes, and in UTF-16 those
+can spell a form the text does not hold; a finding of that kind is loud, and is
+answered by a declared exception like any other.
 
 **The same answer wherever it is started.** The verdict is a function of the
 repository. It does not depend on the directory the guard is run from, on what
@@ -172,9 +185,6 @@ Per Universal Standing Order 14, clause 4. Each form is planted and run by
   a `.tf` file, in a `Jenkinsfile`, in SQL, is not read — by this guard or by
   `tooling/path-sanitizer`, which reads the same list. The closing line says how
   many files were read. It cannot say which were not.
-- **A file that is not text.** The forms are bytes. A script saved as UTF-16,
-  which is what some Windows editors write, holds none of them. It is counted
-  in the closing line as not read, and it is not read.
 - **An absolute path under a root the set does not hold.** Program locations —
   `/usr/`, `/bin/`, `/dev/`, `/sys/` — are not matched, because nearly every
   script names one; `cp /usr/share/x .` is therefore not seen either. Nor is

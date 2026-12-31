@@ -65,7 +65,18 @@ a statement about a commit on a machine, and says which.
 
 It refuses a shallow clone, because two of the guards read history and would
 read a truncated one as clean. It runs every gate even after one has failed, so
-one run shows all of them. Each gate closes as one of:
+one run shows all of them.
+
+**The locale.** A text tool reads a file as bytes or as characters by the locale
+it is started in, and answers differently on a file that holds a byte which is
+no character. So the entry point sets the C locale for its own reading, and
+every guard carried under `tooling/` sets it for itself on the line after
+`set -u` — a guard run by hand, by the hook or by anything else gives the answer
+it gives here. Each gate is started under the locale the entry point was itself
+given, not under the entry point's own: a project's own check on the roster may
+need the one it has. The opening lines of a run say which that was.
+
+Each gate closes as one of:
 
 | Word | Meaning |
 |------|---------|

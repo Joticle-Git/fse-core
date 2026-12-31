@@ -88,6 +88,7 @@
 # Exit:   0 the roster accounts for every script | 1 finding(s) | 2 cannot run
 # ============================================================================
 set -u
+export LC_ALL=C
 
 ROOT=""; EMIT=0; TEMPLATE=""; PUBDEF=""
 while [[ $# -gt 0 ]]; do

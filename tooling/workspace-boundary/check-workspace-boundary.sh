@@ -79,12 +79,19 @@
 #     `cp /usr/share/x .` is not seen either; `/media/`, which is also the
 #     commonest address prefix in web code; a root with nothing after it
 #     (`tar cf x.tar /etc`); a network share; an environment variable the set
-#     does not hold;
-#   - [B10] A FILE THAT IS NOT TEXT. The forms are bytes. A script saved as
-#     UTF-16, which is what some Windows editors write, holds none of them and
-#     is not read. The closing line counts it as not read.
+#     does not hold.
 # A tracked symlink escaping the root, and an undeclared out-of-root literal in
 # a script, are NOT blind spots: they are the findings, and they exit 1.
+#
+# How a file is read: as bytes. The C locale is set below, so a byte outside
+# the locale's encoding is a byte like any other, on every system and however
+# the shell that started this was set up; under a UTF-8 locale one such byte on
+# a line has grep answer with a notice in place of the line. And the NUL bytes
+# are taken out before the forms are looked for, so a file is not passed over
+# for holding one, and text saved as UTF-16 or UTF-32, which some Windows
+# editors write, is read: with the NUL bytes out it is the bytes of its text.
+# Nothing is decoded. A character outside ASCII in such a file is left as
+# whatever bytes it was, and those can spell a form the text does not hold.
 #
 # A symlink is resolved as text, from the index, and the verdict is the same on
 # every machine. Two consequences. A link that stays inside the root passes
@@ -112,6 +119,7 @@
 # Exit:   0 nothing reaches outside | 1 finding | 2 cannot run
 # ============================================================================
 set -u
+export LC_ALL=C
 
 ROOT=""
 while [[ $# -gt 0 ]]; do
@@ -269,7 +277,7 @@ link_leaves() {                      # $1 = repo-relative name of the link   $2 
 #   2. an out-of-root path literal in a tracked script, configuration or source
 #      file. The copy read is the working tree's; where the working tree holds
 #      none, the index's, so that a file removed and not staged is still read.
-read_n=0; held_n=0; index_n=0; nontext_n=0; links_n=0
+read_n=0; held_n=0; index_n=0; nul_n=0; empty_n=0; links_n=0
 prev=""
 while IFS= read -r -d '' rec; do
   meta="${rec%%$TAB*}"; rel="${rec#*$TAB}"
@@ -289,12 +297,22 @@ while IFS= read -r -d '' rec; do
 
   scannable "$rel" || continue
   if excepted "$rel"; then held_n=$((held_n+1)); continue; fi
+  # grep's own test for a binary file is asked for one purpose: so that the
+  # closing line can say how many such files there were. Whatever it answers,
+  # the file is read, with its NUL bytes taken out. A file in which no line
+  # holds a character once they are out is nothing to read.
   if [[ -f "$ROOT/$rel" ]]; then
-    if ! grep -qI . "$ROOT/$rel" 2>/dev/null; then nontext_n=$((nontext_n+1)); continue; fi
-    hit="$( grep -nE "$OUT_RE" "$ROOT/$rel" 2>/dev/null | head -1 | cut -c1-90 )"
+    if ! grep -qI . "$ROOT/$rel" 2>/dev/null; then
+      if ! tr -d '\000' < "$ROOT/$rel" 2>/dev/null | grep -qa .; then empty_n=$((empty_n+1)); continue; fi
+      nul_n=$((nul_n+1))
+    fi
+    hit="$( tr -d '\000' < "$ROOT/$rel" 2>/dev/null | grep -anE "$OUT_RE" | head -1 | cut -c1-90 )"
   else
-    if ! ( cd "$ROOT" && git cat-file blob "$obj" 2>/dev/null | grep -qI . ); then nontext_n=$((nontext_n+1)); continue; fi
-    hit="$( cd "$ROOT" && git cat-file blob "$obj" 2>/dev/null | grep -nE "$OUT_RE" | head -1 | cut -c1-90 )"
+    if ! ( cd "$ROOT" && git cat-file blob "$obj" 2>/dev/null | grep -qI . ); then
+      if ! ( cd "$ROOT" && git cat-file blob "$obj" 2>/dev/null | tr -d '\000' | grep -qa . ); then empty_n=$((empty_n+1)); continue; fi
+      nul_n=$((nul_n+1))
+    fi
+    hit="$( cd "$ROOT" && git cat-file blob "$obj" 2>/dev/null | tr -d '\000' | grep -anE "$OUT_RE" | head -1 | cut -c1-90 )"
     index_n=$((index_n+1))
   fi
   read_n=$((read_n+1))
@@ -321,8 +339,8 @@ if [[ $rc -ne 0 ]]; then
 fi
 
 if (( read_n == 0 && held_n == 0 )); then
-  if (( nontext_n )); then
-    echo "workspace-boundary: $nontext_n tracked file(s) under $ROOT have a name this guard reads, and each is binary or empty" >&2
+  if (( empty_n )); then
+    echo "workspace-boundary: $empty_n tracked file(s) under $ROOT have a name this guard reads, and there is nothing in any of them" >&2
   else
     echo "workspace-boundary: no tracked file under $ROOT has a name this guard reads" >&2
   fi
@@ -332,7 +350,8 @@ fi
 
 extra=""
 (( index_n ))   && extra="$extra; $index_n of them read from the index, being absent from the working tree"
-(( nontext_n )) && extra="$extra; $nontext_n more not read, being binary or empty"
+(( nul_n ))     && extra="$extra; $nul_n of them a file grep takes for binary, read with its NUL bytes taken out"
+(( empty_n ))   && extra="$extra; $empty_n more with nothing in them"
 (( links_n ))   && extra="$extra; $links_n tracked symlink(s) resolved and none leaves the root"
 echo "workspace-boundary: $read_n tracked file(s) read by name — scripts, configuration, source — and none names a path outside the root$extra; $declared declared exception(s), each naming a tracked file and what it is for ($n_shipped the guards' own, $n_project this project's)"
 exit 0

@@ -54,6 +54,7 @@
 # Exit:   0 gate satisfied | 1 block change with no notification | 2 cannot run
 # ============================================================================
 set -u
+export LC_ALL=C
 
 REV="HEAD"; ALL=0; SINCE=""
 while [[ $# -gt 0 ]]; do

@@ -51,6 +51,7 @@
 # Exit:   0 configuration matches the registry | 1 disagreement | 2 cannot run
 # ============================================================================
 set -u
+export LC_ALL=C
 
 ROOT=""; REGISTRY=""; EXTRA=()
 while [[ $# -gt 0 ]]; do

@@ -79,7 +79,7 @@ switch it off.
   repository; what it publishes is used somewhere else.
 
 ### Fixed — guards that reported green on what they had not read
-Each of the first twelve was reproduced against the guard as released before it was
+Each of the first fourteen was reproduced against the guard as released before it was
 changed, and is now a planted proof.
 - **`run-provenance` has not been reading the newest entry.** Since 1.8.0, the release
   that introduced it, the guard read each session entry from its heading to the end of
@@ -131,7 +131,7 @@ changed, and is now a planted proof.
   The closing line now says how many files were read, and a repository in which
   either guard finds no file to read is a refusal: both used to pass on one. What the
   set still does not hold — program locations such as `/usr/`, a network share, a file
-  whose name is on no list, a script saved as UTF-16 — is declared and planted.
+  whose name is on no list — is declared and planted.
 - **`counter-point` reported rows it had not read as rows checked.** Its closing line
   counted every row in the file. Given a floor above every session it read nothing,
   reported them all checked and none closed outside clean, and exited 0. A floor that
@@ -173,6 +173,39 @@ changed, and is now a planted proof.
   other, so a pass that rests on one is a refusal in a fresh clone, which is what an
   enforcement point checks out. The closing lines now say what was read, and how many
   of the files read git does not track. No decision changes.
+- **Five guards answered by the locale they were started in.** A text tool reads a file
+  as bytes or as characters by its locale, and a session's shell, a developer's and a
+  build server's need not agree. Under a UTF-8 locale, `grep` answers a matching line
+  that holds a byte which is no character with a notice that a binary file matches, in
+  place of the line, and reads no further in the file. One word pasted from a document
+  in an older encoding puts such a byte there. Given a session log with one in a row,
+  and a claim held open for 358 days in the row below, `stale-claim` as released
+  reported the claim when no locale was set; started under `en_US.UTF-8` it refused, on
+  a date it could not parse, and said nothing of the claim. `run-provenance` stopped on
+  an error of its own and exited 1, which reads as a finding and is not one.
+  `workspace-boundary` and `path-sanitizer` quoted the notice as the line they had
+  found, and `fse-doctor` printed it where a line number belongs. That is with the
+  `grep` these were run with, 3.0. Its release notes say that from 3.5 the notice is
+  written to standard error, which none of these guards reads; read against that, the
+  same inputs pass. Every script under `tooling/` now sets the C locale before it
+  reads anything. The proofs start each of these guards under a UTF-8 locale by name
+  and hold it to the finding it gives under none, in the same words; on a system where
+  no UTF-8 locale takes effect they would test nothing, and the harness refuses. The
+  entry point starts each gate under the locale it was itself given, because a
+  project's own check may need the one it has, and says which that was.
+- **One NUL byte made a script a file the path guards passed over.** `path-sanitizer`
+  asked `grep` whether a file was binary and skipped one that was, and a file holding
+  a single NUL byte is binary by that test. Given an untracked script holding a
+  traversal out of the root and one such byte, the sanitizer as released reported no
+  reach and exited 0. It has declared "binary files" as a form it cannot see since
+  1.13.0, the release it shipped in; a script with a stray byte in it is not what a
+  reader takes that to mean. Both path guards and `fse-doctor` now read a file as
+  bytes with the NUL bytes taken out first, and the closing line counts the files
+  `grep` would have called binary. Read that way, a script saved as UTF-16 or UTF-32
+  — what some Windows editors write — is the bytes of its text, and a reach in one is
+  a finding. The sanitizer's declared form narrows to a file over the scan ceiling,
+  and a working tree in which it read no file at all is a refusal, where one holding
+  only files it had skipped used to pass.
 - **The proof harness counted any non-zero exit as a catch.** A guard that could not run
   at all satisfied a declaration that it catches a planted violation. The harness now
   tells fired from silent from could-not-run. Three declarations had been passing on a
@@ -239,8 +272,9 @@ changed, and is now a planted proof.
    Expect findings a 1.13.1 run did not report: sessions the two record guards used to
    skip, a newest entry with no run line of its own, a row whose outcome reads `failed`,
    and paths outside the root in files the path guards are reading for the first time —
-   source files, files whose names are outside ASCII, and, if the guards were run from
-   your project's top directory, most of the rest. A reach that is meant is declared in
+   source files, files whose names are outside ASCII, scripts saved as UTF-16 or
+   holding a NUL byte, and, if the guards were run from your project's top directory,
+   most of the rest. A reach that is meant is declared in
    `.fse-boundary`, with what it is for. A symlink that leaves the root cannot be
    declared.
 6. Set the rule on your platform that requires the gate, and record who set it and
@@ -278,9 +312,9 @@ changed, and is now a planted proof.
   of the scanner's own documentation and of the proofs. None is a credential. An
   exemption its beneficiary approved is the defect the next arc exists to close; until
   then all seven are listed in the session record for the operator's review.
-- Proofs at release: `prove.sh` confirms **334 declarations** by observation,
-  against 94 recorded at 1.13.0. `declaration-coverage` reads **15 guards and 98
-  declared forms — 84 planted, 14 justified unprovable, 0 unaccounted.** Both derived
+- Proofs at release: `prove.sh` confirms **354 declarations** by observation,
+  against 94 recorded at 1.13.0. `declaration-coverage` reads **15 guards and 97
+  declared forms — 83 planted, 14 justified unprovable, 0 unaccounted.** Both derived
   by running them in SESSION_26.
 - **fse-core's own roster had never been run from a fresh clone of fse-core.** The
   rehearsal clones the project it builds, and nothing cloned this one. Run that way in
@@ -298,15 +332,27 @@ changed, and is now a planted proof.
   because a project carries them at a release. And the dates are the release commit's:
   that was already true of all eighteen earlier entries, where "the tag date" was not —
   v1.1.0 was tagged a day after the commit it names.
-- Nine notifications precede this release under
-  `docs/methodology/independent-enforcement/`: the opening artifact and eight addenda,
+- Eleven notifications precede this release under
+  `docs/methodology/independent-enforcement/`: the opening artifact and ten addenda,
   each committed ahead of the commit that carries what it describes. The addenda exist
   because the opening notification promised that no guard's decisions would change, and
   running the guards somewhere other than the session that wrote them, then reading
   what each one printed against what it had read, showed that promise could not be
   kept honestly. Every change they record makes a guard stricter, with one exception
   the eighth states: a symlink that stays inside the root no longer fails where its
-  target has not been created.
+  target has not been created. The tenth corrects the ninth, which had said that a
+  script saved as UTF-16 would still be matched by nothing.
+- **One change in this arc made a guard weaker, and no notification named it.** The
+  rewrite of `workspace-boundary` committed midway asked `grep` whether a file was
+  binary and passed over one that was. The guard as released had reported a reach in a
+  script holding a NUL byte; the rewrite counted the script as not read and exited 0.
+  It was found by the same session, before anything was pushed, and is recorded in the
+  ninth notification. It is listed here because the rule this release adds is about
+  exactly that: the session that weakened the guard was also the one running it.
+- **The locale faults were shown by setting the locale on one machine.** What the
+  same guards do under a `grep` of 3.5 or later is read from that tool's release notes
+  and was not observed. The proofs name a UTF-8 locale and say which ones took
+  effect, so a run on each of the three systems shows what it tested.
 - **An exception is still for a whole file.** A wider set of forms makes that matter
   more: a false match costs a file's worth of exception, and the file is then unread.
   Recorded as open, for the arc on who may approve an exception.

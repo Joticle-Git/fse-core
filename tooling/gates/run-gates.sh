@@ -29,12 +29,20 @@
 # the session can alter anything this script reads, this script included. The
 # evidence is the enforcement point's own record against the commit.
 #
+# The locale. This script reads under the C locale, as every guard beside it
+# does, so that what it reads does not depend on how the shell that started it
+# was set up. A gate is started under the locale this script was itself given,
+# not under its own: a project's own check on the roster may need the locale
+# it has, and each guard carried under tooling/ sets its own.
+#
 # Usage:  run-gates.sh [--where session|ci] [--root DIR] [--list]
 #         --list   print what this side would run, and run none of it
 # Exit:   0 every gate passed | 1 a gate found something | 2 the roster could
 #         not be run, or a gate could not
 # ============================================================================
+GIVEN_LC_ALL="${LC_ALL-}"; GIVEN_LC_ALL_SET="${LC_ALL+set}"     # kept for the gates; see the header
 set -u
+export LC_ALL=C
 
 SELF="$0"                      # resolved now, before any change of directory
 case "$SELF" in /*|[A-Za-z]:[\\/]*) ;; *) SELF="$(pwd)/$SELF" ;; esac
@@ -72,6 +80,8 @@ echo "run-gates: side=$SIDE  commit=$commit$dirty"
 awk_id="$(awk --version 2>/dev/null </dev/null | head -1)"
 [[ -n "$awk_id" ]] || awk_id="$(awk -W version 2>/dev/null </dev/null | head -1)"
 echo "run-gates: bash ${BASH_VERSION:-?}  |  $(git --version 2>/dev/null)  |  ${awk_id:-awk (version not reported)}  |  $(uname -s 2>/dev/null) $(uname -r 2>/dev/null)"
+if [[ -n "$GIVEN_LC_ALL_SET" ]]; then given_shown="$GIVEN_LC_ALL"; else given_shown="(not set)"; fi
+echo "run-gates: started under LC_ALL=$given_shown LANG=${LANG-(not set)} — each gate is started under the same"
 
 if [[ "$(git rev-parse --is-shallow-repository 2>/dev/null)" == "true" || -f "$(git rev-parse --git-dir 2>/dev/null)/shallow" ]]; then
   echo "run-gates: this is a shallow clone — the gates that read history cannot see theirs." >&2
@@ -132,7 +142,13 @@ while (( i < n_gate )); do
   echo ""
   echo "== ${G_PATH[$i]}${G_ARGS[$i]:+ ${G_ARGS[$i]}}"
   t0=$SECONDS
-  "$BASH" "$ROOT/${G_PATH[$i]}" ${argv[@]+"${argv[@]}"} </dev/null
+  # Started under the locale this script was given. `env` hands the value over
+  # without this shell adopting it; where none was given, none is handed on.
+  if [[ -n "$GIVEN_LC_ALL_SET" ]]; then
+    env "LC_ALL=$GIVEN_LC_ALL" "$BASH" "$ROOT/${G_PATH[$i]}" ${argv[@]+"${argv[@]}"} </dev/null
+  else
+    ( unset LC_ALL; exec "$BASH" "$ROOT/${G_PATH[$i]}" ${argv[@]+"${argv[@]}"} </dev/null )
+  fi
   code=$?
   R_CODE+=("$code"); R_SECS+=($((SECONDS - t0))); ran=$((ran+1))
   if   (( code == 1 )); then failed=$((failed+1))

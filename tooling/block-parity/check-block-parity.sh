@@ -31,6 +31,7 @@
 # Exit:   0 identical | 1 divergent | 2 cannot run
 # ============================================================================
 set -u
+export LC_ALL=C
 
 ROOT="$(git rev-parse --show-toplevel 2>/dev/null)" || {
   echo "block-parity: not inside a git repository" >&2; exit 2; }

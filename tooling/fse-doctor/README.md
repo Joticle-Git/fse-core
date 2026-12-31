@@ -69,6 +69,13 @@ Through 1.13.1 they were taken as git prints them, and it prints a name holding 
 character outside ASCII quoted and escaped: a file so named was looked for under the
 escaped name, not found, and skipped without a word.
 
+The two rules that read a file's content — USO-01 and USO-08 — read it as bytes: under
+the C locale whatever locale the doctor was started in, and with the NUL bytes taken out
+first. A marker in a file holding a stray NUL byte, or in a source file saved as UTF-16,
+is reported at its line. Through 1.13.1 the first was reported at no line, and under a
+UTF-8 locale a marker on a line holding a byte that is no character was reported the
+same way: `grep` answers such a line with a notice in place of it.
+
 Blind spots are stated because USO 14 requires it: a guard that must key on a name, a
 spelling, or source text states the form it cannot see, and ships with a known violation
 written in that form. Those violations are planted and run by

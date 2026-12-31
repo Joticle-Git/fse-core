@@ -62,6 +62,7 @@
 # Exit:   0 every non-clean close names its divergence | 1 finding | 2 cannot run
 # ============================================================================
 set -u
+export LC_ALL=C
 
 ROOT=""; STATE=""; FROM=1
 while [[ $# -gt 0 ]]; do

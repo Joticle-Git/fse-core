@@ -27,6 +27,7 @@
 # Exit:   0 clean (warnings allowed) | 1 findings | 2 usage error
 # ============================================================================
 set -u
+export LC_ALL=C
 
 CORE_REPO="https://github.com/Joticle-Git/fse-core.git"
 SUPPORTED_SCHEMA=1
@@ -277,6 +278,12 @@ if [[ -n "$seed_home" && ! -d "$ROOT/${seed_home%/}" ]]; then
   warn "binding | reference_seed_home '$seed_home' does not exist (no standing seeds yet?)"
 fi
 
+# File content is read as bytes, in the two passes below. The C locale is set at
+# the top, so a byte outside the locale's encoding does not have grep answer
+# with a notice in place of the line. And the NUL bytes are taken out first, so
+# a marker in a file that holds one is reported at its line, and a source file
+# saved as UTF-16 is read: with the NUL bytes out it is the bytes of its text.
+
 # -- USO-01: no stubs / TODOs / placeholders
 for f in "${FILES[@]:-}"; do
   [[ -f "$ROOT/$f" ]] || continue
@@ -284,7 +291,7 @@ for f in "${FILES[@]:-}"; do
   while IFS=: read -r ln _; do
     [[ -z "$ln" ]] && continue
     record "USO-01" "$f:$ln" "stub/TODO marker"
-  done < <(grep -nwE '(TODO|FIXME|NotImplementedException)' "$ROOT/$f" 2>/dev/null | cut -d: -f1 | sed 's/$/:/')
+  done < <(tr -d '\000' < "$ROOT/$f" 2>/dev/null | grep -anwE '(TODO|FIXME|NotImplementedException)' | cut -d: -f1 | sed 's/$/:/')
 done
 
 # -- USO-08: token-first — hard-coded visual literals outside the token file
@@ -292,11 +299,11 @@ for f in "${FILES[@]:-}"; do
   case "$f" in *.css|*.scss|*.cshtml|*.razor) ;; *) continue ;; esac
   [[ -f "$ROOT/$f" ]] || continue
   # the file that DEFINES the tokens is exempt
-  if grep -qE "^[[:space:]]*${css_prefix}[A-Za-z0-9-]+[[:space:]]*:" "$ROOT/$f" 2>/dev/null; then continue; fi
+  if tr -d '\000' < "$ROOT/$f" 2>/dev/null | grep -aqE "^[[:space:]]*${css_prefix}[A-Za-z0-9-]+[[:space:]]*:"; then continue; fi
   while IFS= read -r hit; do
     [[ -z "$hit" ]] && continue
     record "USO-08" "$f:${hit%%:*}" "hard-coded visual literal (use a ${css_prefix}* token)"
-  done < <(grep -nE "$LITERAL_RE" "$ROOT/$f" 2>/dev/null | cut -d: -f1 | sed 's/$/:/')
+  done < <(tr -d '\000' < "$ROOT/$f" 2>/dev/null | grep -anE "$LITERAL_RE" | cut -d: -f1 | sed 's/$/:/')
 done
 
 # -- USO-13: query artifact discipline — the declared sql_layout is authoritative
