@@ -5,7 +5,7 @@ This file is written twice in every session: once at VERIFY, to claim the sessio
 ## Identity
 
 - **Project:** fse-core — the FlowState Engineering methodology repository
-- **FSE Version:** 1.13.0
+- **FSE Version:** 1.13.1
 - **Last Updated:** 2026-12-30
 - **Last Session By:** Scott Michael Wilson
 

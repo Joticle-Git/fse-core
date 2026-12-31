@@ -15,6 +15,40 @@ This project follows [Semantic Versioning](https://semver.org/):
 
 Dates are the release (tag) dates.
 
+## [1.13.1] — 2026-12-30
+
+### Fixed — shipped templates asserted values no adopter had set
+- **`templates/FSE_STATE.md` shipped a literal `- **FSE Version:** 1.0.0`**, surrounded
+  by bracketed placeholders on every neighbouring line. Every adopter started with a
+  wrong version line that looked deliberate. Now a placeholder naming where to read
+  the real value, with no number in it to go stale.
+- **`templates/FSE_CONFORMANCE.md` was the same defect with teeth.** `fse_core_pin:
+  v1.0.0` satisfies `fse-doctor`'s format check, and `v1.0.0` exists as a tag, so an
+  adopter who never edited the file got a **green doctor run while pinned thirteen
+  minor versions back**. `last_rebase` and `last_doctor` shipped as `2026-01-01`,
+  which passes the date validator — a green run asserting a structural pass that had
+  never happened.
+- Both now carry placeholders the validators **refuse**: `vX.Y.Z` fails the tag
+  format check and `YYYY-MM-DD` fails the date check, each naming the offending value
+  in its message. Verified by running `fse-doctor` against both forms of the file: the
+  old one produced **0 schema findings**, the new one produces **3**.
+- Note on provenance, since it bears on how this was missed: the `v1.0.0` tag was
+  created in 1.13.0 to give `notification-gate` fixtures an arc boundary. That tag is
+  what turned this template's default from a loud failure into a silent pass. The
+  repair of one guard degraded a default somewhere else, which no single-guard check
+  would surface.
+
+### Notes
+- Patch, not minor: no standing order or protocol step is added, altered or
+  withdrawn, and no existing holding's conformance is affected — an adopter's own
+  `FSE_CONFORMANCE.md` is their file, not this template. Stated plainly because the
+  change *does* alter what a new adopter's first `fse-doctor` run reports, which is a
+  behavioural change for them even though the policy classes it as a patch.
+- `templates/FSE_MCP.md` was examined and deliberately left alone: its yaml block is
+  an example throughout, flagged by `name: example-fs`, so its `pin` and `approved`
+  values read as illustration rather than as settings. `holding: ExampleHolding` is
+  left for the same reason. The distinction is whether a copied value reads as real.
+
 ## [1.13.0] — 2026-12-30
 
 ### Added

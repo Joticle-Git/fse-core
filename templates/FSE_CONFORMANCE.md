@@ -10,9 +10,9 @@ One holding maintains exactly one FSE_CONFORMANCE.md at its bedrock root.
 # fse-doctor parses this block. Human reads it directly. Universal rules are not duplicated here.
 conformance_schema: 1              # format version of THIS file; lets fse-doctor parse safely as the schema evolves
 holding: ExampleHolding            # holding identifier (local, never a public value)
-fse_core_pin: v1.0.0               # exact fse-core tag fetched during VERIFY
-last_rebase: 2026-01-01            # UTC date this holding last adopted a core version
-last_doctor: 2026-01-01            # UTC date fse-doctor last ran a structural pass
+fse_core_pin: vX.Y.Z               # exact fse-core tag fetched during VERIFY — fse-doctor refuses this placeholder
+last_rebase: YYYY-MM-DD            # UTC date this holding last adopted a core version
+last_doctor: YYYY-MM-DD            # UTC date fse-doctor last ran a structural pass
 
 bindings:
   sql_layout: A                   # A = per-module db/{Module}/ | B = flat db/migrations/ applied ledger

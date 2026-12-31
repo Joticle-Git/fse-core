@@ -5,7 +5,7 @@ This file is written twice in every session: once at VERIFY, to claim the sessio
 ## Identity
 
 - **Project:** [Project name]
-- **FSE Version:** 1.0.0
+- **FSE Version:** [the fse-core version this project follows — read `VERSION` at the tag you adopted]
 - **Last Updated:** [YYYY-MM-DD]
 - **Last Session By:** [Name / handle]
 
