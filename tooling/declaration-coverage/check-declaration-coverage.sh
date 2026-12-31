@@ -47,6 +47,24 @@
 # is a finding — "unprovable" asserted without argument is the same move as a
 # restated invariant, and USO 18 already rules on that.
 #
+# Every run ends with one line that says what was read: the guards and how many
+# carry a control, the forms declared, planted, justified and unaccounted for,
+# and the directories not read. On a run with findings it is the last line on
+# standard error.
+#
+# A CONTROL FOR EVERY GUARD
+#
+# The scheme above accounts for what a guard cannot see. It does not show that
+# the guard sees anything: a blind form stays silent when the guard is replaced
+# by a script that checks nothing. So each guard read here also has at least
+# one control — a `catch`, the guard seen firing on a violation that was
+# planted — in the section of the harness named for its directory, under the
+# label its declarations use there, or in the prove.sh beside it. A guard
+# with none is a finding. USO 14: an enforcement
+# artifact is observed failing on a known violation before it is trusted to
+# pass. tooling/control-ratchet holds a later change to what a release proved,
+# and a control is the one proof that stops passing when a guard is weakened.
+#
 # Blind spot (USO 14):
 #   - [B1 unprovable: judging whether a fixture is faithful to the claim it cites
 #     is a semantic question, and a fixture asserting faithfulness would beg it] a tag that is proven by a fixture which does not actually exercise
@@ -85,9 +103,16 @@
 #     SESSION_26 it was, and with it the header a script holds for another
 #     script it writes: the rehearsal writes a project's check, and that
 #     check's declared form was counted as the rehearsal's own.
+#   - [B8] a second guard in one directory. A guard's header is read from the
+#     first script its directory holds under a name this check knows, and
+#     proofs and controls are counted for the directory. A second guard beside
+#     a proven one is covered by its neighbour: its declarations are not read
+#     and it needs no control of its own. No directory in this repository
+#     holds two. Stated in SESSION_27; it had been so from the start.
 #
 # Usage:  check-declaration-coverage.sh [--root PATH] [--guard NAME]
-# Exit:   0 every declared form proven or justified | 1 finding | 2 cannot run
+# Exit:   0 every declared form proven or justified, and every guard carries a
+#         control | 1 finding | 2 cannot run
 # ============================================================================
 set -u
 export LC_ALL=C
@@ -117,7 +142,7 @@ PROVE="$TOOLING/blind-spot-proofs/prove.sh"
 PROVEN="$(grep -oE '(blind|catch|clean|ok) +[a-z-]+ +"\[[A-Z][0-9]+\]' "$PROVE" 2>/dev/null \
           | sed -E 's/(blind|catch|clean|ok) +([a-z-]+) +"\[([A-Z][0-9]+)\]/\2\/\3/' | sort -u)"
 
-guards=0; forms=0; proven=0; beside_n=0; unprov=0; findings=(); notread=()
+guards=0; noctl=0; forms=0; proven=0; beside_n=0; unprov=0; findings=(); notread=()
 TAG_RE='\[([A-Z][0-9]+)([^]]*)\]'      # held in a variable: bash 3.2 parses it reliably there
 
 for d in "$TOOLING"/*/; do
@@ -166,6 +191,22 @@ for d in "$TOOLING"/*/; do
   # the proof label this guard's declarations use in prove.sh
   label="$(awk -v s="$name" '/^echo "[a-z]/{c=$0; gsub(/echo "|"/,"",c)} c==s && match($0,/^ *(blind|catch|clean|ok) +[a-z-]+/){split(substr($0,RSTART,RLENGTH),a," "); print a[2]; exit}' "$PROVE")"
 
+  # A control: the guard seen firing on a planted violation. Counted as the
+  # declarations are — as text, in the harness under this guard's label, or in
+  # the prove.sh beside it under any.
+  controls=0
+  if [[ -n "$label" ]]; then
+    controls="$(grep -cE "(^|[^A-Za-z0-9_\$])catch +$label +\"" "$PROVE" 2>/dev/null)" || controls=0
+  fi
+  if [[ -r "${d}prove.sh" ]]; then
+    more="$(grep -cE '(^|[^A-Za-z0-9_$])catch +[a-z-]+ +"' "${d}prove.sh" 2>/dev/null)" || more=0
+    controls=$(( ${controls:-0} + ${more:-0} ))
+  fi
+  if (( ${controls:-0} == 0 )); then
+    noctl=$((noctl+1))
+    findings+=("$name has no control: nothing in its section of the harness, and nothing in a prove.sh beside it, shows it firing on a planted violation")
+  fi
+
   while IFS= read -r line; do
     [[ -z "$line" ]] && continue
     forms=$((forms+1))
@@ -210,26 +251,35 @@ if (( guards == 0 )); then
   exit 2
 fi
 
-# What was not read, said on every run that reads the whole of tooling/. A
-# directory that holds no script named the way a guard is named was not opened,
-# and a green line that did not say so would cover it.
+# What was read and what was not, said as the last line of every run, whichever
+# way the run ends. A directory that holds no script named the way a guard is
+# named was not opened, and a line that did not say so would cover it. Until
+# 1.15.0 a run with findings named those directories on its first line, counted
+# nothing, and ended on advice: the run that most needs reading was the one
+# that did not say what it had read.
 NOTREAD=""
 if [[ -z "$ONLY" ]] && ((${#notread[@]})); then
   NOTREAD="; not read, holding no script named check-*.sh or pre-push.sh: ${notread[*]}"
 fi
+BESIDE=""
+(( beside_n )) && BESIDE=" ($beside_n of them in a prove.sh beside the guard)"
+if (( noctl )); then CTL="$((guards - noctl)) with a control"; else CTL="each with a control"; fi
+ACCOUNT="declaration-coverage: $guards guard(s), $CTL; $forms declared form(s) — $proven planted$BESIDE, $unprov justified unprovable, $((forms - proven - unprov)) unaccounted$NOTREAD"
 
 if ((${#findings[@]})); then
-  echo "declaration-coverage: ${#findings[@]} declared form(s) unaccounted for across $guards guard(s)$NOTREAD" >&2
+  echo "declaration-coverage: ${#findings[@]} finding(s) across $guards guard(s)" >&2
   for f in "${findings[@]}"; do echo "  FAIL: $f" >&2; done
   echo "" >&2
   echo "USO 14 clause 4: a declared blind form carries the known violation it is proven" >&2
   echo "against. Plant it under a matching [tag] — in the harness for a guard that ships" >&2
   echo "with it, in a prove.sh beside the guard for a project's own — or mark the tag" >&2
   echo "[Bn unprovable: <why no fixture can exist>] so a reader can tell the two apart." >&2
+  echo "USO 14 also asks that a guard be observed failing on a known violation before it" >&2
+  echo "is trusted to pass: each guard carries at least one control, a catch, in the same place." >&2
+  echo "" >&2
+  echo "$ACCOUNT" >&2
   exit 1
 fi
 
-BESIDE=""
-(( beside_n )) && BESIDE=" ($beside_n of them in a prove.sh beside the guard)"
-echo "declaration-coverage: $guards guard(s), $forms declared form(s) — $proven planted$BESIDE, $unprov justified unprovable, 0 unaccounted$NOTREAD"
+echo "$ACCOUNT"
 exit 0

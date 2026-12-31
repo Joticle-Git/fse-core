@@ -12,7 +12,7 @@ Before you paste it, decide one thing: **which fse-core release this project wil
 
 You are onboarding this project to **FlowState Engineering (FSE)** — a constraint-based AI development methodology. You will run three phases, in order, and stop between each for my approval.
 
-The fse-core release this project follows is: **[the release tag, for example v1.14.0 — if this still reads as a placeholder, ask me before Phase 2]**
+The fse-core release this project follows is: **[the release tag, for example v1.15.0 — if this still reads as a placeholder, ask me before Phase 2]**
 
 ### Phase 1 — Discovery (report only, no file changes)
 
@@ -68,6 +68,7 @@ Only after I approve the Discovery Report. Before writing anything, give me a pl
 9. Fill the roster in the *Gates* section of `FSE.md`:
    - On the secret scan's `--history` line, the commit this project stood at before you changed anything.
    - A `gate` line for each check this project relies on — build, tests, lint. A roster line is run as words, never through a shell. A check that is a command gets a short script of its own, in a directory of its own under `tooling/`, that runs the command and exits with its status.
+   - On the ratchet's line, nothing to fill. It reads `--until-first-release`, which lets it pass until this project has released something for a change to be held to. If this project's release tags begin with a common text — `v`, `release-` — tell me, and add `--release-prefix` with that text only when I say so. Ask me which branch this project's releases are cut from, and add `--release-on` with that branch as the enforcement point will hold it — `origin/main`, where that is its name — once I have answered: a tag anywhere else is then not a release. If I name none, leave it off and list it under what is still mine to do.
    - The `enforced-by` line, from step 10.
 10. Decide the enforcement point **with me** — do not decide it alone:
     - If changes to this project are integrated on GitHub, install the release's `templates/ci/fse-gates.yml` as a workflow and name it on the `enforced-by` line.
@@ -97,6 +98,7 @@ Only after I approve Phase 2:
 6. Do **not** push. Report the commit hash, and tell me what is still mine to do:
    - push, and read the enforcement point's first run against this commit;
    - set the platform rule that makes that run block a change, and record who set it and when in `FSE.md` and `FSE_DISCOVERY.md`. Until it is set, the run reports and blocks nothing;
+   - protect what the ratchet believes. From the first release after this commit, every change is held to what that release proved. Where the ratchet's line names the branch releases stand on, that branch is what has to be protected, and the rule that requires the gate does it. Where it names none, whoever can place a tag can move what every change is held to, and who may create a tag has to be restricted. Either way, a release tag that is deleted or moved back takes its release with it, so who may move or delete one is restricted as well;
    - have each colleague mount the hook in their own clone.
 
 ### Rules that apply across all three phases

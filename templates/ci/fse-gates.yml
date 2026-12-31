@@ -28,8 +28,12 @@ jobs:
     runs-on: ${{ matrix.os }}
     # A ceiling, so that a run which hangs is a failure and not a wait. The
     # roster is mostly process starts, which are slowest on Windows; a run that
-    # is cut off here fails the check below like any other failure.
-    timeout-minutes: 45
+    # is cut off here fails the check below like any other failure. The figure
+    # is not a measurement of these systems. The roster it was set for took 34
+    # minutes on one busy Windows machine, and a roster costs more as releases
+    # accumulate, because the ratchet runs the proofs of the newest one. Set it
+    # from what your own runs take, with room to spare.
+    timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:

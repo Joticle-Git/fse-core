@@ -97,6 +97,9 @@ How Universal Standing Order 20 stands in this project on the day it adopted FSE
 | Enforcement point | [the file that defines the independent run — or none, and why] |
 | Rule that makes a failure block a change | [the platform rule, who set it and when — or not set: failures are reported and block nothing] |
 | Who can change that rule | [roles or names. Not the sessions it constrains] |
+| Release every change is held to | [the newest release that holds a proof script or a roster — or none yet: the ratchet's line says `--until-first-release` and holds nothing] |
+| Branch a release stands on | [the branch named with `--release-on` on the ratchet's line — or none named: any tag in a change's history can be its release] |
+| Who can move that branch, or create, move or delete a release tag | [roles or names, and the platform rule that restricts it — or not restricted: whoever can do it can move what every change is held to] |
 | Pre-push hook | [mounted in this clone on YYYY-MM-DD — or not mounted] |
 | Read surface | [the ignore file installed, and what `tooling/context-fence` reported] |
 | Agent permission floor | [installed at the agent's settings path — or not applicable to this agent, and what stands in for it] |
@@ -106,5 +109,6 @@ How Universal Standing Order 20 stands in this project on the day it adopted FSE
 - [ ] The entry point has been run, and its result is recorded above
 - [ ] The enforcement point is named in `FSE.md`, or its absence is declared there with the reason
 - [ ] The rule that makes it bind is set, or its absence is an open decision in `FSE.md`
+- [ ] The branch a release stands on is named and protected, and who may create, move or delete a release tag is restricted — or what is missing is an open decision in `FSE.md`
 
 When every box in both lists is checked, FSE onboarding is complete. A box that cannot be checked becomes a row in Gaps to Fill.

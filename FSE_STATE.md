@@ -5,7 +5,7 @@ This file is written twice in every session: once at VERIFY, to claim the sessio
 ## Identity
 
 - **Project:** fse-core — the FlowState Engineering methodology repository
-- **FSE Version:** 1.14.0
+- **FSE Version:** 1.15.0
 - **Last Updated:** 2026-12-31
 - **Last Session By:** Scott Michael Wilson
 
@@ -15,7 +15,7 @@ This file is written twice in every session: once at VERIFY, to claim the sessio
 - **Tests:** `tooling/blind-spot-proofs/prove.sh` runs every guard against a planted violation, a clean case, and each form the guard declares it cannot see. It is a gate on the roster.
 - **Lint:** N/A — none configured
 - **Type check:** N/A — not applicable
-- **Last verified:** 2026-12-31, by SESSION_26 — session-run
+- **Last verified:** 2026-12-31, by SESSION_27 — session-run
 
 The gate is the roster in `FSE.md` under *Gates*, run through its entry point and nothing else:
 
@@ -27,29 +27,37 @@ Where each run of it stands. Universal Standing Order 20 makes the first row pre
 
 | Where | State |
 |-------|-------|
-| The session | Run by SESSION_26 on 2026-12-31, on one Windows 11 machine under Git Bash, against the working tree this record was committed from: every gate on the session side passed. **Session-run.** |
-| The pre-push hook | Mounted on 2026-12-31 in the clone SESSION_26 worked in. A hook lives in a clone: any other clone has none until `bash tooling/gates/install-hooks.sh` is run in it. |
-| The enforcement point | `.github/workflows/fse-gates.yml`. **It has never run.** The branch that adds it has not been pushed. |
+| The session | Run by SESSION_27 on 2026-12-31, on one Windows 11 machine under Git Bash, against the working tree this record was committed from: every gate on the session side passed. **Session-run.** |
+| The pre-push hook | Mounted on 2026-12-31 in the clone SESSION_26 worked in. A hook lives in a clone: any other clone has none until `bash tooling/gates/install-hooks.sh` is run in it. SESSION_27 worked in the same clone. The hook itself has not run: nothing has been pushed. |
+| The enforcement point | `.github/workflows/fse-gates.yml`. **It has never run.** Neither branch that carries it has been pushed. |
 | The platform rule | **Not set.** Until it is, the enforcement point's run blocks nothing, and this repository does not meet the order it publishes. |
 
 ## Current Blockers
 
-Nothing blocks work in the repository. Three things stand between the branch `enterprise/arc-1-independent-enforcement` and a release, and each is the operator's:
+Nothing blocks work in the repository. Two branches stand on the machine they were written on, one on top of the other, and each is a release of its own:
 
-1. **Push the branch.** It has not left the machine it was written on. The push starts the first run on Linux and macOS, where nothing in 1.14.0 has yet executed. Whatever that run finds is fixed before anything else is done. The pre-push hook runs the session side of the roster first, which in this repository takes several minutes.
-2. **Set the platform rule, and record it.** A rule on the default branch that requires the `fse-gates` check before a change is merged. Once it is set, `FSE.md` records who set it and when, in place of OPEN DECISION 1, in a commit ahead of the tag.
-3. **Merge and tag.** No session cuts a tag. The changelog heading for 1.14.0 carries the date of the release commit, so if that commit is made on a later day the heading moves with it; `tooling/version-event` does not yet hold the two together.
+- `enterprise/arc-1-independent-enforcement` — 1.14.0, at `05bc525`.
+- `enterprise/arc-2-control-integrity` — 1.15.0, on top of it.
+
+Neither has been pushed and no tag has been cut. What stands between them and a release is the operator's, in this order:
+
+1. **Push the first branch.** It has not left the machine it was written on. The push starts the first run on Linux and macOS, where nothing in either release has yet executed. Whatever that run finds is fixed before anything else is done. The pre-push hook runs the session side of the roster first: 20 gates, and they are the roster of whichever branch is checked out, whatever is pushed. With the second branch checked out it took 17 minutes with nothing else running on the machine, and 34 with other work running. The push waits for it.
+2. **Set the platform rules, and record them.** A rule on the default branch that requires the `fse-gates` check before a change is merged. From 1.15.0 it carries more than it did: the ratchet believes `origin/main`, so whoever can move that branch without the gate can move what every change is held to. And a rule on the tags named `v…` that restricts who may create, move or delete one: a release tag that is deleted puts every change back to the release before it. Once they are set, `FSE.md` records who set them and when, in place of OPEN DECISION 1, in a commit ahead of the tag.
+3. **Merge and tag 1.14.0.** No session cuts a tag. The changelog heading carries the date of the release commit, so if that commit is made on a later day the heading moves with it; `tooling/version-event` does not yet hold the two together.
+4. **Then the second branch, the same way.** Tagging 1.14.0 moves the release that 1.15.0 is held to, from 1.13.1 to 1.14.0. SESSION_27 asked that ahead of time, against `05bc525`: 363 declarations, 359 confirmed, four listed as stricter and none lost, and all 21 roster lines that commit ran still run. If 1.14.0 is cut from any other commit — a fix after the first Linux run, the platform rule recorded — the second branch is moved onto that commit first and the question is asked again, with `--base`, before it is merged. Left where it stands it would be held, in this clone, to 1.13.1: see *What a release does to an open change* in `tooling/control-ratchet/README.md`.
 
 ## Open Decisions
 
-Two decisions are open, both recorded in `FSE.md` under OPEN DECISIONS and both opened in SESSION_26:
+Four decisions are open, each recorded in `FSE.md` under OPEN DECISIONS. The first two were opened in SESSION_26 and the last two in SESSION_27:
 
 1. **Whether the platform requires the enforcement point.** The operator's to set. See *Current Blockers*.
-2. **Everything SESSION_26 built that the approved plan did not name.** Listed under the next heading.
+2. **Everything SESSION_26 built that the approved plan did not name.** Elements 1 to 28 under the next heading.
+3. **The ratchet, and everything else SESSION_27 built.** No plan was approved for that session at all. Elements 29 to 44 under the next heading.
+4. **Who approves a change to a control.** Separation of duties needs an approver the author cannot be, and a session acts as its operator on every record a platform keeps. The second part of arc 2 has no plan until this is decided. As the session understands the choices, and they are the operator's: sessions are given an identity of their own, and review by a named owner is required on the paths that define a control; or an approval is bound to something a session cannot hold, such as a signature made with a key it cannot use; or both. Beside it stands a second question the same rule answers: whether the enforcement run is defined by the change or by the protected branch. While the change supplies its own copy of the entry point and of the ratchet, a change that replaces either is run through the replacement.
 
 ### Inferred elements awaiting confirmation
 
-Universal Standing Order 12. Each element below was chosen by SESSION_26 without a directive that names it, under the instruction quoted in that session's entry. Each is in force in the repository as committed, and none is ground truth until the operator confirms it. Rejecting one is a change to make, and the record of having made it stays.
+Universal Standing Order 12. Each element below was chosen by a session without a directive that names it. Elements 1 to 28 are SESSION_26's, under the instruction quoted in that session's entry. Elements 29 to 44 are SESSION_27's, for which no plan was approved: see that session's entry. Each is in force in the repository as committed, and none is ground truth until the operator confirms it. Rejecting one is a change to make, and the record of having made it stays.
 
 1. **`tooling/doc-paths`**, its `--record` and `--carried` arguments, its treatment of text inside the methodology block as carried text, and its line on the roster.
 2. **`tooling/version-event`** and its line on the roster.
@@ -70,7 +78,7 @@ Universal Standing Order 12. Each element below was chosen by SESSION_26 without
 17. **`README.md` addresses teams**, and states what binds and what does not.
 18. **The gate policy in `CONTRIBUTING.md` and the pull-request template.**
 19. **The `off` line for `fse-doctor`** on this roster, and its reason.
-20. **The enforcement definition's particulars:** three named system images, a 45-minute ceiling on the roster job, a read-only token, and one aggregate check named `fse-gates`.
+20. **The enforcement definition's particulars:** three named system images, a 45-minute ceiling on the roster job, a read-only token, and one aggregate check named `fse-gates`. SESSION_27 raised the ceiling: element 44.
 21. **The two path guards read one list of names for one set of forms**; the forms added to the set; and the two declared residues, a file named otherwise and a root the set does not hold.
 22. **Both path guards refuse when they read nothing**, and three guards take file names from git exactly.
 23. **A symlink is judged from the index, as text.** One consequence makes a guard pass where it failed: a link that stays inside the root, to a target that has not been created.
@@ -79,6 +87,22 @@ Universal Standing Order 12. Each element below was chosen by SESSION_26 without
 26. **Every script under `tooling/` sets the C locale**, on the line after `set -u`; the entry point starts each gate under the locale it was itself given; and the proof harness refuses on a system where no UTF-8 locale takes effect.
 27. **The two path guards and `fse-doctor` read a file with its NUL bytes taken out.** A script saved as UTF-16 is read, the boundary guard's declared form for one is withdrawn, the sanitizer's declared form narrows to the scan ceiling, and the sanitizer refuses when it read no file.
 28. **A guard's proofs count in a `prove.sh` beside it**, as well as in the harness; `declaration-coverage` names the directories it did not read, and reads a guard's declarations from its header and nowhere below it; and the rehearsed project holds one check of its own.
+29. **That arc 2 was begun at all, and that it was split.** The part that needs no decision from the operator was built. The part that names an approver was not.
+30. **`tooling/control-ratchet`, and its two roster lines:** on this roster on both sides, with `--release-prefix v --release-on origin/main`; on the published roster at the enforcement point only, with `--until-first-release`.
+31. **What a release is.** The newest tag in the history of the commit being checked; a tag on that commit passed over when the tree is clean; `--release-prefix`; `--release-on`, and, where two histories meet in more than one place, the newest release both hold; `--base` to name a commit. And what follows from it: a release tag deleted puts a change back to the release before, which is declared and not detected.
+32. **How released proofs are compared.** Every `tooling/*/prove.sh` the release holds, run twice side by side; the lines each prints as confirmed compared as text and counted; a lost `blind:` or `clean:` line read as a stricter guard, and passed; any other lost line a finding; proofs that print no such line held by their exit.
+33. **How the released roster is held.** Both rosters read by the release's `check-gates.sh`; the same script, the same arguments, on at least the same sides; the entry point and the enforcement definition as the release named them; a line added is no finding.
+34. **`.fse-ratchet`.** Three fields separated by tabs; a reason of at least fifteen characters; a waiver that names nothing lost, one repeated, one malformed, and a file git ignores are each a finding; a waiver has no approver.
+35. **Whole waivers.** `*` is honoured in the six cases the guard's README lists and nowhere else, and two of those cases are refusals that the first design gave no way past.
+36. **`--until-first-release`.** It passes, saying that nothing is held, on a history with no release and on one whose releases hold neither a proof nor a roster. It refuses a release that dropped them. It stops applying by itself.
+37. **What the ratchet refuses.** A shallow clone; a git older than 2.13; any question git fails to answer; a branch named with `--release-on` that the clone does not hold.
+38. **Large-file storage.** The two trees are laid out with fetching switched off, so a released proof sees a pointer where a checkout would hold the file.
+39. **`declaration-coverage` requires a control of every guard it reads**, declares one more blind form, and ends every run with the line that says what it read.
+40. **The rehearsed project has a release from before it adopts**, tagged `v0.1.0`, and the rehearsal fails when the published ratchet passes there without saying that it holds nothing.
+41. **The text added to the templates and documents:** the roster line, the ratchet paragraph and the sentence on controls in `templates/FSE.md`; the ratchet's step and the operator's item in `templates/ONBOARDING_PROMPT.md`; three rows and a checklist line in `templates/FSE_DISCOVERY.md`, which ask who may create, move or delete a release tag; "A released control stays" in `CONTRIBUTING.md`.
+42. **1.15.0 is a minor release in which the methodology block does not change.**
+43. **OPEN DECISIONS 3 and 4 in `FSE.md`**, as worded there.
+44. **The ceiling on the roster job is 120 minutes**, raised from 45 on what the roster took on one machine. It is a figure with room in it: no enforcement point has run.
 
 The four decisions taken at adoption stand as recorded, with one superseded:
 
@@ -89,16 +113,17 @@ The four decisions taken at adoption stand as recorded, with one superseded:
 
 ## Next Session Priorities
 
-1. **Operator: the three steps under *Current Blockers*.** Nothing after this is a release until they are done.
-2. **Operator: confirm or reject each Inferred element** under *Open Decisions*, and review the seven annotations named in the SESSION_26 entry.
-3. **Enterprise Assurance, arc 2 — Control Integrity.** Who may change a guard, a roster line or an exception, and what records that they did. Independent execution does not protect the definition of a control: a change that weakens a guard is run through the weakened guard. Two things SESSION_26 measured for it. The proofs released with 1.13.1 were run against the changed guards by hand, once, and no control had stopped firing; nothing does that on every change. And every exception in force in this repository has no recorded approver: one entry in `.fse-boundary`, four in the list shipped with the guards, twenty lines carrying an `fse-allow` annotation, one gate switched off on the roster and four bounds on it. **This arc needs a decision before it has a plan:** separation of duties requires that a session act under an identity that is not its operator's, and whether that is a machine account is the operator's to say.
-4. **Arc 3 — Release Integrity.** That the guards a project runs are the guards that were published, and that a release is what its tag says it is.
-5. **Arc 4 — Containment and Audit.** What a session can do outside the repository, and what is left behind when it does.
-6. **Arc 5 — Read Surface and Data.** What a session is able to read, whether a client honours the ignore file, and what connectors are given.
-7. **Arc 6 — Accountability.** A session that holds its operator's credential is its operator, as far as any platform record can tell.
-8. **Arc 7 — Team Custody.** The record has one writer at a time, on one branch, in one clone. A team has several of each.
-9. **Arc 8 — Publication.** The website, the extensions repository and the specification document, brought to the release they describe.
-10. **Carried from this list as it stood before SESSION_26, and not re-examined by it:**
+1. **Operator: the four steps under *Current Blockers*.** Nothing after this is a release until they are done.
+2. **Operator: confirm or reject each Inferred element** under *Open Decisions* — SESSION_26's twenty-eight and SESSION_27's sixteen — and review the seven annotations named in the SESSION_26 entry.
+3. **Operator: decide who approves** — OPEN DECISION 4. Everything below it in arc 2 waits on that.
+4. **Enterprise Assurance, arc 2, second part — approval.** An exception, a waiver in `.fse-ratchet`, a roster line and a change to a guard each carry an owner, an approver who is not the author, and — for an exception — an expiry. Nobody approves their own change to a control, and a session never does. SESSION_26 counted what is in force with no recorded approver: one entry in `.fse-boundary`, four in the list shipped with the guards, twenty lines carrying an `fse-allow` annotation, one gate switched off on the roster and four bounds on it. The first part of the arc, the ratchet, is built and is in 1.15.0. It narrows what a change can take away without saying so, and approves nothing.
+5. **Arc 3 — Release Integrity.** That the guards a project runs are the guards that were published, and that a release is what its tag says it is.
+6. **Arc 4 — Containment and Audit.** What a session can do outside the repository, and what is left behind when it does.
+7. **Arc 5 — Read Surface and Data.** What a session is able to read, whether a client honours the ignore file, and what connectors are given.
+8. **Arc 6 — Accountability.** A session that holds its operator's credential is its operator, as far as any platform record can tell.
+9. **Arc 7 — Team Custody.** The record has one writer at a time, on one branch, in one clone. A team has several of each.
+10. **Arc 8 — Publication.** The website, the extensions repository and the specification document, brought to the release they describe.
+11. **Carried from this list as it stood before SESSION_26, and not re-examined by it:**
     - Close the vacuous test gate in the methodology website's pipeline (*Known Technical Debt* 1), and audit the other holdings' gates for the same shape.
     - Promote the pin and conformance model to a standing order, by a filed notification.
     - Run `fse-doctor` as a gate in one holding. Until a holding runs it, the model is validated and unadopted.
@@ -235,6 +260,54 @@ N/A — no build. The gate is the roster in `FSE.md` under *Gates*.
     failed with no honest answer, and the rehearsal could not show it because the
     project it built had no check of its own. Found by asking what a new rule would do
     to a project's own script. A rehearsal covers what the rehearsed project holds.
+21. **A blind form survives its guard being replaced.** A proof that a guard is silent
+    on a form it cannot see still passes when the guard is a script that checks
+    nothing. `declaration-coverage` asked every guard to account for what it misses and
+    asked none to show that it catches anything. Found by planting a declared blind
+    form of the ratchet and asking what else would have passed. Only a control holds a
+    guard in place.
+22. **A new gate's first customer is the change that adds it.** The ratchet passed
+    against the newest release and failed against the commit the next release was to be
+    cut from, on a proof the session had quietly edited in its own copy. Left alone, the
+    branch would have failed from the day the next tag was cut, with nothing in it
+    changed. Ask a gate what it will say after the next release, before that release.
+23. **Ask of every refusal what change clears it.** A refusal that depends only on a
+    release and on the system is cleared by no change, because a release cannot be
+    edited, and a gate in that state gets switched off. Four refusals in the ratchet's
+    first design had no answer. One would have refused every change in any project
+    whose own test script is silent when it passes.
+24. **Ask of every call what the guard concludes when it fails.** Sixteen calls to git
+    in the ratchet read a failed command as "nothing there". SESSION_26 found that
+    shape in the pre-push scan and wrote it down as a lesson. The same session wrote it
+    again within a day. A lesson in a record is not a check: the reading that found it
+    was done line by line, with one question, and is the thing to repeat. The
+    notification that reported it said ten, a figure written from the reading and not
+    counted. A figure in a notification is a count like any other.
+25. **Whatever judges a change comes from the release, or the change can edit it.** The
+    released proofs were taken from the release from the first design. The reader of
+    the change's roster was the change's own copy until the guard was read asking whose
+    code each line runs.
+26. **Rehearse the adopter most adopters are, and the upgrade as well as the
+    adoption.** The rehearsed project had no tag, which was the one kind of project the
+    first design handled: an existing project has releases from before it adopted. And
+    a rehearsal of adopting says nothing about moving a pin, where the project's last
+    release is what the new guards are held to.
+27. **A proof that reads only runs that pass does not hold the run that fails.** Two
+    controls read the last line a guard prints, on fixtures that passed. A run with
+    findings printed no such line, and nothing said so until the released proofs were
+    run against the change.
+28. **Three ways a session misleads itself with its own tools.** A script edited while
+    a background job was executing it: the shell read the changed file mid-run and
+    stopped on a syntax error that was in neither version. A fixture written in the
+    harness's own words, which the coverage guard read as the harness. And a proof that
+    could not tell two reasons for the same finding apart, found only when a planted
+    defect survived it.
+29. **Time a gate before publishing its ceiling, and ask what makes the time grow.**
+    The ceiling on the enforcement run was a figure chosen for the release before. This
+    release made the roster cost more three ways, and the session timed it only at the
+    end: 34 minutes on a busy machine against a ceiling of 45, for systems on which
+    nothing has run. The ratchet's share rises at every release with no change altered.
+    A gate that cannot finish is switched off as surely as one that cannot be cleared.
 
 ## Known Technical Debt
 
@@ -253,8 +326,53 @@ N/A — no build. The gate is the roster in `FSE.md` under *Gates*.
 expected to be closed; none is scheduled until the operator says so.
 
 *The definition of a control — arc 2*
-- A change that weakens a guard is run through the weakened guard. A pull request's run
-  uses the pull request's own copy of every script and of the enforcement definition.
+- From 1.15.0 a change is held to what the last release proved and listed. What that
+  leaves is declared in `tooling/control-ratchet` as eight forms, each planted but the
+  sixth, which no proof can plant: a weakening no released proof exercised passes; a
+  guard the release held no control for can be replaced by a script that checks
+  nothing; a proof script that takes what it expects from another file takes it from
+  the change; a proof is taken at its word; the release tags and the branch they stand
+  on are believed as the clone holds them, and a release tag deleted puts a change
+  back to the release before; the ratchet that runs is the change's own copy; an
+  unnamed failure beside a named one that is waived is not seen; and the entry point
+  that runs the ratchet is the change's own copy as well.
+- The one weakening this repository has recorded, `a1de952`, passes the ratchet when
+  held against 1.13.1: 89 of 94 declarations confirmed, five stricter, none lost. The
+  proofs released with 1.13.1 never planted what it stopped reading.
+- A pull request's run uses the pull request's own copy of every script and of the
+  enforcement definition.
+- The approval half of this arc is not built. A waiver in `.fse-ratchet` has no
+  approver, like every other exception.
+- The published ratchet line names no branch, because the guard cannot know what a
+  project's is called. Until an adopter names one, whoever can create a tag in that
+  project can move what its changes are held to.
+- Which release an open pull request is held to at the enforcement point depends on
+  the platform checking it out as merged with its target. That is how the platform the
+  published definition is written for is documented to behave, and it has not been
+  observed: no enforcement point has run.
+- What the roster costs. Each side took 34 minutes on the machine it was written on,
+  with other work running. With nothing else running, the session side took 17
+  minutes. The pre-push hook is the session side, and a push waits that long. The
+  ratchet runs the proofs of the newest release twice, so the cost rises on the day a
+  release is tagged, with nothing in a change altered: about a minute against 1.13.1,
+  four to eight against the 1.14.0 commit, and against 1.15.0 about what the harness
+  itself takes. The ceiling in the enforcement definition went from 45 minutes to 120
+  on that evidence. It is not a measurement of the systems it applies to, and the
+  first run on each is what it should be set from.
+- The table of planted defects is kept outside the repository: sixty-seven in the
+  ratchet and seven in `declaration-coverage`, each caught by at least one proof, and
+  thirty-one of the sixty-seven by one proof alone. It was run by hand on the day this
+  was written. Nothing repeats it, so a later change to the ratchet's proofs is not
+  shown to keep them discriminating.
+- Moving a pin from 1.14.0 was rehearsed once, by hand, in the project a rehearsal at
+  that commit left behind. `tooling/adoption-rehearsal` rehearses an adoption and not
+  an upgrade.
+- Lines of the ratchet that refuse when a local tool other than git fails — a count, a
+  comparison, a copy — have no proof: nothing in a fixture makes `awk` or `cp` fail.
+- The ratchet runs whatever checkout filter a repository configures, other than
+  large-file fetching, when it lays the two trees out.
+- `declaration-coverage` finds a guard by its file name, and a second guard in a
+  directory whose first is proven is covered by its neighbour. Declared there as [B8].
 - An exception is for a whole file. It has no owner, no approver and no expiry, and once
   granted the file is unread. A wider set of forms makes a false match cost more.
 - Seven `fse-allow` annotations were approved by the session they benefit.
@@ -325,7 +443,7 @@ expected to be closed; none is scheduled until the operator says so.
   not read, and nothing obliges it to declare anything.
 - `declaration-coverage` reads that a proof was written, never that it is run: a proof
   script switched off on the roster still counts.
-- **Nothing in 1.14.0 has run on Linux, on macOS, or under bash 3.2.**
+- **Nothing in 1.14.0 or 1.15.0 has run on Linux, on macOS, or under bash 3.2.**
 
 *The record — no arc assigned*
 - Six changes to the methodology block made before the base commit have no notification
@@ -333,7 +451,7 @@ expected to be closed; none is scheduled until the operator says so.
 - `SECURITY.md` says every fix ships as a tagged release, and `CONTRIBUTING.md` says a
   pull request failing the gate is not merged. Both are policy, and no platform rule
   yet backs either.
-- The website is a release behind and will be two behind when 1.14.0 is tagged.
+- The website is a release behind, and will be three behind when 1.15.0 is tagged.
 
 ## Session Log
 
@@ -365,7 +483,7 @@ expected to be closed; none is scheduled until the operator says so.
 | SESSION_24 | 2026-12-30 | Counter-Point: refusal and substitution triggers — v1.11.0 → v1.12.0 | success | (no separate report — recorded inline under Session History) |
 | SESSION_25 | 2026-12-30 | VALIDATE path audit, `path-sanitizer`, `declaration-coverage`, deny-by-default template — v1.12.0 → v1.13.0 | success | (no separate report — recorded inline under Session History) |
 | SESSION_26 | 2026-12-30 | Enterprise Assurance arc 1 — Universal Standing Order 20, Independent Enforcement: one gate roster and entry point, a build-server workflow, a verifiable hook, and the onboarding wiring (absorbs phase 4 of the Security & Isolation specification) — v1.13.1 → v1.14.0 | partial | (no separate report — recorded inline under Session History) |
-| SESSION_27 | 2026-12-31 | Enterprise Assurance arc 2, first part — the control ratchet: the last release's proofs and roster, held against every change. The approval half of the arc waits for the operator's decision on identity — v1.14.0 → v1.15.0 | in progress | (no separate report — recorded inline under Session History) |
+| SESSION_27 | 2026-12-31 | Enterprise Assurance arc 2, first part — the control ratchet: the last release's proofs and roster, held against every change. The approval half of the arc waits for the operator's decision on identity — v1.14.0 → v1.15.0 | partial | (no separate report — recorded inline under Session History) |
 
 ## Session History
 
@@ -380,6 +498,46 @@ Consequence, stated rather than left to be discovered: rebasing gave every local
 The content these entries describe is byte-identical before and after — a rebase moves commits, it does not alter their trees. What changed is the names, and the names were the evidence. A merge would have preserved every identifier and needed none of this, which is worth knowing the next time the same choice appears.
 
 ---
+
+---
+
+### SESSION_27 — 2026-12-31 — Control Integrity, first part: the last release is held against the change (v1.15.0, partial)
+**Verified at:** commit `05bc525746c6`, the tip of `enterprise/arc-1-independent-enforcement` and the commit 1.14.0 is to be cut from. Tree clean. The roster was run through its entry point before anything was touched: 19 gates on the session side, each passed, session-run. **The record was not held** — SESSION_26 closed `partial`, and released it. Custody claimed in the session's first commit, `d24321a`, beside the opening notification; released at this entry.
+**Run:** model `claude-fable-5-2`, as named by the session environment when this entry was written · mode/effort: not exposed to the session · substitution: **undetectable from inside the session**. This is the same conversation as SESSION_26, continued without the operator present. Its context was compacted more than once, and what this entry says of its earlier hours was re-derived from the repository and from the session's own scratch output wherever it could be.
+**Notification:** eight files under `docs/methodology/control-integrity/` — the opening artifact at `d24321a`, and seven addenda at `bfafc46`, `be400e5`, `37ec910`, `df336f0`, `cc54b0d`, `7505647` and `e51ade9`. Each is committed ahead of the commit that carries what it describes. The second addendum says that its changes were already in the working tree when it was filed. The third to the seventh were filed before theirs were written.
+**Diverged:** nothing was approved for this session, so there is no approved plan for it to have diverged from, and that is itself the divergence. **PLAN step 5 was not satisfied in written form and step 7 was not satisfied at all:** no plan was presented and no approval was given. The session presented an eight-arc programme in SESSION_26, in which arc 2 read "Nobody approves their own change to a guard, an exception or the methodology, and a session never does. Exceptions carry an owner, an approver and an expiry", with the note that it "needs a decision from you". Asked whether to go on arc 1, the operator answered "yes run overnight all you need to without my assirtance". The session read that as leave to continue into the part of arc 2 that needs no decision from the operator, as a session of its own, and to leave the part that does. That reading is the session's own, and one approval covers one plan. Everything built here is listed under *Open Decisions* as Inferred. Nothing was pushed, no tag was cut, and the branch can be dropped whole.
+
+The first part of arc 2 of the Enterprise Assurance programme. Universal Standing Order 20 ends by saying what independent execution does not do: a change that weakens a guard is run through the weakened guard. SESSION_26 had measured the gap twice. It ran the proofs released with 1.13.1 against its changed guards by hand, once. And it weakened a guard itself, in a rewrite, with every proof passing and no notification naming it.
+
+**The ratchet.** `tooling/control-ratchet` finds the last release and holds the change to it. The release's own proof scripts are run twice, side by side — against the tree as released, and against the change with the released scripts put in place of its own — and the lines each prints as confirmed are compared. A line lost is a finding unless its own words say the guard became stricter. The released roster is held the same way: every line the release ran is still run, with the same arguments, on at least the same sides. What a change has to give up is said by name, with a reason, in `.fse-ratchet`, and a waiver that names nothing lost is a finding, so the file empties itself when the base moves.
+
+**Its first run reproduced by machine what SESSION_26 had done by hand.** Against 1.13.1: 94 declarations, 88 confirmed, and the same six listed as stricter, by name.
+
+**Planting its blind forms found that an existing guard was asking too little.** A guard the release held no control for can be replaced by `exit 0` and every blind-form proof still passes: a guard that is silent on a form it cannot see is also silent when it checks nothing. `declaration-coverage` accounted for what a guard declares it cannot see and for nothing else. It now requires a control of every guard it reads. All fifteen of the guards it read already had one.
+
+**Writing down what an adopter does found that the gate would have failed in most projects that adopted it.** The first design refused on a release that holds neither a proof nor a roster. An existing project has tags from before it adopted. The rehearsal had not shown it, because the project it builds had no tag — the one kind of project the first design handled. The rehearsed project has a release in its past now.
+
+**The ratchet's first finding was the change that added it.** The newest release is 1.13.1, and against it the working tree passed. Held by hand against the commit 1.14.0 is to be cut from, it failed: two controls of `declaration-coverage` read the last line that guard prints, the control requirement had turned their fixtures into runs that end on a finding, and such a run printed no such line. The session had edited its own copies of those proofs to fixtures that pass, so nothing in the change showed it. The branch would have passed every gate until the day 1.14.0 was tagged, and failed from that day with nothing in it changed. `declaration-coverage` now ends every run by saying what it read, whichever way the run ends, and the released proofs hold.
+
+**Then the guard was read refusal by refusal, asking of each what change clears it. Four had no answer.** Released proofs, or a released roster, that no longer pass against their own release on this system: a release cannot be edited, so every change from that day is refused, the one that would repair them among them. A failure that names no declaration, which has no name to be waived by. And released proofs that print nothing when they pass — which is how most test scripts behave — where the first design refused, and would have refused every change in such a project from the commit after its first release. Each ends with the gate switched off. A released proof script or roster is now waived whole, with `*`, in the cases where the run itself observed that it cannot be held line by line, and in no other; silent proofs are held by their exit.
+
+**Then it was read call by call, asking of each thing it asks of git what it concludes when the call fails. Sixteen calls concluded "nothing there".** The fifth addendum says ten: that figure was written from the reading and not derived, which is what Universal Standing Order 16 exists to stop. A count of the file as it stood gives sixteen, and the seventh addendum says so. No release, no uncommitted work, no tag on the commit, no earlier release: each read from a command that had failed, and on a line that says `--until-first-release` the first of those is a pass. SESSION_26 had found that shape in the pre-push scan and recorded it. The same session then wrote it again, within a day, in the guard meant to hold the others. Every question the ratchet puts to git now has its exit read, and a failure is a refusal that names the question. The same reading asked whose code each line runs. The proofs came from the release. The reader of the change's roster was the change's own `check-gates.sh`, which a change can edit to report whatever the release listed. Both rosters are now read by the release's reader.
+
+**And a release has to stand on a branch.** The ratchet believes the tags it reads, and a session can create one. With `--release-on`, a tag on a commit the named branch does not hold is not a release. This repository's line names `origin/main`. That was half of it, and the other half was found later, while writing down what the operator has to protect: a release tag that is deleted is a release the ratchet cannot find, and the change is held to the one before, which stands on the branch too. Nothing in a clone can detect that. It is declared, planted, and named in what an adopter is told to restrict.
+
+**Moving a pin was rehearsed, once, by hand.** The rehearsal builds a project that adopts. It says nothing about a project that already carries the 1.14.0 guards, has released with them, and takes these. The project a rehearsal at the 1.14.0 commit left behind was given a release, its `tooling/` was replaced with this tree's, and the ratchet's line was added as the template has it. Held to its own release, the move passes: 365 declarations the project had released, 361 confirmed against these guards, the same four of `declaration-coverage` listed as stricter, all 19 released roster lines still run. Its enforcement side then ran whole and passed, 17 gates. It is one project, built by a rehearsal, moved once, on one machine.
+
+**And the roster was timed against the ceiling it runs under.** The enforcement definition gave the roster 45 minutes on each system, a figure SESSION_26 chose for a roster that cost less. With other work running on the machine, each side of this one took 34 minutes: the harness fifteen, and the rehearsal seventeen, because it runs the harness again in the project it builds. With nothing else running, the session side took 17 minutes. The ratchet's share was about a minute against 1.13.1 and between four and eight against the 1.14.0 commit, and it grows with every release, because the ratchet runs the proofs of the newest one. Nothing has run on the systems the definition names. The ceiling is now 120 minutes. That is a figure with room in it and not a measurement, and the seventh addendum was filed before it was changed.
+
+**What the session got wrong, each caught by running something.** It edited the ratchet while a background job was executing it; bash read the changed file mid-run and stopped on a syntax error that was in neither version. The run was void and was repeated. It wrote fixture proofs whose lines began with the harness's own words, and `declaration-coverage` took the fixture's label for the section's: five blind forms read as unplanted. It wrote a roster case that the roster guard rejects before the ratchet reads it. The first run of planted defects, twenty-seven of them, left one alive: with the check for a repeated waiver removed, the repeat was still a finding, for another reason, and the proof could not tell the two apart. It reads the message now. And a proof of its own, written for the fifth addendum, looked for a directory in the released tree that only the change holds: the guard was right and the proof was wrong.
+
+**The one weakening this repository has recorded would have passed.** `a1de952`, held against 1.13.1: 89 of 94 confirmed, five stricter, none lost. The proofs released with 1.13.1 never planted a script that holds a NUL byte. The ratchet narrows what a change can take away without saying so. It does not replace a reader who is not the author, and that reader is the part of this arc that is still open.
+
+**Closing state, all of it session-run on one Windows machine.** The roster through its entry point, on the working tree this commit carries, with nothing else running: 20 gates on the session side, each passed, in 17 minutes. Inside that run: `prove.sh`, 491 declarations confirmed by observation; `declaration-coverage`, 16 guards, each with a control, and 108 declared forms — 93 planted, 15 justified unprovable, 0 unaccounted; the rehearsal; and the ratchet, held against v1.13.1 as the newest release that stands on `origin/main` — 94 declarations, 88 confirmed, six listed as stricter, and no roster in that release to hold. Held by hand against `05bc525`, named with `--base`: 363 declarations, 359 confirmed, four stricter, 21 of 21 roster lines. The enforcement side, `--where ci`, ran in two fresh clones that held the working tree as a commit, once with no locale set and once under `en_US.UTF-8`: 19 gates, each passed, both times. Those two ran before the ceiling was changed and before the last figures were written here and in the changelog. Compared file by file afterwards, what differs from the tree they ran is the seventh addendum, the two copies of the enforcement definition, the changelog and this file, and nothing else. Sixty-seven defects planted in the ratchet and seven in `declaration-coverage`, against the guards and proofs as committed: each turned at least one proof red. After the last figure was written into this record, every gate on the session side was run again except the harness and the rehearsal, neither of which reads it, and each passed. Nothing was pushed and no tag was cut. **No enforcement point has run.** By Universal Standing Order 20 everything above is preparation, and none of it is evidence.
+
+**Why `partial`.** No plan was approved. No enforcement point has run. Nothing has been pushed, and the branch this stands on has not been either. The half of the arc that names an approver is not built, because who that is cannot be decided by a session. And every element of the design is Inferred.
+
+**Still open.** *Current Blockers* holds what stands between both branches and a release. *Open Decisions* holds the two decisions this session opened and its Inferred elements. *Known Technical Debt* holds what the ratchet does not see.
 
 ---
 

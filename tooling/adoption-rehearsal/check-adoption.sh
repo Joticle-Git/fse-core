@@ -17,7 +17,8 @@
 # So this does the adoption, every time the roster runs:
 #
 #   1. a new repository, holding one commit of a project that has never heard
-#      of the methodology;
+#      of the methodology, and one release of it: a tag on that commit. Most
+#      projects that adopt have releases already;
 #   2. the guards carried in whole, and the templates installed where the
 #      onboarding prompt says they go;
 #   3. the slots filled that onboarding fills — the enforcement definition, the
@@ -39,6 +40,10 @@
 # Fails when:
 #   - the rehearsed project's roster does not pass, on either side
 #   - the hook cannot be mounted in the clone
+#   - the ratchet passes there without saying that it holds nothing. The
+#     project's one release was cut before it held a proof or a roster, the
+#     published line says --until-first-release, and a pass that did not say
+#     so would read as a release held
 #   - a carried script arrives in the clone with converted line endings. The
 #     shell that ships with Git for Windows forgives a carriage return at the end
 #     of a line, and ran such a script when tried in SESSION_26; a POSIX shell
@@ -156,6 +161,9 @@ printf '%s\n' '# Rehearsal project' '' 'A project as it stood before it adopted 
 printf '%s\n' 'one source file' > "$P/src/app.txt"
 ( cd "$P" && git add -A >/dev/null 2>&1 && git commit -q -m "the project before FSE" >/dev/null 2>&1 ) || cannot "the first commit"
 PRE="$( cd "$P" && git rev-parse HEAD )" || cannot "the first commit's id"
+# A release, cut before the project held any proof or roster. An existing
+# project has these, and the ratchet meets one on the project's first day.
+( cd "$P" && git tag -a v0.1.0 -m "a release cut before FSE" >/dev/null 2>&1 ) || cannot "the release tag"
 
 # -- 2. the guards carried in whole, the templates installed ------------------
 place() {                      # $1 = path under ROOT   $2 = path in the project
@@ -369,6 +377,14 @@ if ((${#findings[@]} == 0)); then
   side ci;      rc=$?
   if (( rs != 0 )); then findings+=("the session side of the rehearsed project's roster exits $rs"); show session; fi
   if (( rc != 0 )); then findings+=("the enforcement side of the rehearsed project's roster exits $rc"); show ci; fi
+  # The ratchet, where the published roster carries it. Nothing this project
+  # has released holds a proof or a roster, so there is nothing to hold a
+  # change to, and the gate has to say that in so many words.
+  if (( rc == 0 )) && grep -q 'control-ratchet/check-control-ratchet[.]sh' "$C/FSE.md" 2>/dev/null \
+     && ! grep -q 'nothing is held against this change' "$WORK/ci.out"; then
+    findings+=("the ratchet passed in a project whose one release predates its proofs, and did not say that it holds nothing")
+    show ci
+  fi
 fi
 
 if ((${#findings[@]})); then

@@ -20,6 +20,233 @@ to a template or a guard that adds no rule.
 
 Dates are the date of the release commit — the commit its tag names.
 
+## [1.15.0] — 2026-12-31
+
+The second release of the Enterprise Assurance programme, and the first part of its
+second arc. 1.14.0 moved the checks to where the session they constrain cannot alter the
+run, and said what that leaves open: a change that weakens a guard is run through the
+weakened guard. This release holds every change to the last release — what that release
+proved, and what its roster ran. It does not say who may approve giving any of that up.
+That is the second part of the arc, and it waits on a decision that is the operator's.
+
+The methodology block is unchanged. The release adds a guard, a line on the published
+roster, and one requirement an existing guard now makes of every other.
+
+### Added — the ratchet
+- **`tooling/control-ratchet/check-control-ratchet.sh`.** It finds the newest release in
+  the history of the commit being checked and holds the change to it, two ways.
+- **What the release proved.** Every `tooling/*/prove.sh` the release holds is run twice,
+  side by side: against the tree as released, and against the change with the released
+  proof scripts put in place of its own. A declaration the release confirmed and the
+  change does not is a finding, unless its own words say the guard became stricter — a
+  blind form now caught, a clean case now refused. Those are listed by name and pass.
+  The change's own copy of the proofs is not what is run, so a guard and its proofs
+  edited together no longer pass.
+- **What the release ran.** Both rosters, the release's and the change's, are read by the
+  release's own `check-gates.sh`. The copy of it in the change is not asked, because a
+  change can edit it. Every line the release ran is still run: the same script, the same
+  arguments, on at least the same sides. The entry point and the enforcement definition
+  are the ones the release named. A released gate switched off is a finding, whatever
+  reason the line gives.
+- **The first run is the control.** Released proofs that do not pass against their own
+  release, on this system, show nothing about the change, and the guard refuses.
+- **A waiver is one line in `.fse-ratchet`**, at the root: where, what the release held,
+  word for word, and why it no longer does. A waiver with no reason, one made twice, one
+  kept in a file git ignores, and one that names nothing the change lost are each a
+  finding, so the file empties itself at the next release, when the base moves.
+- **A waiver has no approver.** It is a stated reason in a file the change carries. What
+  it changes is that giving up a released control is written down, in the change, where
+  it is read. It can no longer happen in silence.
+- **Every refusal can be cleared.** A release cannot be edited, so a refusal that depends
+  only on the release and the system is cleared by no change, and a gate in that state
+  gets switched off. A released proof script, or the released roster, is waived whole,
+  with `*`, in the cases where the run itself observed that it cannot be held line by
+  line, and in no other: the guard's README lists the six. What was waived whole is
+  listed, with what was observed.
+- **Proofs that print nothing are held by their exit.** A project's own test script is
+  usually silent when it passes. It passes against the release, and it is to pass against
+  the change.
+- **`--release-on`** names the branch a release stands on. A tag on a commit that branch
+  does not hold — on the change itself, or on a branch of its author's own — is not a
+  release. Without it, whoever can create a tag where they are working can move what
+  their own change is held to. **`--release-prefix`** says what a release is called.
+  **`--base`** names the commit to hold against, and is how a change is checked ahead of
+  a release that has not been cut.
+- **`--until-first-release`** is for a project with nothing released to be held to: no
+  tag, or tags cut before it held a proof or a roster. The guard passes and says that it
+  holds nothing. It stops applying, with no one switching anything on, at the first
+  release that holds either. It does not cover a release that dropped them.
+- **Both outcomes say what was held**: which release, how many declarations, how many
+  confirmed, stricter and waived, how many roster lines.
+- **A command that fails is a refusal.** Every question the guard puts to git has its
+  exit read. Where git fails, the guard refuses and names the question. That a history
+  holds no release is concluded from a list of tags which git produced and which is
+  empty, never from a command that did not run. The guard needs git 2.13 or newer and
+  refuses an older one by its version.
+- **It reaches no network.** The two trees are laid out from objects the clone already
+  holds, and a file kept in large-file storage is laid out as its pointer.
+
+### Added — a control for every guard
+- **`tooling/declaration-coverage` requires a control of every guard it reads**: one
+  proof, in the harness or in a `prove.sh` beside the guard, of the guard firing on a
+  violation that was planted. Until now it accounted for the forms a guard declares it
+  cannot see and for nothing else. A guard proven only on what it misses satisfied it,
+  and such a guard can be replaced by a script that checks nothing with every one of its
+  proofs still passing. Planting that against the ratchet is how it was found.
+- It declares one more blind form, [B8]: a second guard in a directory whose first is
+  proven is covered by its neighbour. No directory in this repository holds two.
+
+### Changed — guards
+- **`tooling/declaration-coverage` ends every run with the line that says what it read**,
+  whichever way the run ends: guards and how many carry a control, forms declared,
+  planted, justified and unaccounted for, and the directories it did not read. Through
+  1.14.0 a run with findings ended on advice and counted nothing.
+- **`tooling/adoption-rehearsal`** builds a project that had a release before it adopted,
+  because most adopters are that project, and fails when the published ratchet passes
+  there without saying that it holds nothing.
+- **`tooling/gates/check-gates.sh`**: the text of two declared forms now names the guard
+  that holds them. No decision changed.
+
+### Changed — templates and onboarding
+- **`templates/FSE.md`**: the published roster gains
+  `gate ci tooling/control-ratchet/check-control-ratchet.sh --until-first-release`, and
+  the *Gates* section says what the ratchet holds, what `.fse-ratchet` is, and that a
+  project's own check carries at least one control.
+- **`templates/ONBOARDING_PROMPT.md`**: the session fills nothing on the ratchet's line,
+  asks the operator which branch releases are cut from and what release tags are called,
+  and lists protecting that branch among what is still the operator's to do.
+- **`templates/FSE_DISCOVERY.md`** records the release every change is held to, the
+  branch a release stands on, and who can move that branch or create, move or delete a
+  release tag.
+- **`templates/ci/fse-gates.yml`**: the ceiling on the roster job goes from 45 minutes
+  to 120. The roster costs more from this release, and the ratchet's share of it grows
+  with each release a project cuts. The figure is not a measurement of the systems the
+  definition names; see the notes.
+
+### For a project moving its pin to 1.15.0
+1. Replace `tooling/` with this release's, whole.
+2. Add the ratchet's line to your roster, as `templates/FSE.md` has it. Name the branch
+   your releases are cut from with `--release-on`, as your enforcement point holds it.
+3. If you keep a check of your own under `tooling/`, give its `prove.sh` at least one
+   control: a line that begins `catch`, for the check seen failing on a violation you
+   planted. `declaration-coverage` now fails a guard that has none.
+4. Run `bash tooling/gates/run-gates.sh --where ci`. If your last release carried the
+   1.14.0 guards, expect the ratchet to list four declarations of
+   `declaration-coverage` as stricter, and no finding: that is the proofs you released
+   with 1.14.0, run against these guards. It was observed twice in SESSION_27: against
+   the commit 1.14.0 is cut from, and in a project that had adopted at that commit and
+   released, whose pin was then moved by hand. There the proofs it had released
+   confirmed 365 declarations, 361 of them against these guards, with four stricter;
+   all 19 roster lines it had released were still run; and every gate on its
+   enforcement side passed. A finding there is in a check of your own.
+5. If your last release was cut before you carried any proof, nothing is held until your
+   next one, and the ratchet says so.
+6. Protect the branch you named, with the rule that requires the gate, and restrict who
+   may create, move or delete a release tag. A release tag that is deleted puts every
+   change back to the release before it.
+7. Look at the ceiling in your enforcement definition. The harness is larger in this
+   release, and from your next release the ratchet runs that release's proofs twice on
+   every change. The published ceiling goes from 45 minutes to 120; set yours from what
+   your own runs take.
+
+### What this release does not close
+- **Who approves.** A waiver, an exception, a roster line and a change to a guard are
+  each approved by nobody but whoever made the change. Separation of duties needs an
+  approver the author cannot be, and a session acts as its operator on every record a
+  platform keeps.
+- **A weakening no released proof exercised.** The ratchet holds what a release proved,
+  not everything a released guard did. See the notes: the one weakening this repository
+  has recorded would have passed it.
+- **The ratchet is a script in the tree it checks, and so is the entry point that runs
+  it.** A change that replaces either is run through the replacement, and a pull
+  request's run uses the pull request's own copy of both and of the enforcement
+  definition. The released proofs and the released roster reader are the only parts of
+  the comparison a change cannot edit.
+- **The branch and the tags are believed.** `--release-on` reads the branch as the clone
+  holds it. A release tag that is deleted, or moved back, is a release the ratchet
+  cannot find, and the change is held to the one before. Whether a platform protects
+  the branch and the release tags is a platform setting, and no file in a repository
+  can set it or show it.
+- **Nothing shows that the guards a project runs are the guards that were published.**
+  Unchanged from 1.14.0.
+
+### Notes
+- **The ratchet's first finding was its author's change.** The newest release while this
+  was written was 1.13.1, with 1.14.0 written and not cut. Against 1.13.1 the change
+  passed. Held by hand against the commit 1.14.0 is cut from, it failed: two controls of
+  `declaration-coverage` read the last line that guard prints, the control requirement
+  had turned their fixtures into runs that end on a finding, and such a run printed no
+  such line. The change's own proofs had been edited to fixtures that pass, so nothing in
+  the change showed it. Left alone, the branch would have passed every gate until the
+  day 1.14.0 was tagged and failed from that day with nothing in it changed, and every
+  project moving its pin would have needed two waivers copied from this file. The guard
+  now ends every run by saying what it read, and the released proofs hold.
+- **Held against 1.13.1**, the newest release: the proofs released with it confirm 94
+  declarations against their own release, 88 of them against this tree, and six are
+  listed as stricter. Those are the same six SESSION_26 found by hand and reported in the
+  1.14.0 notes, now printed by name on every run. 1.13.1 holds no roster.
+- **Held against the commit 1.14.0 is cut from**: 363 declarations, 359 confirmed, four
+  stricter, none waived, and all 21 released roster lines run as that commit ran them.
+- **The one weakening this repository has recorded would have passed.** In the arc before
+  this one a rewrite of `workspace-boundary` stopped reading a script that holds a NUL
+  byte, and no notification named it. Held against 1.13.1, the commit that carried it
+  passes the ratchet: 89 of 94 confirmed, five stricter, none lost. The proofs released
+  with 1.13.1 never planted such a script. The ratchet narrows what a change can take
+  away without saying so. It does not replace a reader who is not the author.
+- **The guard was read refusal by refusal**, asking of each what change clears it. Four
+  had no answer in the first design, and one of them — released proofs that print no
+  declaration — would have refused every change in any project whose own test script is
+  silent when it passes, from the commit after its first release. A project with
+  releases older than its proofs would have had a failing gate from the day it adopted.
+  Both were found by writing down what an adopter does, and the second is why the
+  rehearsed project now has a release in its past.
+- **The guard was then read call by call**, asking of each thing it asks of git what it
+  concludes when the call fails. Sixteen calls concluded "nothing there": no release,
+  no uncommitted work, no tag on the commit, no earlier release. On a line that says
+  `--until-first-release` the first of those is a pass. The fifth addendum says ten,
+  a figure written from the reading and not counted; the seventh corrects it.
+  SESSION_26 found the same fault in the pre-push scan, and the ratchet was written
+  afterwards, by the same session, with it. The same reading found that the change's
+  roster was read by the change's own `check-gates.sh`: a change that edits the reader
+  to report the released lines would have hidden a gate switched off.
+- **What the roster costs.** On the machine this was written on, with other work
+  running, each side of the roster took 34 minutes: the session side through its entry
+  point, 20 gates, and the enforcement side in two fresh clones, 19 gates, once with no
+  locale set and once under a UTF-8 one. The harness is fifteen of those minutes and
+  the rehearsal seventeen, because it runs the harness again in the project it builds.
+  With nothing else running, the session side took 17 minutes. The ratchet took about
+  a minute against 1.13.1 and between four and eight against the commit 1.14.0 is cut
+  from. It runs the proofs of the newest release, so its share grows with every
+  release, and the day one is tagged every open change costs more to check. The
+  ceiling was 45 minutes, set for the roster 1.14.0 runs. It is 120 now: a figure with
+  room in it, and not a measurement of the three systems, on which nothing has run.
+  The pre-push hook is the session side, and a push waits for it.
+- Proofs at release: `prove.sh` confirms **491 declarations** by observation,
+  against 363 at 1.14.0. `declaration-coverage` reads **16 guards, each with a control,
+  and 108 declared forms — 93 planted, 15 justified unprovable, 0 unaccounted.** Both
+  derived by running them in SESSION_27.
+- **Sixty-seven defects were planted in the ratchet, one at a time**, and its proofs
+  run against each: a comparison that calls every loss stricter, a roster never read, a
+  waiver honoured without a reason, a release branch ignored, a git that fails read as
+  an answer, and so on. Each turned at least one proof red, against the guard and the
+  proofs this release carries. Thirty-one are caught by one proof alone. Seven more
+  were planted in what `declaration-coverage` gained, with the same result. The first
+  such run, of twenty-seven, left one alive: with the check for a repeated waiver
+  removed, the repeat was still a finding, for another reason, and the proof could not
+  tell the two apart. It reads the message now. All of this was done by hand with a
+  script that is not part of the repository. It shows the proofs discriminate on the
+  day they were written, and nothing repeats it.
+- Eight notifications precede this release under `docs/methodology/control-integrity/`:
+  the opening artifact and seven addenda. The second addendum was filed after the
+  changes it describes were written in the working tree and before any was committed,
+  and says so. The others were filed first.
+- **No plan was approved for this release.** PLAN steps 5 and 7 were not satisfied in
+  written form. The work was done under a standing instruction to proceed without the
+  operator, recorded with its wording in the session's entry, and every element of the
+  design is listed there as Inferred, for the operator to confirm or reject.
+- **Nothing here has run on Linux, on macOS, or under bash 3.2**, and no enforcement
+  point has run it. The same is true of 1.14.0.
+
 ## [1.14.0] — 2026-12-31
 
 The first release of the Enterprise Assurance programme. An external review of the
@@ -901,6 +1128,7 @@ conformance claim contradicted. Minor bump, consistent with 1.1.0, 1.2.0 and 1.3
   Orders 1–11, Session Numbering & Artifact Lifecycle, and the Module Pattern
   (Context-Bounded Context).
 
+[1.15.0]: https://github.com/Joticle-Git/fse-core/releases/tag/v1.15.0
 [1.14.0]: https://github.com/Joticle-Git/fse-core/releases/tag/v1.14.0
 [1.13.1]: https://github.com/Joticle-Git/fse-core/releases/tag/v1.13.1
 [1.13.0]: https://github.com/Joticle-Git/fse-core/releases/tag/v1.13.0

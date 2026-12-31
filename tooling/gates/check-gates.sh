@@ -59,12 +59,14 @@
 #     plant its absence]
 #   - [B5] a change that removes a guard and its roster line together. The
 #     roster is read from the tree being checked, so the change is held
-#     against the list it leaves behind.
+#     against the list it leaves behind. tooling/control-ratchet holds the
+#     roster of the last release against the change, and finds it there.
 #   - [B6] an `off` reason is free text of a minimum length. A guard switched
 #     off with any sentence passes.
 #   - [B7] what a rostered script does when it runs. This guard establishes
 #     that a script is on the list, not that it checks anything: a gate
-#     replaced by `exit 0` is still listed. The proofs exist for that question.
+#     replaced by `exit 0` is still listed. The proofs exist for that question,
+#     and tooling/control-ratchet runs the last release's against the change.
 #   - [B8 unprovable: skipping a hook is an act at the moment of a push and
 #     leaves nothing in the repository or the clone for a fixture to hold] a
 #     hook that is mounted and skipped. install-hooks.sh --check reads the hook

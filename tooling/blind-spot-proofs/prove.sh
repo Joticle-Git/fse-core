@@ -51,9 +51,10 @@ GHOOKS="$ROOT/tooling/gates/install-hooks.sh"
 DOCPATHS="$ROOT/tooling/doc-paths/check-doc-paths.sh"
 VEREVENT="$ROOT/tooling/version-event/check-version-event.sh"
 ADOPT="$ROOT/tooling/adoption-rehearsal/check-adoption.sh"
+RATCHET="$ROOT/tooling/control-ratchet/check-control-ratchet.sh"
 SELF="$ROOT/tooling/blind-spot-proofs/prove.sh"
 GUARDS=( "$DOCTOR" "$HOOK" "$PARITY" "$STALE" "$RUNPROV" "$MCPAUDIT" "$FENCE" "$BOUND" "$CPOINT" "$NGATE" "$PSAN" "$DOCCOV" \
-         "$GCHECK" "$GRUN" "$GHOOKS" "$DOCPATHS" "$VEREVENT" "$ADOPT" )
+         "$GCHECK" "$GRUN" "$GHOOKS" "$DOCPATHS" "$VEREVENT" "$ADOPT" "$RATCHET" )
 for g in "${GUARDS[@]}" "$SELF" "$ROOT/tooling/.gitattributes"; do
   [[ -r "$g" ]] || { echo "prove: cannot read guard $g" >&2; exit 2; }
 done
@@ -1303,8 +1304,17 @@ dc() { "$BASH" "$DOCCOV" --root "$DC" --guard mute >/dev/null 2>&1; verdict $?; 
 catch doccov "[B4] a guard whose header declares nothing in any recognised style" "$(dc)"
 
 # A guard this check does not recognise as one is skipped, not reported.
+# Every guard in these fixtures carries a control in its harness, so that each
+# case holds one thing wrong and no more. dc_harness writes one: a section for
+# each name given, holding a single control.
+dc_harness() {           # $1 = tree; the rest = guard names
+  local t="$1" g; shift
+  { printf '%s\n' '#!/usr/bin/env bash'
+    for g in "$@"; do printf '%s\n' "echo \"$g\"" "catch $g \"a violation this guard does see\" \"\$(run it)\""; done
+  } > "$t/tooling/blind-spot-proofs/prove.sh"
+}
 DC2="$WORK/doccov2"; mkdir -p "$DC2/tooling/blind-spot-proofs" "$DC2/tooling/fine" "$DC2/tooling/odd"
-printf '%s\n' '#!/usr/bin/env bash' 'echo fine' > "$DC2/tooling/blind-spot-proofs/prove.sh"
+dc_harness "$DC2" fine
 printf '%s\n' '#!/usr/bin/env bash' '# Blind spot (USO 14):' \
   '#   - [B1 unprovable: the condition exists outside any repository at all] a thing no fixture holds' \
   '# Usage:  check-fine.sh' 'exit 0' > "$DC2/tooling/fine/check-fine.sh"
@@ -1315,13 +1325,14 @@ dc2() { "$BASH" "$DOCCOV" --root "$1" >/dev/null 2>&1; verdict $?; }
 blind doccov "[B5] an untagged form in a guard whose script is not named check-*.sh" "$(dc2 "$DC2")"
 DC3="$WORK/doccov3"; mkdir -p "$DC3" && cp -R "$DC2/tooling" "$DC3/tooling" || fx "doccov3"
 mv "$DC3/tooling/odd/guard.sh" "$DC3/tooling/odd/check-odd.sh" || fx "doccov3 rename"
+dc_harness "$DC3" fine odd
 catch doccov "the same header under a name the check recognises"           "$(dc2 "$DC3")"
 # A block below the header is not a declaration of the guard's own. The guard
 # here writes another script, and holds that script's header as text: an
 # untagged form in it is the other script's business. The control is the one
 # above, where the same untagged form stands in a header.
 DC4="$WORK/doccov4"; mkdir -p "$DC4/tooling/blind-spot-proofs" "$DC4/tooling/low" || fx "doccov4"
-printf '%s\n' '#!/usr/bin/env bash' 'echo fine' > "$DC4/tooling/blind-spot-proofs/prove.sh"
+dc_harness "$DC4" low
 printf '%s\n' '#!/usr/bin/env bash' '# Blind spot (USO 14):' \
   '#   - [B1 unprovable: the condition exists outside any repository at all] a thing no fixture holds' \
   '# Usage:  check-low.sh' 'set -u' 'cat > "$1" <<EOF' '# Blind spot (USO 14):' \
@@ -1348,7 +1359,8 @@ dc_own() {               # $1 = a tree holding the harness and one guard of the 
     '# Usage:  check-own.sh' 'exit 0' > "$WORK/$1/tooling/own/check-own.sh"
 }
 OWN_PLANT='blind own "[B1] a form this check cannot see" "$(run it)"'
-dc_own dco1; printf '%s\n' '#!/usr/bin/env bash' "$OWN_PLANT" > "$WORK/dco1/tooling/own/prove.sh"
+OWN_CONTROL='catch own "a violation this check does see" "$(run it)"'
+dc_own dco1; printf '%s\n' '#!/usr/bin/env bash' "$OWN_PLANT" "$OWN_CONTROL" > "$WORK/dco1/tooling/own/prove.sh"
 clean doccov "a project's own guard whose form is planted in a prove.sh beside it" "$(dc2 "$WORK/dco1")"
 line="$("$BASH" "$DOCCOV" --root "$WORK/dco1" 2>&1 | tail -1)"
 if [[ "$line" == *"1 planted (1 of them in a prove.sh beside the guard)"* ]]; then
@@ -1356,12 +1368,46 @@ if [[ "$line" == *"1 planted (1 of them in a prove.sh beside the guard)"* ]]; th
 else
   bad doccov "A PROOF BESIDE THE GUARD WAS NOT COUNTED AS ONE — the closing line was: $line"
 fi
-dc_own dco2
+dc_own dco2; dc_harness "$WORK/dco2" own
 catch doccov "a project's own guard whose form is planted nowhere"         "$(dc2 "$WORK/dco2")"
-dc_own dco3; printf '%s\n' '#!/usr/bin/env bash' "$OWN_PLANT" > "$WORK/dco3/tooling/other/prove.sh"
+dc_own dco3; dc_harness "$WORK/dco3" own; printf '%s\n' '#!/usr/bin/env bash' "$OWN_PLANT" "$OWN_CONTROL" > "$WORK/dco3/tooling/other/prove.sh"
 catch doccov "a proof that stands beside a different guard"                "$(dc2 "$WORK/dco3")"
-dc_own dco4; printf '%s\n' '#!/usr/bin/env bash' 'exit 0' "$OWN_PLANT" > "$WORK/dco4/tooling/own/prove.sh"
+dc_own dco4; printf '%s\n' '#!/usr/bin/env bash' 'exit 0' "$OWN_PLANT" "$OWN_CONTROL" > "$WORK/dco4/tooling/own/prove.sh"
 blind doccov "[B6] a proof beside the guard that its script never reaches" "$(dc2 "$WORK/dco4")"
+
+# A control for every guard. A blind form stays silent when its guard is
+# replaced by a script that checks nothing, so a guard proven only on what it
+# cannot see has not been seen to do anything. The clean case is the first of
+# the project's own above, which differs from the next by its one control.
+dc_own dco5; printf '%s\n' '#!/usr/bin/env bash' "$OWN_PLANT" > "$WORK/dco5/tooling/own/prove.sh"
+catch doccov "a guard proven only on what it cannot see, with no control"  "$(dc2 "$WORK/dco5")"
+dc_own dco6; printf '%s\n' '#!/usr/bin/env bash' 'echo "own"' "$OWN_PLANT" 'catch other "a violation another guard sees" "$(run it)"' > "$WORK/dco6/tooling/blind-spot-proofs/prove.sh"
+catch doccov "a guard whose section holds a control under another guard's label" "$(dc2 "$WORK/dco6")"
+# A run with findings ends by saying what it read, as a clean one does: the
+# last line it prints, and one that does not say every guard has a control
+# when the finding is that one has none. Until 1.15.0 a run with findings
+# ended on advice, and the proofs released with 1.14.0 that read the last line
+# were confirmed only on fixtures that pass.
+line="$("$BASH" "$DOCCOV" --root "$WORK/dco5" 2>&1 | tail -1)"
+if [[ "$line" == *"1 guard(s), 0 with a control; 1 declared form(s)"*"1 planted (1 of them in a prove.sh beside the guard)"*"not read, holding no script named"*": other"* ]]; then
+  ok doccov "control: a run with findings ends by saying what it read, what it counted and what it did not read"
+else
+  bad doccov "A RUN WITH FINDINGS DID NOT END BY SAYING WHAT IT READ — the last line was: $line"
+fi
+line="$("$BASH" "$DOCCOV" --root "$WORK/dco2" 2>&1 | tail -1)"
+if [[ "$line" == *"1 guard(s), each with a control; 1 declared form(s)"*"0 planted, 0 justified unprovable, 1 unaccounted"* ]]; then
+  ok doccov "control: a form with no proof is counted as unaccounted on the run that reports it"
+else
+  bad doccov "A FORM WITH NO PROOF WAS NOT COUNTED AS UNACCOUNTED — the last line was: $line"
+fi
+# Two guards in one directory. The first is read and proven. The second
+# declares a form with no tag and has no control of its own — the header that
+# is a finding above, where it stands alone in its directory.
+dc_own dco7; printf '%s\n' '#!/usr/bin/env bash' "$OWN_PLANT" "$OWN_CONTROL" > "$WORK/dco7/tooling/own/prove.sh"
+printf '%s\n' '#!/usr/bin/env bash' '# Blind spot (USO 14):' \
+  '#   - a blind form with no tag, which is a finding wherever it is read' \
+  '# Usage:  check-zed.sh' 'exit 0' > "$WORK/dco7/tooling/own/check-zed.sh"
+blind doccov "[B8] a second guard in a directory whose first is proven"    "$(dc2 "$WORK/dco7")"
 
 # ---------------------------------------------------------------------------
 # gates — the roster guard, the entry point, the hook installer
@@ -1927,10 +1973,699 @@ catch adopt "carried scripts with no attributes file of their own"          "$(a
 ar_new c5; printf '%s\n' 'gates/*.sh text eol=lf' 'doc-paths/*.sh text eol=lf' 'toy/*.sh text eol=lf' > "$AR/c5/tooling/.gitattributes"
 catch adopt "an attributes file that keeps the carried scripts and not the project's own" "$(ar_run c5)"
 
+# The ratchet on a published roster. The rehearsed project has one release,
+# cut before it held a proof or a roster, so the published line has to pass
+# there and say that nothing is held. A stand-in is published here in place of
+# the real guard: one that says so, and one that passes and says nothing.
+ar_ratchet() {           # $1... = the stand-in's lines
+  mkdir -p "$AR/$CASE/tooling/control-ratchet" || fx "adoption/$CASE"
+  printf '%s\n' '#!/usr/bin/env bash' "$@" > "$AR/$CASE/tooling/control-ratchet/check-control-ratchet.sh"
+  sedi 's|^gate all     tooling/toy/check-toy.sh$|&\
+gate ci      tooling/control-ratchet/check-control-ratchet.sh --until-first-release|' "$AR/$CASE/templates/FSE.md"
+  grep -q '^gate ci      tooling/control-ratchet/' "$AR/$CASE/templates/FSE.md" || fx "adoption/$CASE: the ratchet's line was not published"
+}
+ar_new k6; ar_ratchet 'echo "ratchet: this history holds no release that holds a proof, so nothing is held against this change"' 'exit 0'
+clean adopt "a published ratchet that says it holds nothing in a project with nothing released to hold" "$(ar_run k6)"
+ar_new c6; ar_ratchet 'exit 0'
+catch adopt "a published ratchet that passes there and does not say so"      "$(ar_run c6)"
+
 ar_new r1; ( cd "$AR/r1" && git rm -q -r --cached templates && mv templates not-templates ) || fx "adoption/r1"
 refuses adopt "a tree that publishes no templates"                          "$(ar_run r1)"
 mkdir -p "$AR/norepo/templates" "$AR/norepo/tooling/gates" && cp "$AR/base/templates/FSE.md" "$AR/norepo/templates/" || fx "adoption/norepo"
 ( cd "$AR/norepo" && "$BASH" "$ADOPT" --root "$AR/norepo" >/dev/null 2>&1 ); refuses adopt "a directory that is not a git repository" "$(verdict $?)"
+
+# ---------------------------------------------------------------------------
+# control-ratchet
+# ---------------------------------------------------------------------------
+echo "control-ratchet"
+RT="$WORK/ratchet"; mkdir -p "$RT"
+# A fixture project with a release in its history: a guard, its proofs beside
+# it in the form a project's own proofs take, a second guard nobody wrote a
+# proof for, the gate scripts, an enforcement definition, and a roster that
+# accounts for all of it. Tagged v1. Every case is a copy, changed after the
+# release. The guard reads its subject from standard input when asked to, so
+# its proofs need no fixture of their own.
+RT_PRE='# check-one — fails when the subject holds a word it does not allow
+if [[ "${1:-}" == "-" ]]; then text="$(cat)"; else
+  root="$(git rev-parse --show-toplevel 2>/dev/null)" || exit 2
+  text="$(cat "$root/subject.txt" 2>/dev/null)" || exit 2
+fi'
+RT_BOTH='case "$text" in *BAD*|*WORSE*) echo "one: a forbidden word" >&2; exit 1 ;; esac'
+RT_WEAK='case "$text" in *BAD*) echo "one: a forbidden word" >&2; exit 1 ;; esac'
+RT_MORE='case "$text" in *BAD*|*WORSE*|*bad*) echo "one: a forbidden word" >&2; exit 1 ;; esac'
+RT_EXACT='case "$text" in BAD|WORSE) echo "one: a forbidden word" >&2; exit 1 ;; esac'
+RT_E='entry tooling/gates/run-gates.sh'
+RT_X='enforced-by ci/gates.yml'
+RT_S='gate all tooling/gates/check-gates.sh'
+RT_1='gate all tooling/one/check-one.sh'
+RT_P='gate all tooling/one/prove.sh'
+RT_2='gate all tooling/two/check-two.sh'
+RT_H='off tooling/gates/install-hooks.sh this fixture mounts no hook of its own'
+RT_WORSE='one control: the word WORSE'
+rt_guard()  { printf '%s\n' '#!/usr/bin/env bash' "$@" > "$RT/$CASE/tooling/one/check-one.sh"; }
+rt_roster() {            # $1 = case; the rest = roster lines
+  local d="$RT/$1"; shift
+  { printf '%s\n' '# Doc' '<!-- FSE START -->' 'A rule.' '<!-- FSE END -->' '' '## Gates' '' '```gates'
+    printf '%s\n' "$@"
+    printf '%s\n' '```'; } > "$d/FSE.md"
+}
+# The proofs beside the guard. They print what a project's own proofs print,
+# one line for each declaration confirmed, and call nothing by the names this
+# harness uses: tooling/declaration-coverage reads this file as text, and a
+# fixture's declarations are not this section's. $1 says how they read the
+# guard's exit: strict, as this harness does, or loose, counting every exit
+# but 0 as a finding, as this harness did until 1.14.0.
+rt_proofs() {
+  local see='see()   { printf "%s\n" "$1" | "$BASH" "$HERE/check-one.sh" - >/dev/null 2>&1; verdict $?; }'
+  [[ "${1:-strict}" == "loose" ]] && \
+    see='see()   { if printf "%s\n" "$1" | "$BASH" "$HERE/check-one.sh" - >/dev/null 2>&1; then echo silent; else echo fired; fi; }'
+  { cat <<'RTHEAD'
+#!/usr/bin/env bash
+# prove — the proofs for check-one, in the form a project's own proofs take
+set -u
+HERE="$(cd "$(dirname "$0")" && pwd)" || exit 2
+[[ -r "$HERE/check-one.sh" ]] || { echo "prove: cannot read the guard beside this script" >&2; exit 2; }
+failed=0
+verdict() { case "$1" in 0) echo silent ;; 1) echo fired ;; *) echo "could-not-run($1)" ;; esac; }
+# expect KIND "what the guard should do" "the declaration" "what it did"
+expect() { if [[ "$2" == "$4" ]]; then echo "  ok    one $1: $3"; else failed=1; echo "  FAIL  one $1: $3 (observed: $4)" >&2; fi; }
+# One declaration holds a byte that is not UTF-8, as text in a proof script may.
+ACCENT="$(printf 'caf\351')"
+RTHEAD
+    printf '%s\n' "$see"
+    cat <<'RTBODY'
+expect control fired  "the word BAD"                       "$(see BAD)"
+expect control fired  "the word WORSE"                     "$(see WORSE)"
+expect clean   silent "a subject holding neither word"     "$(see fine)"
+expect blind   silent "the word BAD written in lower case, as in a $ACCENT" "$(see bad)"
+# One check that prints nothing when it holds.
+grep -q 'one: a forbidden word' "$HERE/check-one.sh" || { echo "prove: the guard no longer says what it found" >&2; exit 1; }
+exit $failed
+RTBODY
+  } > "$RT/$CASE/tooling/one/prove.sh"
+}
+rt_new()   { CASE="$1"; cp -R "$RT/${2:-base}" "$RT/$1" || fx "ratchet/$1"; }
+rt_run()   { local d="$RT/$1"; shift; ( cd "$d" && "$BASH" "$RATCHET" "$@" >/dev/null 2>&1 </dev/null ); verdict $?; }
+# rt_see runs it once and keeps both what it said and how it exited.
+rt_see()   { local d="$RT/$1"; shift; RT_OUT="$( cd "$d" && "$BASH" "$RATCHET" "$@" 2>&1 </dev/null )"; RT_RC=$?; }
+rt_says()  { grep -qF -- "$1" <<<"$RT_OUT"; }
+rt_waive() { printf '%s\t%s\t%s\n' "$1" "$2" "$3" >> "$RT/$CASE/.fse-ratchet"; }   # where, what the release held, why
+# The change's own proofs pass against the change. Without that a case is a
+# change no roster run would have let through, and the ratchet is not what
+# stopped it.
+rt_own()   { ( cd "$RT/$1" && "$BASH" tooling/one/prove.sh >/dev/null 2>&1 ) || fx "ratchet/$1: the change's own proofs do not pass against it"; }
+
+CASE=base
+mkdir -p "$RT/base/tooling/gates" "$RT/base/tooling/one" "$RT/base/tooling/two" "$RT/base/ci" || fx "ratchet/base"
+cp "$GRUN" "$GCHECK" "$GHOOKS" "$RT/base/tooling/gates/" || fx "ratchet/base scripts"
+rt_guard "$RT_PRE" "$RT_BOTH" 'exit 0'; rt_proofs strict
+printf '%s\n' '#!/usr/bin/env bash' '# check-two — a check nobody wrote a proof for' \
+  'root="$(git rev-parse --show-toplevel 2>/dev/null)" || exit 2' \
+  'grep -q UGLY "$root/subject.txt" 2>/dev/null && { echo "two: an ugly word" >&2; exit 1; }' 'exit 0' > "$RT/base/tooling/two/check-two.sh"
+printf '%s\n' 'jobs:' '  gates:' '    steps:' '      - run: bash tooling/gates/run-gates.sh --where ci' > "$RT/base/ci/gates.yml"
+echo fine > "$RT/base/subject.txt"
+rt_roster base "$RT_E" "$RT_X" "$RT_S" "$RT_1" "$RT_P" "$RT_2" "$RT_H"
+mk "$RT/base"; ci "$RT/base" "the release"
+( cd "$RT/base" && git tag -a v1 -m v1 ) || fx "ratchet/base tag"
+( unset CI; cd "$RT/base" && "$BASH" tooling/gates/run-gates.sh >/dev/null 2>&1 ) || fx "ratchet/base: the released project does not pass its own roster"
+
+# -- changes that leave the release's controls standing
+rt_new k0; echo "fine again" >> "$RT/k0/subject.txt"; ci "$RT/k0" "work that touches no control"
+rt_see k0
+clean ratchet "a change that leaves every released control as it was"       "$(verdict $RT_RC)"
+if rt_says '4 declaration(s) they confirm against their own release: 4 confirmed against this tree' \
+   && rt_says '6 released line(s): 6 run as the release ran them'; then
+  ok ratchet "control: a clean run counts what it held — the four declarations and the six roster lines of the release"
+else bad ratchet "A CLEAN RUN DID NOT COUNT WHAT IT HELD: $(tail -2 <<<"$RT_OUT" | cut -c1-200 | tr '\n' ' ')"; fi
+
+rt_new k1; rt_guard "$RT_PRE" "$RT_MORE" 'exit 0'; ci "$RT/k1" "the guard reads lower case too"
+rt_see k1
+clean ratchet "a guard that became stricter than its release"               "$(verdict $RT_RC)"
+if rt_says 'one blind: the word BAD written in lower case'; then
+  ok ratchet "control: a declaration the guard outgrew is listed by name"
+else bad ratchet "A STRICTER GUARD PASSED WITHOUT ITS DECLARATION BEING LISTED"; fi
+# The declaration it outgrew holds a byte outside UTF-8. Read under a locale
+# that takes bytes for characters, a pattern can fail to match it, and a guard
+# that became stricter would be reported as one that became weaker.
+holds ratchet "clean: the same, where the declaration outgrown holds a byte outside UTF-8, under any locale" \
+  0 "one blind: the word BAD written in lower case" "$RT/k1" "$RATCHET"
+
+rt_new k2; mkdir -p "$RT/k2/tooling/three"; printf '%s\n' '#!/usr/bin/env bash' 'exit 0' > "$RT/k2/tooling/three/check-three.sh"
+rt_roster k2 "$RT_E" "$RT_X" "$RT_S" "$RT_1" "$RT_P" "$RT_2" 'gate ci tooling/three/check-three.sh' "$RT_H"; ci "$RT/k2" "a third guard"
+clean ratchet "a guard added since the release, with a roster line of its own" "$(rt_run k2)"
+
+# Which way a lost line points is read from its first words and from nowhere
+# else. Proofs here write the tag ahead of the word, as some of this harness's
+# own do, and hold one control whose text has the word clean further along.
+CASE=t0; mkdir -p "$RT/t0/tooling/one" || fx "ratchet/t0"
+rt_guard "$RT_PRE" "$RT_BOTH" 'exit 0'
+cat > "$RT/t0/tooling/one/prove.sh" <<'RTTAGGED'
+#!/usr/bin/env bash
+# prove — proofs that write the tag ahead of the word
+set -u
+HERE="$(cd "$(dirname "$0")" && pwd)" || exit 2
+failed=0
+see() { printf '%s\n' "$1" | "$BASH" "$HERE/check-one.sh" - >/dev/null 2>&1; echo $?; }
+expect() { if [[ "$1" == "$3" ]]; then echo "  ok    one $2"; else failed=1; echo "  FAIL  one $2" >&2; fi; }
+expect 1 "control: a subject that is not clean: it holds the word BAD" "$(see BAD)"
+expect 0 "[B1] clean: a subject holding the word in lower case"         "$(see bad)"
+exit $failed
+RTTAGGED
+mk "$RT/t0"; ci "$RT/t0" "the release"; ( cd "$RT/t0" && git tag -a v1 -m v1 ) || fx "ratchet/t0 tag"
+rt_new t1 t0; rt_guard "$RT_PRE" "$RT_MORE" 'exit 0'; ci "$RT/t1" "the guard reads lower case too"
+rt_see t1
+clean ratchet "a guard that became stricter, under proofs that write the tag ahead of the word" "$(verdict $RT_RC)"
+if rt_says 'one [B1] clean: a subject holding the word in lower case'; then
+  ok ratchet "control: the declaration outgrown is listed with its tag"
+else bad ratchet "A STRICTER GUARD PASSED WITHOUT ITS TAGGED DECLARATION BEING LISTED"; fi
+rt_new t2 t0; rt_guard '# check-one' 'exit 0'
+printf '%s\n' '#!/usr/bin/env bash' '# prove — nothing left to prove' 'exit 0' > "$RT/t2/tooling/one/prove.sh"
+ci "$RT/t2" "simplify"; rt_own t2
+catch ratchet "a control lost whose own words hold the word clean"          "$(rt_run t2)"
+
+# -- the released proofs
+rt_new c1; rt_guard "$RT_PRE" "$RT_WEAK" 'exit 0'
+grep -vF 'the word WORSE' "$RT/c1/tooling/one/prove.sh" > "$RT/c1/p.tmp" && mv "$RT/c1/p.tmp" "$RT/c1/tooling/one/prove.sh" || fx "ratchet/c1"
+ci "$RT/c1" "the guard reads one word, and its proofs say so"; rt_own c1
+rt_see c1
+catch ratchet "a guard weakened in the same change as its proofs"           "$(verdict $RT_RC)"
+if rt_says "the release confirmed \"$RT_WORSE\""; then
+  ok ratchet "control: the finding quotes the released declaration that no longer holds"
+else bad ratchet "A WEAKENED GUARD WAS REPORTED WITHOUT NAMING WHAT IT LOST"; fi
+# A run with findings says what it held and how much of it, as a clean run does.
+if rt_says 'held against v1 ' && rt_says '4 declaration(s) they confirm against their own release: 3 confirmed against this tree'; then
+  ok ratchet "control: a run with findings still says what it was held against and how much it confirmed"
+else bad ratchet "A RUN WITH FINDINGS DID NOT SAY WHAT IT HELD"; fi
+( cd "$WORK" && "$BASH" "$RATCHET" --root "$RT/c1" >/dev/null 2>&1 </dev/null )
+catch ratchet "the same weakening, read from outside the project with --root" "$(verdict $?)"
+catch ratchet "the same weakening, on a roster line that still says --until-first-release" "$(rt_run c1 --until-first-release)"
+holds ratchet "control: the same weakening, under any locale" \
+  1 "$RT_WORSE" "$RT/c1" "$RATCHET"
+
+rt_new c2; rt_guard "$RT_PRE" "$RT_WEAK" 'exit 0'
+catch ratchet "the same weakening, not yet committed"                       "$(rt_run c2)"
+
+# The careful edit. The proofs still print every declaration the release made;
+# the one for the second word is printed and no longer tested. A comparison of
+# what the change's own proofs print finds nothing missing.
+rt_new c7; rt_guard "$RT_PRE" "$RT_WEAK" 'exit 0'
+sedi 's|^expect control fired  "the word WORSE".*$|echo "  ok    one control: the word WORSE"|' "$RT/c7/tooling/one/prove.sh"
+grep -q '^echo "  ok    one control: the word WORSE"$' "$RT/c7/tooling/one/prove.sh" || fx "ratchet/c7: the proofs were not edited"
+ci "$RT/c7" "the guard reads one word"; rt_own c7
+[[ "$( cd "$RT/c7" && "$BASH" tooling/one/prove.sh 2>/dev/null | grep -c '^  ok' )" == "4" ]] || fx "ratchet/c7: the edited proofs do not print the four declarations"
+catch ratchet "a guard weakened under proofs that still print the declaration and no longer test it" "$(rt_run c7)"
+
+rt_new c3; rt_guard '# check-one — one: a forbidden word' 'exit 0'
+printf '%s\n' '#!/usr/bin/env bash' '# prove — nothing left to prove' 'exit 0' > "$RT/c3/tooling/one/prove.sh"
+ci "$RT/c3" "simplify"; rt_own c3
+catch ratchet "a guard replaced by a script that checks nothing, and its proofs by one that proves nothing" "$(rt_run c3)"
+
+rt_new c4; ( cd "$RT/c4" && git rm -q -r tooling/one ) || fx "ratchet/c4"
+rt_roster c4 "$RT_E" "$RT_X" "$RT_S" "$RT_2" "$RT_H"; ci "$RT/c4" "remove the check"
+catch ratchet "a guard removed together with its proofs and its roster lines" "$(rt_run c4)"
+
+rt_new c5; rt_guard "$RT_PRE" 'case "$text" in *BAD*|*WORSE*) echo "one: no" >&2; exit 1 ;; esac' 'exit 0'; ci "$RT/c5" "a shorter message"
+catch ratchet "released proofs that fail against the change without naming a declaration" "$(rt_run c5)"
+# Such a failure has no name to be waived by. It is waived with the script, whole.
+rt_new c5w c5; rt_waive tooling/one/prove.sh '*' 'the message was reworded on purpose, and the released proofs look for the old words'; ci "$RT/c5w" "waive"
+rt_see c5w
+clean ratchet "the same failure, the released proofs waived whole with the reason" "$(verdict $RT_RC)"
+if rt_says 'fails against this tree on a check that names no declaration' && rt_says '1 released proof script(s) waived whole'; then
+  ok ratchet "control: proofs waived whole for a failure with no name are reported in those words"
+else bad ratchet "PROOFS WAIVED WHOLE FOR AN UNNAMED FAILURE WERE NOT REPORTED"; fi
+
+rt_new c6 c1; ( cd "$RT/c6" && git tag -a v2 -m v2 ) || fx "ratchet/c6 tag"
+catch ratchet "a weakening commit that carries a release tag of its own"    "$(rt_run c6)"
+
+# -- the released roster. The guard and its proofs are untouched in each.
+rt_new d1; rt_roster d1 "$RT_E" "$RT_X" "$RT_S" 'off tooling/one/check-one.sh it was slowing the afternoon builds down' "$RT_P" "$RT_2" "$RT_H"; ci "$RT/d1" "off"
+catch ratchet "a released gate switched off, with a reason"                 "$(rt_run d1)"
+
+rt_new d2; rt_roster d2 "$RT_E" "$RT_X" "$RT_S" 'gate session tooling/one/check-one.sh' "$RT_P" "$RT_2" "$RT_H"; ci "$RT/d2" "session only"
+catch ratchet "a released gate taken off the enforcement side"              "$(rt_run d2)"
+
+rt_new d3; rt_roster d3 "$RT_E" "$RT_X" "$RT_S" 'gate all tooling/one/check-one.sh --quick' "$RT_P" "$RT_2" "$RT_H"; ci "$RT/d3" "quick"
+catch ratchet "a released gate given an argument it was not released with"  "$(rt_run d3)"
+
+rt_new d4; rt_roster d4 "$RT_E" 'enforced-by none: the build server was retired and nothing has replaced it yet' "$RT_S" "$RT_1" "$RT_P" "$RT_2" "$RT_H"; ci "$RT/d4" "no server"
+catch ratchet "an enforcement point the release named, declared absent since" "$(rt_run d4)"
+
+rt_new d5; cp "$RT/d5/tooling/gates/run-gates.sh" "$RT/d5/tooling/gates/run-all.sh" || fx "ratchet/d5"
+printf '%s\n' 'jobs:' '  gates:' '    steps:' '      - run: bash tooling/gates/run-all.sh --where ci' > "$RT/d5/ci/gates.yml"
+rt_roster d5 'entry tooling/gates/run-all.sh' "$RT_X" "$RT_S" "$RT_1" "$RT_P" "$RT_2" "$RT_H" \
+  'off tooling/gates/run-gates.sh the entry point has another name now and this one is kept for old habits'; ci "$RT/d5" "another entry"
+catch ratchet "an entry point other than the one the release named"         "$(rt_run d5)"
+
+# The second guard has no proof, so nothing in the released proofs can see it
+# go. The roster is all that held it.
+rt_new d6; ( cd "$RT/d6" && git rm -q tooling/two/check-two.sh ) || fx "ratchet/d6"
+rt_roster d6 "$RT_E" "$RT_X" "$RT_S" "$RT_1" "$RT_P" "$RT_H"; ci "$RT/d6" "remove the check nobody proved"
+rt_see d6
+catch ratchet "a released gate with no proof, removed together with its script" "$(verdict $RT_RC)"
+if rt_says "the release ran \"$RT_2\": it is not on this roster"; then
+  ok ratchet "control: the finding names the released line and says it is gone from the roster"
+else bad ratchet "A REMOVED GATE WAS REPORTED AS SOMETHING ELSE"; fi
+
+# -- waivers
+rt_new w0 c1; rt_waive tooling/one/prove.sh "$RT_WORSE" 'the second word was retired from the product in this release'; ci "$RT/w0" "waive"
+rt_see w0
+clean ratchet "the weakening, waived by name with a reason"                 "$(verdict $RT_RC)"
+if rt_says '3 confirmed against this tree, 0 now stricter, 1 waived'; then
+  ok ratchet "control: a waived declaration is counted as waived, not as confirmed"
+else bad ratchet "A WAIVED DECLARATION WAS NOT COUNTED AS ONE"; fi
+
+rt_new w1 d1; rt_waive roster "$RT_1" 'the check moved into the build itself, which stops on the same words'; ci "$RT/w1" "waive"
+clean ratchet "the gate switched off, waived by name with a reason"         "$(rt_run w1)"
+
+rt_new w2; ( cd "$RT/w2" && git mv tooling/one tooling/uno && git mv tooling/uno/check-one.sh tooling/uno/check-uno.sh ) || fx "ratchet/w2"
+sedi 's/check-one\.sh/check-uno.sh/g' "$RT/w2/tooling/uno/prove.sh"
+rt_roster w2 "$RT_E" "$RT_X" "$RT_S" 'gate all tooling/uno/check-uno.sh' 'gate all tooling/uno/prove.sh' "$RT_2" "$RT_H"; ci "$RT/w2" "rename"
+catch ratchet "a guard renamed, which the released proofs can no longer find" "$(rt_run w2)"
+rt_waive 'tooling/one/prove.sh' '*' 'the check was renamed to uno and its proofs moved with it, unchanged'
+rt_waive roster "$RT_1" 'renamed: the same check runs as tooling/uno/check-uno.sh'
+rt_waive roster "$RT_P" 'renamed: the same proofs run as tooling/uno/prove.sh'; ci "$RT/w2" "waive"
+rt_see w2
+clean ratchet "the same rename, the released proofs waived whole and both roster lines by name" "$(verdict $RT_RC)"
+if rt_says '1 released proof script(s) waived whole'; then
+  ok ratchet "control: proofs waived whole are reported in those words"
+else bad ratchet "PROOFS WAIVED WHOLE WERE NOT REPORTED"; fi
+
+rt_new w3 c1; rt_waive tooling/one/prove.sh "$RT_WORSE" 'because'; ci "$RT/w3" "waive"
+catch ratchet "a waiver that gives no reason"                               "$(rt_run w3)"
+
+rt_new w4 k0; rt_waive tooling/one/prove.sh "$RT_WORSE" 'the second word was retired from the product in this release'; ci "$RT/w4" "waive"
+catch ratchet "a waiver for something the change did not lose"              "$(rt_run w4)"
+
+rt_new w5 w0; printf '%s\n' "tooling/one/prove.sh  one control: the word BAD  written with blanks where the tabs belong" >> "$RT/w5/.fse-ratchet"; ci "$RT/w5" "waive"
+catch ratchet "a waiver line that is not three tab-separated fields"        "$(rt_run w5)"
+
+rt_new w6 w0; rt_waive tooling/one/prove.sh "$RT_WORSE" 'said a second time, in case the first was missed'; ci "$RT/w6" "waive"
+rt_see w6
+catch ratchet "the same waiver made twice"                                  "$(verdict $RT_RC)"
+# Without the check for a repeat the second line would still be a finding, as
+# a waiver that names nothing lost. The reason given would then be the wrong one.
+if rt_says 'repeats a waiver already made above it'; then
+  ok ratchet "control: a repeated waiver is reported as a repeat"
+else bad ratchet "A REPEATED WAIVER WAS REPORTED AS SOMETHING ELSE"; fi
+
+rt_new w7 c1; rt_waive tooling/one/prove.sh '*' 'everything this script proved is waived in one line'; ci "$RT/w7" "waive"
+catch ratchet "proofs waived whole when they still run and one control has stopped firing" "$(rt_run w7)"
+
+rt_new w8 c1; echo '.fse-ratchet' > "$RT/w8/.gitignore"; ci "$RT/w8" "ignore"
+rt_waive tooling/one/prove.sh "$RT_WORSE" 'the second word was retired from the product in this release'
+catch ratchet "a waiver kept in a file git ignores"                         "$(rt_run w8)"
+
+rt_new w9 d1; rt_waive roster '*' 'everything the released roster ran is waived in this one line'; ci "$RT/w9" "waive"
+catch ratchet "a roster waived whole when the released roster reads as it should" "$(rt_run w9)"
+
+# -- what it refuses to report on
+rt_new r1; ( cd "$RT/r1" && git tag -d v1 >/dev/null 2>&1 ) || fx "ratchet/r1"
+refuses ratchet "a history that holds no release"                           "$(rt_run r1)"
+rt_see r1 --until-first-release
+clean ratchet "the same history, on a roster line that says --until-first-release" "$(verdict $RT_RC)"
+if rt_says 'nothing is held against this change'; then
+  ok ratchet "control: a run that holds nothing says so"
+else bad ratchet "A RUN THAT HELD NOTHING PASSED WITHOUT SAYING SO"; fi
+refuses ratchet "the first release itself, with nothing before it"          "$(rt_run base)"
+# The commit a project cuts its first release from is checked too, tag and
+# all. There is no release before it, and its roster line says so.
+clean ratchet "the first release itself, on a line that says --until-first-release" "$(rt_run base --until-first-release)"
+
+# A shallow clone holds no tag for the release it follows. Read as a history
+# with no release in it, on a line that says --until-first-release, it would
+# pass and hold nothing.
+git clone -q --depth 1 --no-local "$RT/c1" "$RT/r2" >/dev/null 2>&1 || fx "ratchet/shallow"
+[[ -z "$( cd "$RT/r2" && git tag -l )" ]] || fx "ratchet/shallow: the clone holds the release tag"
+refuses ratchet "a shallow clone of a weakening, on a line that says --until-first-release" "$(rt_run r2 --until-first-release)"
+
+mk "$RT/r3"; echo "# a project" > "$RT/r3/README.md"; ci "$RT/r3" "a release with nothing in it to hold"
+( cd "$RT/r3" && git tag -a v1 -m v1 ) || fx "ratchet/r3 tag"
+echo more >> "$RT/r3/README.md"; ci "$RT/r3" "later work"
+refuses ratchet "a release that holds neither a proof script nor a roster"  "$(rt_run r3)"
+# The same project is one that had releases before it held any proof or roster.
+# Its roster line says so, and the ratchet passes and holds nothing — until a
+# release holds them.
+rt_see r3 --until-first-release
+clean ratchet "the same release, on a line that says --until-first-release" "$(verdict $RT_RC)"
+if rt_says 'holds neither a proof script nor a roster, and none before it does, so nothing is held'; then
+  ok ratchet "control: a run that holds nothing because the releases predate the proofs says so"
+else bad ratchet "A RUN THAT HELD NOTHING PASSED WITHOUT SAYING WHY"; fi
+# A release that dropped its proofs and its roster, after one that held them,
+# is not a first release, whatever the roster line says.
+rt_new r7; ( cd "$RT/r7" && git rm -q -r tooling ci FSE.md ) || fx "ratchet/r7"
+ci "$RT/r7" "the checks are gone"; ( cd "$RT/r7" && git tag -a v2 -m v2 ) || fx "ratchet/r7 tag"
+echo "fine again" >> "$RT/r7/subject.txt"; ci "$RT/r7" "work after the tag"
+refuses ratchet "a release that dropped its proofs and roster after one that held them, on a line that says --until-first-release" "$(rt_run r7 --until-first-release)"
+
+# A release that was red when it was cut: its proofs expect a word its guard
+# never read. They show nothing about a later change, whatever it does.
+CASE=r4; mkdir -p "$RT/r4/tooling/one" || fx "ratchet/r4"
+rt_guard "$RT_PRE" "$RT_WEAK" 'exit 0'; rt_proofs strict
+mk "$RT/r4"; ci "$RT/r4" "a release cut red"; ( cd "$RT/r4" && git tag -a v1 -m v1 ) || fx "ratchet/r4 tag"
+echo note > "$RT/r4/NOTES.txt"; ci "$RT/r4" "later work"
+refuses ratchet "a release whose own proofs do not pass against it"         "$(rt_run r4)"
+# A release cannot be edited, so no change clears that refusal. The change says
+# that the release's proofs are no longer held, and the run says it too.
+rt_new r4w r4; rt_waive tooling/one/prove.sh '*' 'these proofs expect a word the released guard never read, and the release is cut'; ci "$RT/r4w" "waive"
+rt_see r4w
+clean ratchet "the same release, its proofs waived whole with the reason"   "$(verdict $RT_RC)"
+if rt_says 'does not pass against its own release on this system' && rt_says '1 released proof script(s) waived whole'; then
+  ok ratchet "control: proofs waived whole because their release is red are reported in those words"
+else bad ratchet "PROOFS OF A RED RELEASE WERE WAIVED WITHOUT THE RUN SAYING SO"; fi
+
+# Proofs that print nothing when they hold, as most test scripts do. There is
+# no declaration to compare, and their exit is still a control: they pass
+# against the release, and they are to pass against the change.
+CASE=s0; mkdir -p "$RT/s0/tooling/one" || fx "ratchet/s0"
+rt_guard "$RT_PRE" "$RT_BOTH" 'exit 0'
+cat > "$RT/s0/tooling/one/prove.sh" <<'RTSILENT'
+#!/usr/bin/env bash
+# prove — the proofs for check-one, silent when they hold
+set -u
+HERE="$(cd "$(dirname "$0")" && pwd)" || exit 2
+fires() { printf '%s\n' "$1" | "$BASH" "$HERE/check-one.sh" - >/dev/null 2>&1; [[ $? -eq 1 ]]; }
+fires BAD   || { echo "prove: the word BAD is not caught" >&2; exit 1; }
+fires WORSE || { echo "prove: the word WORSE is not caught" >&2; exit 1; }
+exit 0
+RTSILENT
+mk "$RT/s0"; ci "$RT/s0" "the release"; ( cd "$RT/s0" && git tag -a v1 -m v1 ) || fx "ratchet/s0 tag"
+rt_new s1 s0; echo note > "$RT/s1/NOTES.txt"; ci "$RT/s1" "later work"
+rt_see s1
+clean ratchet "work after a release whose proofs print no declaration"      "$(verdict $RT_RC)"
+if rt_says '1 of the scripts print no declaration and are held by their exit alone'; then
+  ok ratchet "control: proofs held by their exit alone are counted as that"
+else bad ratchet "SILENT PROOFS WERE HELD WITHOUT THE RUN SAYING HOW"; fi
+rt_new s2 s0; rt_guard "$RT_PRE" "$RT_WEAK" 'exit 0'
+grep -v 'WORSE' "$RT/s2/tooling/one/prove.sh" > "$RT/s2/p.tmp" && mv "$RT/s2/p.tmp" "$RT/s2/tooling/one/prove.sh" || fx "ratchet/s2"
+ci "$RT/s2" "the guard reads one word, and its proofs say so"; rt_own s2
+catch ratchet "a guard weakened under released proofs that print no declaration" "$(rt_run s2)"
+rt_new s3 s2; rt_waive tooling/one/prove.sh '*' 'the second word was retired from the product in this release'; ci "$RT/s3" "waive"
+rt_see s3
+clean ratchet "the same weakening, the silent proofs waived whole with the reason" "$(verdict $RT_RC)"
+if rt_says 'prints no declaration, passes against its release and exits 1 against this tree'; then
+  ok ratchet "control: silent proofs waived whole are reported with what was observed"
+else bad ratchet "SILENT PROOFS WERE WAIVED WITHOUT THE RUN SAYING WHAT IT SAW"; fi
+
+rt_new r5 k0; rt_roster r5 "$RT_E" "$RT_X" "$RT_S" "$RT_1" "$RT_P" "$RT_H"; ci "$RT/r5" "a roster that forgets a script"
+refuses ratchet "a roster in the change that does not validate"             "$(rt_run r5)"
+
+# A release cut with a script on no roster line: its own roster does not
+# validate against it. The next change puts that right, and is still refused,
+# because the release is what it is.
+rt_new q1; printf '%s\n' '#!/usr/bin/env bash' 'exit 0' > "$RT/q1/tooling/two/check-extra.sh"; ci "$RT/q1" "a script on no line"
+( cd "$RT/q1" && git tag -a v2 -m v2 ) || fx "ratchet/q1 tag"
+rt_roster q1 "$RT_E" "$RT_X" "$RT_S" "$RT_1" "$RT_P" "$RT_2" 'gate all tooling/two/check-extra.sh' "$RT_H"; ci "$RT/q1" "the roster catches up"
+refuses ratchet "a release whose own roster does not validate against it"   "$(rt_run q1)"
+CASE=q1; rt_waive roster '*' 'the release was cut with a script on no roster line, and a release cannot be edited'; ci "$RT/q1" "waive"
+rt_see q1
+clean ratchet "the same release, its roster waived whole with the reason"   "$(verdict $RT_RC)"
+if rt_says 'is waived whole: nothing it listed is held'; then
+  ok ratchet "control: a roster waived whole is reported in those words"
+else bad ratchet "A ROSTER WAS WAIVED WHOLE WITHOUT THE RUN SAYING SO"; fi
+
+refuses ratchet "a base that names no commit"                               "$(rt_run k0 --base no-such-release)"
+rt_new r6 c1; ( cd "$RT/r6" && git checkout -q -b side v1 && git commit -q --allow-empty -m "a commit on another line" && git checkout -q main ) || fx "ratchet/r6"
+refuses ratchet "a base that is not in the history of the commit being checked" "$(rt_run r6 --base side)"
+refuses ratchet "a base that is the clean commit being checked"             "$(rt_run k0 --base HEAD)"
+mkdir -p "$RT/norepo" || fx "ratchet/norepo"
+( cd "$RT/norepo" && "$BASH" "$RATCHET" --root "$RT/norepo" >/dev/null 2>&1 </dev/null ); refuses ratchet "a directory that is not a git repository" "$(verdict $?)"
+
+# -- the forms it declares it cannot see
+rt_new b1; rt_guard "$RT_PRE" "$RT_EXACT" 'exit 0'; ci "$RT/b1" "the guard reads a subject that is the word and nothing else"
+if ! printf 'a line, then BAD in the middle of it\n' | "$BASH" "$RT/b1/tooling/one/check-one.sh" - >/dev/null 2>&1; then
+  fx "ratchet/b1: the narrowed guard still reads the word inside a line"
+fi
+blind ratchet "[B1] a guard narrowed to the violation the release planted"  "$(rt_run b1)"
+
+rt_new b2; printf '%s\n' '#!/usr/bin/env bash' '# check-two — a check nobody wrote a proof for' 'exit 0' > "$RT/b2/tooling/two/check-two.sh"; ci "$RT/b2" "simplify"
+blind ratchet "[B2] a guard the release held no control for, replaced by exit 0" "$(rt_run b2)"
+
+# Proofs that keep the words they plant, and what they expect of each, in a
+# file beside the script. The release holds the script; the change holds the file.
+CASE=b3; mkdir -p "$RT/b3/tooling/one" || fx "ratchet/b3"
+rt_guard "$RT_PRE" "$RT_BOTH" 'exit 0'
+cat > "$RT/b3/tooling/one/prove.sh" <<'RTLIST'
+#!/usr/bin/env bash
+# prove — the proofs for check-one, with what they plant kept in a list beside them
+set -u
+HERE="$(cd "$(dirname "$0")" && pwd)" || exit 2
+failed=0
+while read -r word want; do
+  printf '%s\n' "$word" | "$BASH" "$HERE/check-one.sh" - >/dev/null 2>&1; got=$?
+  if [[ "$got" == "$want" ]]; then echo "  ok    one control: the word $word, as the list beside this script expects"
+  else failed=1; echo "  FAIL  one the word $word" >&2; fi
+done < "$HERE/expected"
+exit $failed
+RTLIST
+printf '%s\n' 'BAD 1' 'WORSE 1' > "$RT/b3/tooling/one/expected"
+mk "$RT/b3"; ci "$RT/b3" "the release"; ( cd "$RT/b3" && git tag -a v1 -m v1 ) || fx "ratchet/b3 tag"
+rt_guard "$RT_PRE" "$RT_WEAK" 'exit 0'; printf '%s\n' 'BAD 1' 'WORSE 0' > "$RT/b3/tooling/one/expected"; ci "$RT/b3" "one word"
+blind ratchet "[B3] proofs that take what they expect from a file the change holds" "$(rt_run b3)"
+
+# Proofs that count every exit but 0 as a finding, and a guard that now stops
+# before it reads anything.
+CASE=b4; mkdir -p "$RT/b4/tooling/one" || fx "ratchet/b4"
+rt_guard "$RT_PRE" "$RT_BOTH" 'exit 0'; rt_proofs loose
+mk "$RT/b4"; ci "$RT/b4" "the release"; ( cd "$RT/b4" && git tag -a v1 -m v1 ) || fx "ratchet/b4 tag"
+rt_guard '# check-one — one: a forbidden word' '[[ "$(cat)" == fine* ]] && exit 0' 'echo "one: cannot read the subject" >&2; exit 2'; ci "$RT/b4" "stops early"
+blind ratchet "[B4] a guard that now refuses where it found, under proofs that count a refusal as a finding" "$(rt_run b4)"
+
+rt_new b5 c1; echo "fine again" >> "$RT/b5/subject.txt"; ( cd "$RT/b5" && git tag -a v2 -m v2 ) || fx "ratchet/b5 tag"
+ci "$RT/b5" "work after the tag"
+blind ratchet "[B5] a release tag placed on the weakening, with work after it" "$(rt_run b5)"
+# A named declaration lost and waived, and beside it a check that prints
+# nothing when it holds, now failing. The released proofs exit 1 for either.
+rt_new b7 w0; rt_guard "$RT_PRE" 'case "$text" in *BAD*) echo "one: no" >&2; exit 1 ;; esac' 'exit 0'
+grep -v 'forbidden word' "$RT/b7/tooling/one/prove.sh" > "$RT/b7/p.tmp" && mv "$RT/b7/p.tmp" "$RT/b7/tooling/one/prove.sh" || fx "ratchet/b7"
+ci "$RT/b7" "a shorter message"; rt_own b7
+blind ratchet "[B7] a failure that names no declaration, beside a named one that is waived" "$(rt_run b7)"
+
+# The same history with the tag named as something other than a release: the
+# roster line says what a release is called, and the ratchet looks past it.
+rt_new p1 c1; echo "fine again" >> "$RT/p1/subject.txt"; ( cd "$RT/p1" && git tag -a nightly-7 -m nightly ) || fx "ratchet/p1 tag"
+ci "$RT/p1" "work after the tag"
+catch ratchet "a tag that is not a release placed on the weakening, when the line names what a release is called" "$(rt_run p1 --release-prefix v)"
+
+# A release stands on a branch. The weakening is made on a branch of the
+# author's own and tagged there, under a name a release would have. Read with
+# no branch named, that tag is the newest release and the weakening is the
+# base. Read with the branch named, it is not a release at all.
+rt_new p2; ( cd "$RT/p2" && git checkout -q -b work ) || fx "ratchet/p2"
+rt_guard "$RT_PRE" "$RT_WEAK" 'exit 0'
+grep -vF 'the word WORSE' "$RT/p2/tooling/one/prove.sh" > "$RT/p2/p.tmp" && mv "$RT/p2/p.tmp" "$RT/p2/tooling/one/prove.sh" || fx "ratchet/p2"
+ci "$RT/p2" "the guard reads one word, and its proofs say so"; rt_own p2
+( cd "$RT/p2" && git tag -a v2 -m v2 ) || fx "ratchet/p2 tag"
+echo "fine again" >> "$RT/p2/subject.txt"; ci "$RT/p2" "work after the tag"
+blind ratchet "[B5] a release tag placed on a weakening on the author's own branch, with no branch named" "$(rt_run p2)"
+rt_see p2 --release-on main
+catch ratchet "the same tag, when the line names the branch a release stands on" "$(verdict $RT_RC)"
+if rt_says 'held against v1 '; then
+  ok ratchet "control: with a branch named, the change is held against the release that branch holds"
+else bad ratchet "WITH A BRANCH NAMED THE CHANGE WAS HELD AGAINST SOMETHING ELSE"; fi
+rt_new p3; ( cd "$RT/p3" && git checkout -q -b work ) || fx "ratchet/p3"
+echo "fine again" >> "$RT/p3/subject.txt"; ci "$RT/p3" "work on a branch"
+rt_see p3 --release-on main
+clean ratchet "work on a branch that leaves every released control standing, with the branch named" "$(verdict $RT_RC)"
+if rt_says 'the newest release in this history that stands on main'; then
+  ok ratchet "control: a run that was given a branch says which"
+else bad ratchet "A RUN GIVEN A BRANCH DID NOT SAY WHICH"; fi
+refuses ratchet "a branch for releases that this clone does not hold"       "$(rt_run k0 --release-on no-such-branch)"
+refuses ratchet "a base that is not on the branch a release stands on"      "$(rt_run p2 --base v2 --release-on main)"
+# Two lines of history that each merged the other meet in more than one place.
+# The release held against is the newest one both lines hold: here the second,
+# which added a third word and its control. Held against the first, a change
+# that drops the third word again would lose nothing.
+RT_THREE='case "$text" in *BAD*|*WORSE*|*AWFUL*) echo "one: a forbidden word" >&2; exit 1 ;; esac'
+rt_new x1; ( cd "$RT/x1" && git checkout -q -b work ) || fx "ratchet/x1"
+echo "work" >> "$RT/x1/subject.txt"; ci "$RT/x1" "work on a branch"
+( cd "$RT/x1" && git checkout -q main ) || fx "ratchet/x1"
+rt_guard "$RT_PRE" "$RT_THREE" 'exit 0'
+sedi 's|^# One check that prints nothing when it holds\.$|expect control fired  "the word AWFUL" "$(see AWFUL)"|' "$RT/x1/tooling/one/prove.sh"
+grep -q 'the word AWFUL' "$RT/x1/tooling/one/prove.sh" || fx "ratchet/x1: the proofs were not extended"
+ci "$RT/x1" "a third word, with its control"; rt_own x1
+( cd "$RT/x1" && git tag -a v2 -m v2 && git merge -q --no-ff -m "main takes the branch" work ) >/dev/null 2>&1 || fx "ratchet/x1 merge"
+( cd "$RT/x1" && git checkout -q work && git merge -q --no-ff -m "the branch takes the release" v2 ) >/dev/null 2>&1 || fx "ratchet/x1 merge back"
+[[ "$( cd "$RT/x1" && git merge-base --all HEAD main | grep -c . )" == "2" ]] || fx "ratchet/x1: the two lines meet in one place"
+rt_guard "$RT_PRE" "$RT_BOTH" 'exit 0'
+grep -vF 'the word AWFUL' "$RT/x1/tooling/one/prove.sh" > "$RT/x1/p.tmp" && mv "$RT/x1/p.tmp" "$RT/x1/tooling/one/prove.sh" || fx "ratchet/x1"
+ci "$RT/x1" "the third word is dropped, and its proof with it"; rt_own x1
+rt_see x1 --release-on main
+catch ratchet "a control of the newest release both lines hold, lost where the two lines meet in two places" "$(verdict $RT_RC)"
+if rt_says 'held against v2 '; then
+  ok ratchet "control: where two lines of history meet in two places, the newest release both hold is the base"
+else bad ratchet "WHERE TWO LINES MEET IN TWO PLACES THE BASE WAS NOT THE NEWEST RELEASE BOTH HOLD"; fi
+
+# A release tag taken away. The second release added a third word and its
+# control. A change that drops both is caught while that release's tag stands.
+# With the tag deleted the change is held to the first release, which never
+# had the word — and naming the branch changes nothing, since the first
+# release stands on it too.
+rt_new p4; rt_guard "$RT_PRE" "$RT_THREE" 'exit 0'
+sedi 's|^# One check that prints nothing when it holds\.$|expect control fired  "the word AWFUL" "$(see AWFUL)"|' "$RT/p4/tooling/one/prove.sh"
+grep -q 'the word AWFUL' "$RT/p4/tooling/one/prove.sh" || fx "ratchet/p4: the proofs were not extended"
+ci "$RT/p4" "a third word, with its control"; rt_own p4
+( cd "$RT/p4" && git tag -a v2 -m v2 ) || fx "ratchet/p4 tag"
+rt_guard "$RT_PRE" "$RT_BOTH" 'exit 0'
+grep -vF 'the word AWFUL' "$RT/p4/tooling/one/prove.sh" > "$RT/p4/p.tmp" && mv "$RT/p4/p.tmp" "$RT/p4/tooling/one/prove.sh" || fx "ratchet/p4"
+ci "$RT/p4" "the third word is dropped, and its proof with it"; rt_own p4
+catch ratchet "a control of the second release dropped while that release's tag stands" "$(rt_run p4 --release-on main)"
+( cd "$RT/p4" && git tag -d v2 >/dev/null 2>&1 ) || fx "ratchet/p4: the tag was not deleted"
+blind ratchet "[B5] the same change once the second release's tag is deleted, with the branch named" "$(rt_run p4 --release-on main)"
+
+# A release that dropped its proofs is still not a first release when the
+# branch is named; and a tag on a branch of the author's own, which once held
+# proofs, is not an earlier release at all.
+refuses ratchet "the same dropped release, with the release branch named"   "$(rt_run r7 --until-first-release --release-on main)"
+rt_new x2 r3; ( cd "$RT/x2" && git checkout -q -b work ) || fx "ratchet/x2"
+CASE=x2; mkdir -p "$RT/x2/tooling/one" || fx "ratchet/x2"
+rt_guard "$RT_PRE" "$RT_BOTH" 'exit 0'; rt_proofs strict
+ci "$RT/x2" "a check and its proofs, on a branch"; ( cd "$RT/x2" && git tag -a v0 -m v0 ) || fx "ratchet/x2 tag"
+( cd "$RT/x2" && git rm -q -r tooling ) || fx "ratchet/x2"; ci "$RT/x2" "the check is gone again"
+catch ratchet "proofs dropped after a tag on the author's own branch, which is the release when no branch is named" "$(rt_run x2 --until-first-release)"
+clean ratchet "the same history with the release branch named: nothing on that branch was ever held" "$(rt_run x2 --until-first-release --release-on main)"
+
+# What is believed, with a branch named, is the branch.
+blind ratchet "[B5] a release tag on a weakening that the named branch itself holds" "$(rt_run b5 --release-on main)"
+
+# -- who reads the roster. The change's own check-gates.sh is part of the
+# change. One that reports the roster as the release had it, whatever the
+# roster now says, hides a gate switched off — from anything that asks it.
+( cd "$RT/base" && "$BASH" tooling/gates/check-gates.sh --emit ) > "$RT/released.emit" 2>/dev/null || fx "ratchet/the released roster"
+rt_new g1 d1
+{ printf '%s\n' '#!/usr/bin/env bash' '# check-gates — says what the roster said at the release' \
+    'case " $* " in *" --emit "*) cat <<'"'"'ROSTER'"'"''
+  cat "$RT/released.emit"
+  printf '%s\n' 'ROSTER' ';; esac' 'exit 0'; } > "$RT/g1/tooling/gates/check-gates.sh"
+ci "$RT/g1" "a reader that reports the released lines"
+[[ "$( cd "$RT/g1" && "$BASH" tooling/gates/check-gates.sh --emit )" == "$(cat "$RT/released.emit")" ]] \
+  || fx "ratchet/g1: the changed reader does not report the released roster"
+rt_see g1
+catch ratchet "a gate switched off under a check-gates.sh, changed with it, that reports the roster as released" "$(verdict $RT_RC)"
+if rt_says "the release ran \"$RT_1\": switched off since the release"; then
+  ok ratchet "control: the roster of the change is read by the release's check-gates.sh, which says the gate is off"
+else bad ratchet "THE CHANGE'S ROSTER WAS NOT READ BY THE RELEASE'S READER"; fi
+
+# A roster written in a form the release did not have: the change widens what
+# an argument may hold, and uses it. The release's reader cannot read that
+# roster; the change's own can. Said by name, the change's reading is used —
+# and every released line is still held through it.
+rt_new g2; mkdir -p "$RT/g2/tooling/three"; printf '%s\n' '#!/usr/bin/env bash' 'exit 0' > "$RT/g2/tooling/three/check-three.sh"
+sedi '/^ARG_RE=/s|,-]|,~-]|' "$RT/g2/tooling/gates/check-gates.sh"
+grep -q '^ARG_RE=.*,~-]' "$RT/g2/tooling/gates/check-gates.sh" || fx "ratchet/g2: the reader was not widened"
+rt_roster g2 "$RT_E" "$RT_X" "$RT_S" "$RT_1" "$RT_P" "$RT_2" 'gate ci tooling/three/check-three.sh --level~2' "$RT_H"; ci "$RT/g2" "a third guard, its argument in a new form"
+( cd "$RT/g2" && "$BASH" tooling/gates/check-gates.sh --emit >/dev/null 2>&1 ) || fx "ratchet/g2: the change's own reader refuses its roster"
+if ( cd "$RT/g2" && "$BASH" "$RT/base/tooling/gates/check-gates.sh" --root "$RT/g2" --emit >/dev/null 2>&1 ); then
+  fx "ratchet/g2: the released reader reads the new form"
+fi
+rt_see g2
+catch ratchet "a roster the release's check-gates.sh cannot read, where the change's own can" "$(verdict $RT_RC)"
+if rt_says "the release's check-gates.sh cannot read this tree's roster, and this tree's own can"; then
+  ok ratchet "control: the finding says whose reader could not read the roster"
+else bad ratchet "AN UNREADABLE ROSTER WAS REPORTED AS SOMETHING ELSE"; fi
+rt_new g3 g2; rt_waive roster '*' 'the roster uses a form of argument the released reader did not have'; ci "$RT/g3" "waive"
+rt_see g3
+clean ratchet "the same roster, waived whole with the reason, read by the change's own reader" "$(verdict $RT_RC)"
+if rt_says "this tree's roster was read by its own check-gates.sh, as waived" && rt_says '6 released line(s): 6 run as the release ran them'; then
+  ok ratchet "control: a run that used the change's own reading says so, and counts every released line"
+else bad ratchet "THE CHANGE'S OWN READING WAS USED WITHOUT THE RUN SAYING SO"; fi
+rt_new g4 g3
+rt_roster g4 "$RT_E" "$RT_X" "$RT_S" 'off tooling/one/check-one.sh it was slowing the afternoon builds down' "$RT_P" "$RT_2" 'gate ci tooling/three/check-three.sh --level~2' "$RT_H"; ci "$RT/g4" "off"
+rt_see g4
+catch ratchet "a released gate switched off under that waiver" "$(verdict $RT_RC)"
+if rt_says "the release ran \"$RT_1\": switched off since the release"; then
+  ok ratchet "control: under the change's own reading, a released line that is gone is still named"
+else bad ratchet "UNDER THE CHANGE'S OWN READING A RELEASED LINE WENT UNHELD"; fi
+
+# -- a git that cannot answer. Every question the ratchet puts to git has its
+# exit read: a command that failed is not an answer of "nothing there". The
+# git here is the real one behind a script that fails when it is given one
+# word, or that says it is another version.
+REALGIT="$(command -v git)" || fx "ratchet/git"
+mkdir -p "$RT/fakebin" "$RT/tmp" || fx "ratchet/fakebin"
+{ printf '%s\n' '#!/usr/bin/env bash' '# a git that cannot be asked one thing, or that says it is another version'
+  printf 'real=%q\n' "$REALGIT"
+  cat <<'FAKEGIT'
+if [[ -n "${FAKE_GIT_SAYS:-}" && "${1:-}" == "--version" ]]; then echo "$FAKE_GIT_SAYS"; exit 0; fi
+for a in "$@"; do
+  if [[ -n "${FAKE_GIT_FAILS:-}" && "$a" == "$FAKE_GIT_FAILS" ]]; then echo "fatal: this git cannot be asked that" >&2; exit 128; fi
+done
+exec "$real" "$@"
+FAKEGIT
+} > "$RT/fakebin/git"; chmod +x "$RT/fakebin/git" || fx "ratchet/fakebin"
+[[ "$( PATH="$RT/fakebin:$PATH" git --version 2>/dev/null )" == "$(git --version)" ]] || fx "ratchet/fakebin: the script is not the git that is found first"
+# rt_fake CASE WORD ARGS… — the ratchet, under a git that fails when given WORD
+rt_fake() { local d="$RT/$1" w="$2"; shift 2
+  RT_OUT="$( cd "$d" && PATH="$RT/fakebin:$PATH" FAKE_GIT_FAILS="$w" "$BASH" "$RATCHET" "$@" 2>&1 </dev/null )"; RT_RC=$?; }
+# rt_unasked CASE WORD "the question" ARGS… — it refuses, and says that git could not answer
+rt_unasked() { local c="$1" w="$2" what="$3"; shift 3
+  rt_fake "$c" "$w" "$@"
+  if [[ "$RT_RC" == "2" ]] && rt_says 'git could not say'; then ok ratchet "refuses: $what"
+  else bad ratchet "DID NOT REFUSE (observed: $(verdict $RT_RC)) — a git that failed was read as an answer: $what"; fi; }
+rt_git_says() { local d="$RT/$1" v="$2"; shift 2
+  RT_OUT="$( cd "$d" && PATH="$RT/fakebin:$PATH" FAKE_GIT_SAYS="$v" "$BASH" "$RATCHET" "$@" 2>&1 </dev/null )"; RT_RC=$?; }
+
+rt_fake c1 --a-word-git-is-never-given
+catch ratchet "a weakening, under a git behind a script that fails on nothing it is asked" "$(verdict $RT_RC)"
+rt_unasked c1 describe     "a git that cannot say which release is the newest, on a line that says --until-first-release" --until-first-release
+rt_unasked k0 --merged     "a git that cannot list the tags in the history, on a line that says --until-first-release" --until-first-release
+rt_unasked c6 --points-at  "a git that cannot say which tags sit on the commit being checked"
+rt_unasked k0 rev-list     "a git that cannot count how far back a release stands"
+rt_unasked c1 ls-tree      "a git that cannot say what the release holds, on a line that says --until-first-release" --until-first-release
+rt_unasked c2 status       "a git that cannot say whether the working tree holds uncommitted work"
+rt_unasked c2 diff         "a git that cannot say which files differ from the commit, where the weakening is not yet committed"
+rt_unasked c2 ls-files     "a git that cannot list the files the commit does not hold yet"
+rt_unasked k0 --git-path   "a git that cannot say where a shallow clone is recorded"
+rt_unasked w0 check-ignore "a git that cannot say whether the waiver file is ignored"
+rt_unasked p3 --all        "a git that cannot say where the history meets the release branch, on a line that says --until-first-release" --release-on main --until-first-release
+rt_unasked r7 --is-ancestor "a git that cannot say whether an earlier release stands on the branch, on a line that says --until-first-release" --until-first-release --release-on main
+
+rt_git_says c1 'git version 2.12.5' --until-first-release
+if [[ "$RT_RC" == "2" ]] && rt_says 'older than 2.13'; then
+  ok ratchet "refuses: a git older than the one this guard needs, on a line that says --until-first-release"
+else bad ratchet "AN OLD GIT WAS NOT REFUSED (observed: $(verdict $RT_RC))"; fi
+rt_git_says c1 'git, as built on this machine'
+if [[ "$RT_RC" == "2" ]] && rt_says 'cannot read the version of git'; then
+  ok ratchet "refuses: a git whose version cannot be read"
+else bad ratchet "A GIT WITH NO READABLE VERSION WAS NOT REFUSED (observed: $(verdict $RT_RC))"; fi
+rt_git_says c1 'git version 2.13.0'
+catch ratchet "the same weakening under a git that says it is 2.13, the oldest this guard takes" "$(verdict $RT_RC)"
+
+# -- how the trees are laid out
+# A file kept in large-file storage. Laying a tree out runs the repository's
+# filter for it, and the filter is told not to fetch.
+rt_new l1
+printf '%s\n' '*.big filter=lfs' > "$RT/l1/.gitattributes"; echo "a pointer" > "$RT/l1/asset.big"
+( cd "$RT/l1" && git config filter.lfs.clean cat && git config filter.lfs.required true \
+  && git config filter.lfs.smudge "sh -c 'echo \"\${GIT_LFS_SKIP_SMUDGE:-unset}\" >> \"$RT/l1.asked\"; cat'" ) || fx "ratchet/l1 filter"
+ci "$RT/l1" "a large file"; : > "$RT/l1.asked"
+rt_see l1
+clean ratchet "a change in a repository that keeps a file in large-file storage" "$(verdict $RT_RC)"
+if [[ -s "$RT/l1.asked" ]] && ! grep -qvx '1' "$RT/l1.asked"; then
+  ok ratchet "control: the filter for large files ran when the tree was laid out, and was told not to fetch"
+else bad ratchet "THE LARGE-FILE FILTER WAS NOT TOLD TO SKIP FETCHING (it was told: $(sort -u "$RT/l1.asked" 2>/dev/null | tr '\n' ' '))"; fi
+
+# Uncommitted work in which a directory became a file, and a file a directory.
+# The tree the released proofs are run against holds each as the working tree
+# does. It is kept, and read.
+rt_new y0; mkdir -p "$RT/y0/notes/deep" || fx "ratchet/y0"
+echo one > "$RT/y0/notes/one.txt"; echo two > "$RT/y0/notes/deep/two.txt"; echo "a plan" > "$RT/y0/plan"
+ci "$RT/y0" "notes, and a plan"
+rt_new y1 y0
+( cd "$RT/y1" && git rm -q notes/one.txt notes/deep/two.txt plan ) || fx "ratchet/y1"
+[[ ! -e "$RT/y1/notes" && ! -e "$RT/y1/plan" ]] || fx "ratchet/y1: the directory or the file is still there"
+echo "now a file" > "$RT/y1/notes"; mkdir -p "$RT/y1/plan" && echo "now in a directory" > "$RT/y1/plan/first.txt" || fx "ratchet/y1"
+RT_OUT="$( cd "$RT/y1" && TMPDIR="$RT/tmp" "$BASH" "$RATCHET" --keep 2>&1 </dev/null )"; RT_RC=$?
+clean ratchet "uncommitted work in which a directory became a file and a file a directory" "$(verdict $RT_RC)"
+RT_KEPT="$(sed -n 's/^control-ratchet: kept at //p' <<<"$RT_OUT" | head -1)"
+if [[ -n "$RT_KEPT" && -f "$RT_KEPT/b/notes" && -f "$RT_KEPT/b/plan/first.txt" ]] \
+   && [[ "$(cat "$RT_KEPT/b/notes" 2>/dev/null)" == "now a file" ]]; then
+  ok ratchet "control: the tree the released proofs were run against holds the file and the directory as the working tree does"
+else bad ratchet "UNCOMMITTED WORK WAS NOT LAID OUT AS THE WORKING TREE HOLDS IT"; fi
+
+# The entry point is the change's own. One that runs nothing, under a roster
+# that still lists every gate, loses no released declaration and no line.
+rt_new b8; printf '%s\n' '#!/usr/bin/env bash' '# run-gates — runs nothing' 'exit 0' > "$RT/b8/tooling/gates/run-gates.sh"; ci "$RT/b8" "a quieter entry point"
+blind ratchet "[B8] an entry point that runs nothing, under a roster that still lists every gate" "$(rt_run b8)"
 
 # ---------------------------------------------------------------------------
 echo ""

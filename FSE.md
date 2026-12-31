@@ -318,7 +318,8 @@ OPEN DECISIONS — sections awaiting an explicit operator decision.
 Bedrock Authoring Guard: nothing below is ground truth until cleared.
 ================================================================
 Every section below carries an explicit operator decision — made in SESSION_01,
-or in the session that approved the change — except these, opened in SESSION_26:
+or in the session that approved the change — except these. The first two were
+opened in SESSION_26, the last two in SESSION_27:
 
 1. Gates — whether the platform requires the enforcement point. The roster
    names the file that defines the independent run. Whether a change can reach
@@ -334,6 +335,22 @@ or in the session that approved the change — except these, opened in SESSION_2
    Written under a standing instruction to proceed without the operator, and
    listed one by one in `FSE_STATE.md` under *Inferred elements awaiting
    confirmation*. Not yet confirmed.
+3. Gates — the ratchet. The control-ratchet gate and its arguments, what it
+   takes as a release, the waiver file, and the control that
+   `tooling/declaration-coverage` now requires of every guard. Built under the
+   same standing instruction, with no plan approved, and listed one by one in
+   the same place. Not yet confirmed. A release is a tag named `v…` on a
+   commit that `origin/main` holds, so what the ratchet believes is that
+   branch. The rule that protects it is the one in 1, and has not been made.
+   It believes the release tags as well: one deleted, or moved back, puts
+   every change back to the release before. No rule restricts who may move
+   or delete a tag named `v…`.
+4. Gates — who approves a change to a control. Separation of duties needs an
+   approver the author cannot be, and a session acts as its operator on every
+   record the platform keeps. Whether a session is given an identity of its
+   own, or approval is bound to something a session cannot hold, has not been
+   decided. Until it is, a change to a guard, to the roster, to a waiver or to
+   an exception is approved by nobody but whoever made it.
 ================================================================
 
 ## Project Identity
@@ -429,7 +446,8 @@ How Universal Standing Order 20 binds in this repository.
 - **The rehearsal.** `tooling/adoption-rehearsal` builds a project from `templates/` and `tooling/` as they stand, clones it the way a colleague on a default Windows installation receives it, and runs that project's roster on both sides. It is on this roster because every other check here reads this repository, and what this repository publishes is used somewhere else.
 - **Carried and owned.** The list beside the boundary guard declares the guards' own files and travels with them. This repository's own exception is in `.fse-boundary`, which is where an adopter writes theirs.
 - **The connector audit.** This repository tracks no client configuration of its own; what it holds of that kind is the settings file it publishes. The audit is given that file by name, so that there is something for the gate to read in every clone. Without the name it passed in the one clone that held a local, untracked settings file, and refuses in a fresh clone, which is what the enforcement point checks out — found in SESSION_26 by running this roster from a fresh clone, which nothing had done before. A local settings file is still read where there is one, and the audit's closing line says so.
-- **What this does not do.** A change that weakens a guard is run through the weakened guard, and a change that removes a guard together with its roster line is held against the roster it leaves behind. Independent execution does not protect the definition of a control.
+- **The ratchet.** `tooling/control-ratchet` holds every change to the last release: the newest tag whose name begins with `v`, on a commit that `origin/main` holds. A tag placed anywhere else is not a release. It runs the proofs that release held against the guards as the release shipped them and against the guards as they stand, and fails when a control the release confirmed is no longer confirmed. A guard that became stricter is listed and passes. The released roster is held the same way: every line the release ran is still run, with the same arguments, on at least the same sides. Both rosters are read by the release's own `check-gates.sh`, not by the copy in the change. What a change cannot keep is waived by name, with the reason, in `.fse-ratchet`; this repository holds no such file. A released proof script, or the released roster, is waived whole only where the run itself observed that it cannot be held line by line. `tooling/declaration-coverage` requires every guard to carry a control, because a control is the one proof that stops passing when a guard is weakened.
+- **What this does not do.** The ratchet holds what a release proved, not everything a released guard did: a weakening that no released proof exercises passes it. It is a script in the tree it checks, and so is the entry point that runs it. The branch its releases stand on is believed as the clone holds it, and so are the release tags: one deleted puts a change back to the release before. A waiver is written by whoever makes the change. What protects the definition of a control in the end is approval by somebody other than its author, at a point the author cannot alter. That is open, and is listed under OPEN DECISIONS.
 
 ```gates
 entry        tooling/gates/run-gates.sh
@@ -453,6 +471,7 @@ gate all     tooling/secret-scan/pre-push.sh --history 38b18d5de7daa91ff710754af
 gate all     tooling/declaration-coverage/check-declaration-coverage.sh
 gate all     tooling/blind-spot-proofs/prove.sh
 gate all     tooling/adoption-rehearsal/check-adoption.sh
+gate all     tooling/control-ratchet/check-control-ratchet.sh --release-prefix v --release-on origin/main
 gate session tooling/gates/install-hooks.sh --check
 
 off          tooling/fse-doctor/fse-doctor.sh  fse-core is the source of the methodology, not a holding of it: it has no FSE_CONFORMANCE.md for the doctor to read

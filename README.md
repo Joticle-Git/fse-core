@@ -2,7 +2,7 @@
 
 **The constraint-based AI development methodology.**
 
-**FSE methodology version: 1.14.0**
+**FSE methodology version: 1.15.0**
 
 ---
 
@@ -85,7 +85,7 @@ A project declares its checks once, as a **gate roster** in `FSE.md`, and runs t
 
 What this does **not** do, said here so nobody has to discover it:
 
-- **It does not protect the checks themselves.** A change that weakens a guard is run through the weakened guard. Review of changes to the guards, the roster and the enforcement definition is a separate control.
+- **It does not protect the checks themselves.** A change that weakens a guard is run through the weakened guard. The ratchet, `tooling/control-ratchet`, holds a change to what the last release proved and listed — a control that stops firing, a gate that stops running — and does not see a weakening that no released proof exercised. Approval of a change to the guards, the roster or the enforcement definition by somebody other than its author is a separate control, and it is still open.
 - **It is not a sandbox.** The guards read the repository. A session that acts outside the repository and commits nothing leaves them nothing to read.
 - **The permission template is a deny list**, keyed to the shape of a command. It is a floor, it is not deny-by-default, and the same action reached another way is not stopped by it.
 - **An ignore file is a declaration.** Whether an agent honours it is a fact about the agent.
@@ -264,6 +264,7 @@ fse-core/
   tooling/               ← zero-dependency enforcement scripts (USO 14); a project carries this whole
     gates/               ← the roster guard, the one entry point, and the hook installer (USO 20)
     adoption-rehearsal/  ← builds a project from the templates and guards and runs its gate
+    control-ratchet/     ← fails when a control or a roster line the last release held no longer holds
     doc-paths/           ← fails when a document links to or names a path that is not there
     version-event/       ← fails when VERSION, its mirrors, the changelog and the tags disagree
     fse-doctor/          ← conformance validator, pin drift, structural pass
@@ -277,7 +278,7 @@ fse-core/
     workspace-boundary/  ← fails when anything tracked reaches outside the declared root
     counter-point/       ← fails when a session closes non-clean without naming the divergence
     path-sanitizer/      ← fails on traversal escaping the root, or an untracked out-of-root reach
-    declaration-coverage/← fails when a declared blind form has neither a proof nor a stated reason
+    declaration-coverage/← fails when a declared blind form has neither a proof nor a reason, or a guard has no control
     notification-gate/   ← fails a methodology-block commit with no notification ahead of it
   docs/                  ← methodology extension notifications & specs
     methodology/

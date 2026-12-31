@@ -65,7 +65,7 @@ Items that do not apply to a documentation repository are marked **N/A** explici
 |-----|--------|----------|-------|
 | fse-extensions content status not audited this session | DAOBoard aggregator and .NET extension state is unknown from within fse-core (separate repository) | Low | Scott Michael Wilson |
 | No platform rule requires the gate | The enforcement point's run blocks nothing. fse-core does not meet Universal Standing Order 20, which it publishes | High | Scott Michael Wilson |
-| The enforcement definition has never run | Nothing in 1.14.0 has executed on Linux, on macOS, or under bash 3.2 | High | Scott Michael Wilson — it runs when the branch is pushed |
+| The enforcement definition has never run | Nothing in 1.14.0 or 1.15.0 has executed on Linux, on macOS, or under bash 3.2 | High | Scott Michael Wilson — it runs when the branch is pushed |
 | fse-core publishes a permission template and does not apply it to itself | Sessions in this repository run under whatever each clone's local settings hold | Medium | Scott Michael Wilson |
 
 Close a gap by fixing it and removing the row. Large gaps graduate to `FSE_STATE.md` as priorities.
@@ -96,6 +96,9 @@ Added in SESSION_26, when Universal Standing Order 20 was inscribed. Discovery p
 | Enforcement point | `.github/workflows/fse-gates.yml`. First committed on 2026-12-31. Not yet run |
 | Rule that makes a failure block a change | Not set: a failure would be reported and would block nothing. Open in `FSE.md` under OPEN DECISIONS |
 | Who can change that rule | Whoever administers the repository on the platform that hosts it. Not recorded here by name: the rule does not exist yet, and the session that wrote this cannot see the platform's settings |
+| Release every change is held to | v1.13.1, the newest tag named `v…` on a commit `origin/main` holds, read on 2026-12-31 by SESSION_27. It holds a proof script and no roster. Added with the ratchet in 1.15.0 |
+| Branch a release stands on | `origin/main`, named on the ratchet's roster line |
+| Who can move that branch, or create, move or delete a release tag | Not restricted by any rule a session can see from a clone: neither the branch nor the tags named `v…`. Open in `FSE.md` under OPEN DECISIONS |
 | Pre-push hook | Mounted on 2026-12-31 in the clone SESSION_26 worked in. No other clone is known to have it |
 | Read surface | `.claudeignore` at the root, and `templates/.claudeignore` for adopters. `tooling/context-fence` reported 2 ignore files, every required pattern declared, and no secret-shaped file exposed |
 | Agent permission floor | Not installed. The template is published at `templates/.claude/settings.json` and is not applied here. A gap, above |
@@ -106,3 +109,6 @@ Added in SESSION_26, when Universal Standing Order 20 was inscribed. Discovery p
 - [x] The absence of the rule that makes it bind is an open decision in `FSE.md`
 - [ ] The enforcement point has run against a commit
 - [ ] The rule is set, and who set it is recorded
+- [x] The branch a release stands on is named
+- [ ] That branch is protected by a rule, and who set it is recorded
+- [ ] Who may create, move or delete a release tag is restricted by a rule, and who set it is recorded

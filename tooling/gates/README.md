@@ -151,8 +151,11 @@ Standing Order 20.
 
 - **It does not protect the checks.** A change that weakens a guard is run
   through the weakened guard. A pull request's run uses the pull request's own
-  copy of the definition and of every script. Review of changes to `tooling/`,
-  to the roster and to the definition is a separate control, and this is not it.
+  copy of the definition and of every script. `tooling/control-ratchet` holds a
+  change to what the last release proved and listed, with proofs the change
+  does not hold; what no released proof exercised, it does not see. Review of
+  changes to `tooling/`, to the roster and to the definition by somebody other
+  than their author is a separate control, and neither of these is it.
 - **It reads the definition as text.** A file that looks right to this guard and
   is never triggered, or is disabled in the platform's settings, passes here.
 - **It is the platform's record that is evidence**, not this repository's
@@ -168,6 +171,7 @@ project decides, it writes in files it owns:
 |----------------------|---------------|
 | the roster, in `FSE.md` | which gates run, where, and which are off and why |
 | `.fse-boundary` | the project's declared reaches beyond its root |
+| `.fse-ratchet` | what a change no longer keeps of the last release, each line with its reason |
 | its ignore file | what a session must not read |
 | `FSE_CONFORMANCE.md` | the release it pins, its bindings, its deviations |
 
@@ -179,7 +183,9 @@ project's own checks live beside the carried ones, in directories of their own
 under `tooling/`, and go on the roster like any other. A check of the project's
 own that declares a form it cannot see keeps its proofs in a `prove.sh` beside
 it, on the roster too: the proof harness is carried, and is not where a project
-writes. `tooling/declaration-coverage` reads the proofs there.
+writes. `tooling/declaration-coverage` reads the proofs there, and requires at
+least one of them to be a control: the check seen failing on a violation that
+was planted.
 
 A partial copy is not supported. The list shipped with the boundary guard names
 guard files, and a copy missing one of them fails on the entry that names it.
