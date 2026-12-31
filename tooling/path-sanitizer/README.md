@@ -32,7 +32,13 @@ ignore, and that is a worse outcome than the one it was guarding.
 
 ## Declared exceptions
 
-It reads the same `tooling/workspace-boundary/EXCEPTIONS` file as its companion.
+It reads the same two lists as its companion — the one shipped with the guards,
+`tooling/workspace-boundary/EXCEPTIONS`, and the project's own, `.fse-boundary` at
+the root — and honours an entry on the companion's terms and no others: a stated
+purpose, a file the repository tracks, and, in the shipped list, a path under
+`tooling/`. An entry that fails one of those is the companion's finding. Here it
+excuses nothing, so the reach it was meant to cover is reported. One consequence
+is deliberate: a reach in an untracked file can never be excused.
 
 An earlier draft printed "declare it in EXCEPTIONS" and then never read the file.
 The operator would have followed the instruction and watched nothing change. A
@@ -60,6 +66,9 @@ Tagged for `tooling/declaration-coverage`; each is planted in
 - **[B3]** absolute out-of-root forms in tracked files — deliberately left to the
   companion guard.
 - **[B4]** binary files, and any file over the scan ceiling.
+- **[B5]** a reach in a file that holds a standing exception. The exception is
+  for the file, so a traversal added to it later is excused by a purpose written
+  before the traversal existed.
 
 **Known loud direction, not a blindness:** a traversal inside a comment or an
 unexecuted string **is** reported. It was declared blind in the first draft and

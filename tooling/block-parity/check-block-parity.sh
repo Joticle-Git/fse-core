@@ -63,7 +63,7 @@ if ! grep -q '^<!-- FSE END' <<<"$ta" || ! grep -q '^<!-- FSE END' <<<"$tb"; the
 fi
 
 if diff_out="$(diff <(printf '%s\n' "$ta") <(printf '%s\n' "$tb"))"; then
-  echo "block-parity: methodology blocks identical ($(wc -l <<<"$ta") lines)"
+  echo "block-parity: methodology blocks identical ($(( $(wc -l <<<"$ta") )) lines)"
   exit 0
 fi
 

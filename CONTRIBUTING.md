@@ -22,7 +22,7 @@ The methodology evolves slowly and deliberately. Production-tested wins over cle
 
 ### 2. Bug Reports
 
-Something in the templates, prompts, or documentation is wrong, broken, or misleading.
+Something in the templates, the guards, or the documentation is wrong, broken, or misleading.
 
 **Process:**
 - Use the **Bug Report** issue template
@@ -55,15 +55,32 @@ You want to contribute language-specific or framework-specific rules.
 fse-core/
   README.md              ← methodology overview
   LICENSE                ← Apache 2.0
+  VERSION                ← methodology version, mirrored by a git tag
+  CHANGELOG.md           ← release history
   CONTRIBUTING.md        ← this file
   CODE_OF_CONDUCT.md     ← community standards
   SECURITY.md            ← security disclosure policy
-  templates/             ← FSE.md, FSE_STATE.md, FSE_DISCOVERY.md templates
-  prompts/               ← canonical AI session prompts
-  .github/               ← issue templates, PR template
+  FSE.md, FSE_STATE.md, FSE_DISCOVERY.md   ← fse-core's own foundation files
+  templates/             ← what an adopting project copies and fills in
+  tooling/               ← the guards an adopting project carries
+  docs/methodology/      ← filed notifications and specifications
+  .github/               ← issue templates, PR template, the enforcement workflow
 ```
 
-**fse-core is methodology and templates only.** No code. No language-specific rules. No tooling.
+**fse-core is the methodology, its templates, and the guards that enforce it.** The guards are shell scripts that take no dependency beyond `bash` and `git`. No language-specific rules — those live in extensions — and nothing that runs inside an adopter's product.
+
+---
+
+## The Gate Every Change Passes
+
+fse-core runs under its own methodology, and a change is accepted when its gate passes somewhere the author does not control.
+
+- **Run it before you push.** `bash tooling/gates/run-gates.sh` runs every check on the roster. `bash tooling/gates/install-hooks.sh` mounts a pre-push hook that does the same. Your own run is preparation; it is not what a pull request is judged on.
+- **The `fse-gates` check decides.** It runs the same roster on Linux, macOS and Windows against your commit. A pull request with that check failing is not merged.
+- **A change to the methodology block is a release.** The block between FSE START and FSE END exists in two copies, in `FSE.md` and `templates/FSE.md`, which must stay identical. Changing it moves `VERSION` and the changelog, and needs a notification filed under `docs/methodology/` and committed *before* the change. The gate reads the order of the commits.
+- **A guard is proven by watching it fail.** Every form a guard cannot see is declared in its header and planted in `tooling/blind-spot-proofs/prove.sh`, or marked unprovable with the reason. A new control arrives with an input that makes it fire and an input it passes.
+- **A change to a template is rehearsed.** `tooling/adoption-rehearsal` builds a project from the templates and the guards and runs that project's gate. If your change makes an adopter's first run fail, that is where you will find out.
+- **A new script under `tooling/` goes on the roster** — fse-core's own in `FSE.md`, and the one published to adopters in `templates/FSE.md`.
 
 ---
 
@@ -93,7 +110,8 @@ fse-core/
 ### What gets rejected
 
 - Theoretical improvements without production evidence
-- Changes that add tooling, dependencies, or runtime requirements
+- Changes that add a dependency beyond `bash` and `git`, or anything that runs inside an adopter's product
+- A guard that cannot be shown to fire, or whose blind forms are not declared
 - Stack-specific or tool-specific rules (those go in extensions)
 - Changes that complicate first-time adoption
 - Vibes-driven refactors with no problem statement
@@ -106,7 +124,7 @@ This is a methodology repo, but contributions still follow FSE's own standards:
 
 - **Complete files only.** No partial PRs. No "I'll fix the rest later."
 - **No stubs or TODOs.** If a section can't be finished, leave it for a future PR.
-- **No assumptions about other files.** If your change touches the README, the templates, and a prompt, all three must be coherent in one PR.
+- **No assumptions about other files.** If your change touches the README, the templates, and a guard, all three must be coherent in one PR.
 - **One concern per PR.** Mixing methodology changes with typo fixes is a fast rejection.
 
 ---
@@ -115,9 +133,9 @@ This is a methodology repo, but contributions still follow FSE's own standards:
 
 This repo is the constitution of FSE. It does not contain:
 
-- Tool integrations (Claude Code, Cursor, etc. — those are external bridges, not FSE)
+- Tool integrations beyond the published templates (Claude Code, Cursor, etc. — those are external bridges, not FSE)
 - Language-specific rules (those live in fse-extensions)
-- Build scripts, CLIs, or runtime tooling (FSE has no runtime)
+- Anything that runs inside an adopter's product (FSE has no runtime). The guards under `tooling/` run in a repository and on a build server
 - Examples of completed FSE.md files from real projects (those will eventually live in a separate examples repo)
 
 If your contribution doesn't fit here, it probably belongs in fse-extensions or in a future examples repo.
@@ -144,7 +162,7 @@ This project follows the [Contributor Covenant 2.1](CODE_OF_CONDUCT.md). Be resp
 
 Contributors who make substantive methodology improvements will be credited in:
 
-- The README changelog (when one is added)
+- `CHANGELOG.md`
 - A future CONTRIBUTORS.md
 - The release notes when methodology versions are tagged
 

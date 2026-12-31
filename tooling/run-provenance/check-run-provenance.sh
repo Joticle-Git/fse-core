@@ -14,7 +14,15 @@
 # half of the pair.
 #
 # Required in each session entry at or after the floor: a line carrying the
-# marker, a model, and a substitution statement.
+# marker, a model, and a substitution statement. An entry is its heading and
+# everything down to the next heading of its own level or above; a line in
+# another entry does not count for this one.
+#
+# That last sentence was not true of this guard until SESSION_26. It bounded an
+# entry by the heading ABOVE it, which is never below it, and so read every
+# entry to the end of the file. In a record kept newest first, a new entry with
+# no run line passed on any older entry's. Its proofs each used a record of one
+# entry, which is the one shape that cannot show it.
 #
 #   **Run:** model `<id>` · mode `<effort>` · substitution: none observed
 #   **Run:** model `<id>` · mode `<effort>` · substitution: fell back to `<id>`
@@ -40,23 +48,29 @@
 #     it is skipped without comment. A record where EVERY entry is hierarchical
 #     is not blind - the subject set is empty and it exits 2;
 #   - [B4] a second, contradictory run line in the same entry. Only the first is read;
-#   - [B5] anything but the working tree.
+#   - [B5] anything but the working tree;
+#   - [B6] an entry before the floor given as --since. The default holds every
+#     session to the rule; a roster that names a later one has excused the
+#     entries before it, and this reports the floor it was given and no more.
 # Two things are NOT blind spots, each checked rather than assumed: provenance
 # written in prose without the marker FIRES, and so does a missing model or a
 # missing substitution statement. Each blind form above is planted and run by
 # tooling/blind-spot-proofs/prove.sh.
 #
-# Usage:  check-run-provenance.sh [--since N] [--file PATH]   (floor default 20)
+# Usage:  check-run-provenance.sh [--since N] [--file PATH]
+#         --since N   the first session number held to the rule (default 1). A
+#                     project that adopted the order partway through its history
+#                     names the session it adopted it at, on its gate roster.
 # Exit:   0 every entry in scope names its run | 1 one does not | 2 cannot run
 # ============================================================================
 set -u
 
-FLOOR=20; STATE_OVERRIDE=""
+FLOOR=1; STATE_OVERRIDE=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --since) FLOOR="${2:-}"; shift 2 ;;
     --file)  STATE_OVERRIDE="${2:-}"; shift 2 ;;
-    -h|--help) sed -n '2,46p' "$0"; exit 0 ;;
+    -h|--help) awk 'NR <= 2 { next } /^# =+$/ { exit } { sub(/^# ?/, ""); print }' "$0"; exit 0 ;;
     *) echo "run-provenance: unknown arg: $1" >&2; exit 2 ;;
   esac
 done
@@ -71,14 +85,26 @@ else
 fi
 [[ -r "$STATE" ]] || { echo "run-provenance: cannot read $STATE" >&2; exit 2; }
 
-mapfile -t heads < <(grep -nE '^### SESSION_[0-9]+' "$STATE" | sed 's/\r$//')
+heads=()
+while IFS= read -r h; do heads+=("$h"); done < <(grep -nE '^### SESSION_[0-9]+' "$STATE" | tr -d '\r')
 if [[ ${#heads[@]} -eq 0 ]]; then
   echo "run-provenance: no '### SESSION_NN' entries found in $STATE" >&2
   echo "            the subject set is empty — refusing to report green" >&2
   exit 2
 fi
 
-total=$(wc -l < "$STATE")
+# One entry: its heading, and every line down to the next heading of level three
+# or above. A line that begins with # inside a code fence is not a heading.
+entry_at() {                   # $1 = line number of the entry's heading
+  awk -v s="$1" '
+    NR < s  { next }
+    NR == s { print; next }
+    /^(```|~~~)/ { infence = !infence }
+    !infence && /^#+ / { h = $0; sub(/ .*$/, "", h); if (length(h) <= 3) exit }
+    { print }
+  ' "$STATE"
+}
+
 inscope=0; missing=()
 for i in "${!heads[@]}"; do
   line="${heads[$i]}"
@@ -87,10 +113,7 @@ for i in "${!heads[@]}"; do
   num="$(sed -E 's/^SESSION_0*([0-9]+)$/\1/' <<<"$id")"
   (( num < FLOOR )) && continue
   inscope=$((inscope+1))
-  # the entry runs to the next session heading, or to the end of the file
-  if (( i > 0 )); then end="${heads[$((i-1))]%%:*}"; else end="$total"; fi
-  (( end <= ln )) && end="$total"
-  body="$(sed -n "${ln},${end}p" "$STATE")"
+  body="$(entry_at "$ln")"
   if ! grep -q '\*\*Run:\*\*' <<<"$body"; then
     missing+=("$id has no run line"); continue
   fi

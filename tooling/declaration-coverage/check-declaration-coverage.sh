@@ -59,6 +59,12 @@
 #     therefore read as declaring nothing. Mitigated by failing when a guard
 #     declares no blind forms at all, which is itself suspicious for a guard that
 #     keys on text.
+#   - [B5] a guard this check does not recognise as one. A guard is found by the
+#     name of its script — check-*.sh, or pre-push.sh — and a directory whose
+#     script is named anything else is skipped without a word. fse-doctor is
+#     one: its blind forms are stated in its README and are not held to this
+#     scheme. Found in SESSION_26 by reading how this check finds a guard; the
+#     count it printed had been one short of the directories all along.
 #
 # Usage:  check-declaration-coverage.sh [--root PATH] [--guard NAME]
 # Exit:   0 every declared form proven or justified | 1 finding | 2 cannot run
@@ -70,7 +76,7 @@ while [[ $# -gt 0 ]]; do
   case "$1" in
     --root)  ROOT="${2:-}"; shift 2 ;;
     --guard) ONLY="${2:-}"; shift 2 ;;
-    -h|--help) sed -n '2,70p' "$0"; exit 0 ;;
+    -h|--help) awk 'NR <= 2 { next } /^# =+$/ { exit } { sub(/^# ?/, ""); print }' "$0"; exit 0 ;;
     *) echo "declaration-coverage: unknown arg: $1" >&2; exit 2 ;;
   esac
 done
@@ -91,6 +97,7 @@ PROVEN="$(grep -oE '(blind|catch|clean|ok) +[a-z-]+ +"\[[A-Z][0-9]+\]' "$PROVE" 
           | sed -E 's/(blind|catch|clean|ok) +([a-z-]+) +"\[([A-Z][0-9]+)\]/\2\/\3/' | sort -u)"
 
 guards=0; forms=0; proven=0; unprov=0; findings=()
+TAG_RE='\[([A-Z][0-9]+)([^]]*)\]'      # held in a variable: bash 3.2 parses it reliably there
 
 for d in "$TOOLING"/*/; do
   name="$(basename "$d")"
@@ -129,7 +136,7 @@ for d in "$TOOLING"/*/; do
   while IFS= read -r line; do
     [[ -z "$line" ]] && continue
     forms=$((forms+1))
-    if [[ ! "$line" =~ \[([A-Z][0-9]+)([^]]*)\] ]]; then
+    if [[ ! "$line" =~ $TAG_RE ]]; then
       snip="$(printf '%s' "$line" | sed -E 's/^(#   )?- +//' | cut -c1-58)"
       findings+=("$name has an untagged blind form: \"$snip...\"")
       continue

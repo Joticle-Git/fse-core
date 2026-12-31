@@ -1,6 +1,6 @@
 {
   "_fse": {
-    "purpose": "Deny-by-default permission floor for an FSE project. Copy to .claude/settings.json and extend.",
+    "purpose": "A permission floor for an FSE project: a deny list. Copy to .claude/settings.json and extend. It is not deny-by-default — whatever it does not name is still governed by the agent's own permission mode — and it does not claim to be.",
     "read_this_first": [
       "This is a floor, not a finished policy. A deny list that is wrong is worse than none: too permissive and it reassures, too strict and it is switched off inside a week. Every entry below earns its place by naming the standing order it serves, and anything you cannot justify that way should be removed rather than carried.",
       "Permission rules are matched by command shape, which means they are a name-keyed guard in the sense of Universal Standing Order 14 clause 4. They are blind to the same command reached another way: a different flag spelling, a wrapper script, a shell function, an equivalent built into a language runtime. Treat this as narrowing the blast radius, never as preventing an action.",
@@ -9,7 +9,7 @@
     "entries": {
       "recursive deletion": "USO 4 and USO 19 — the blast radius of a recursive delete is rarely what the plan described, and it is not reversible.",
       "history rewriting": "USO 15 — the record has one accountable holder; a force push or a hard reset discards what another session is accountable for.",
-      "secret writes": "USO 1 — a secret written from a session is a secret that was in the session.",
+      "secret writes": "USO 7 — a secret written from a session is a secret that was in the session.",
       "schema migration": "USO 13 — schema changes are explicit, human-authored, versioned artifacts, not a side effect of a session.",
       "out-of-root reach": "USO 19 — the default is refusal; a path outside the root is declared at PLAN or it is not reached."
     }

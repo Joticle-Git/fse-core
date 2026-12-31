@@ -1,0 +1,10 @@
+# Line endings are part of the contract.
+#
+# The guards under tooling/ compare text byte for byte - the methodology block,
+# the gate roster, planted fixtures - and they run on Linux, macOS and Windows.
+# One line-ending convention in every working tree means one result on every
+# platform, and a shell script checked out with CRLF does not start at all
+# outside Git Bash. So: LF everywhere, decided here rather than by each clone's
+# core.autocrlf.
+* text=auto eol=lf
+*.sh text eol=lf

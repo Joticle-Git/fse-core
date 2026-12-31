@@ -51,7 +51,7 @@ while [[ $# -gt 0 ]]; do
     --root)          ROOT="${2:-}"; shift 2 ;;
     --registry)      REGISTRY="${2:-}"; shift 2 ;;
     --client-config) EXTRA+=("${2:-}"); shift 2 ;;
-    -h|--help) sed -n '2,40p' "$0"; exit 0 ;;
+    -h|--help) awk 'NR <= 2 { next } /^# =+$/ { exit } { sub(/^# ?/, ""); print }' "$0"; exit 0 ;;
     *) echo "mcp-audit: unknown arg: $1" >&2; exit 2 ;;
   esac
 done

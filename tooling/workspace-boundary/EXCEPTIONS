@@ -1,10 +1,16 @@
-# Declared reaches beyond the workspace root — Universal Standing Order 19.
+# The guards' own declared reaches beyond the workspace root — Universal Standing Order 19.
 #
 # Format:  <repo-relative-path><TAB><what it is for>
 #
-# An entry without a purpose is rejected by the check. That is the point: USO 19
-# makes the exception the evidence, so an exception that records only a path has
-# recorded the half that was never in question.
+# This list ships with the guards and declares their own files, nothing else. A
+# project that carries the guards leaves it as published and declares its own
+# exceptions in .fse-boundary at its root; an entry here naming a path outside
+# tooling/ is refused by the check, so the two cannot be mixed by accident.
+#
+# An entry without a purpose is refused. That is the point: USO 19 makes the
+# exception the evidence, so an exception that records only a path has recorded
+# the half that was never in question. An entry naming a file the repository
+# does not track is refused as well.
 #
 # Every entry here is a file whose SOURCE TEXT contains out-of-root path
 # literals. None of them reaches such a path at runtime; they carry the literals
@@ -15,4 +21,3 @@ tooling/workspace-boundary/check-workspace-boundary.sh	Holds the out-of-root pat
 tooling/blind-spot-proofs/prove.sh	Plants out-of-root paths in throwaway temp repositories so each control here is proven to fire. The paths exist to be caught.
 tooling/context-fence/check-context-fence.sh	Resolves ignore files under the root it is given; the home-directory literals are pattern text for the required credential-file set.
 tooling/path-sanitizer/check-path-sanitizer.sh	Holds traversal and out-of-root pattern text, and documents the forms the VERIFY-time companion misses. The literals are the matcher and its argument, not a destination.
-templates/.claude/settings.json	A deny-by-default permission floor shipped for adopters. The home-directory and parent-directory paths in it are the shapes it DENIES; the file reaches nothing.

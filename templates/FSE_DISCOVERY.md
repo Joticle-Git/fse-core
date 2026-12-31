@@ -75,12 +75,36 @@ Close a gap by fixing it and removing the row. Large gaps graduate to `FSE_STATE
 ## FSE Compliance at Discovery
 
 - [ ] `FSE.md` present at project root
-- [ ] `FSE_STATE.md` present at project root
+- [ ] `FSE_STATE.md` present at project root, with its session log and this onboarding session claimed in it
 - [ ] `FSE_DISCOVERY.md` present at project root (this file)
-- [ ] AI tool configured to read foundation files at session start (e.g. `.claude/instructions.md`, `.cursorrules`)
+- [ ] `FSE_CONFORMANCE.md` present at project root, pinning the fse-core release this project follows
+- [ ] AI tool configured to read foundation files at session start (the bridge file that tool reads — Claude Code's instructions file, Cursor's rules file, or the equivalent)
 - [ ] Universal Standing Orders reviewed and acknowledged
 - [ ] Project-Specific Standing Orders drafted in `FSE.md`
 - [ ] Warning baseline recorded in `FSE_STATE.md` (`FSE.md` points at it rather than restating it)
 - [ ] First session priorities recorded in `FSE_STATE.md`
 
-When every box is checked, FSE onboarding is complete.
+## Enforcement at Discovery
+
+How Universal Standing Order 20 stands in this project on the day it adopted FSE. Every row is a fact to record, not a goal. A project with no enforcement point says so here and in `FSE.md`, and that statement is a finding carried forward, not a box ticked.
+
+| Field | Value |
+|-------|-------|
+| Guards carried from | [fse-core release tag, and the commit that tag resolved to on the day it was taken] |
+| Entry point | `tooling/gates/run-gates.sh` |
+| Gate roster | [filled in `FSE.md` — or which slots are still open, and whose decision each is] |
+| First run through the entry point | [date · session side or enforcement point · commit · result] |
+| Enforcement point | [the file that defines the independent run — or none, and why] |
+| Rule that makes a failure block a change | [the platform rule, who set it and when — or not set: failures are reported and block nothing] |
+| Who can change that rule | [roles or names. Not the sessions it constrains] |
+| Pre-push hook | [mounted in this clone on YYYY-MM-DD — or not mounted] |
+| Read surface | [the ignore file installed, and what `tooling/context-fence` reported] |
+| Agent permission floor | [installed at the agent's settings path — or not applicable to this agent, and what stands in for it] |
+| Boundary exceptions declared | [each path in `.fse-boundary` and what it is for — or none] |
+
+- [ ] The guards are carried whole from one fse-core release, and nothing that came from it has been edited
+- [ ] The entry point has been run, and its result is recorded above
+- [ ] The enforcement point is named in `FSE.md`, or its absence is declared there with the reason
+- [ ] The rule that makes it bind is set, or its absence is an open decision in `FSE.md`
+
+When every box in both lists is checked, FSE onboarding is complete. A box that cannot be checked becomes a row in Gaps to Fill.

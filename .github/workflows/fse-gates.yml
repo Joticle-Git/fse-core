@@ -1,0 +1,69 @@
+# The enforcement point (Universal Standing Order 20).
+#
+# This file defines the independent run of the gate roster: the one place the
+# roster is run that a working session cannot alter in the course of its own
+# work. It calls the same entry point the session calls, against the same list,
+# on three systems. Its record against a commit is the evidence; a session's
+# report that the gates passed is not.
+#
+# What it does not do by itself: block anything. A run that fails is a red mark
+# beside a commit until the platform is told to require it. Require the check
+# named `fse-gates` on the default branch, or this is a report and not a gate.
+#
+# Changing this file changes a control. The roster guard reads it as text and
+# refuses a call to the entry point that is wrapped, chained or allowed to fail.
+
+name: fse-gates
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  roster:
+    name: roster (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    # A ceiling, so that a run which hangs is a failure and not a wait. The
+    # roster is mostly process starts, which are slowest on Windows; a run that
+    # is cut off here fails the check below like any other failure.
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        # Named images, not "latest": the run does not change underneath the
+        # commit it is a record of. Three systems because the guards are text
+        # tools, and each system ships a different awk, sed and grep.
+        os: [ubuntu-24.04, macos-15, windows-2025]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # Pinned to a commit, not a tag. A tag can be moved; this cannot.
+      # 3d3c42e5aac5ba805825da76410c181273ba90b1 is actions/checkout v7.0.1.
+      - name: Check out the commit with its full history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # The system's own Bash on each image: 3.2 on macOS, where it matters.
+      - name: Run the gate roster
+        run: /bin/bash tooling/gates/run-gates.sh --where ci
+
+  # One check to require. It passes only when every system above passed, and it
+  # runs even when they did not, because a job that is skipped is reported to a
+  # required check as success.
+  fse-gates:
+    name: fse-gates
+    needs: roster
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Every system passed
+        env:
+          ROSTER_RESULT: ${{ needs.roster.result }}
+        run: test "$ROSTER_RESULT" = "success"

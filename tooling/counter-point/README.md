@@ -16,9 +16,22 @@ what was approved, what happened instead, and that the operator decided. The
 marker mirrors `run-provenance`'s `**Run:**`. A marker is used rather than prose
 matching because prose matching makes a gate into an opinion about wording.
 
-`--from` grandfathers sessions at or before a threshold; it defaults to the
-session that introduced the rule. Retro-fitting a marker onto closed history
-would be editing the record to suit a check, which is backwards.
+`--from N` names the first session held to the rule, and defaults to 1: every
+session. A project that adopted the triggers partway through its history names
+the session it adopted them at, on its gate roster, where the excusal is stated
+and reviewed. Retro-fitting a marker onto closed history would be editing the
+record to suit a check, which is backwards — and a threshold nobody wrote down
+is the same excusal with no one answerable for it. Until SESSION_26 the default
+was this repository's own adoption point, which every other project then
+inherited without having chosen it.
+
+The outcome words are the methodology's own, from Session End: `success`,
+`partial`, `reverted`, `stood down`, and `in progress` for a claim still open. A
+row reading anything else — `failed` included — carries no recognized outcome
+and is a finding. `tooling/stale-claim` reads the same row with the same words.
+
+An entry is its heading and everything down to the next heading of level three
+or above. A marker under a later heading belongs to whatever that heading is.
 
 ## What this does not claim
 
@@ -43,13 +56,18 @@ Per Universal Standing Order 14, clause 4. Each form is planted and run by
   the one above.
 - **A `**Diverged:**` line that is present, well-formed and false.** The check
   reads for the marker and for content after it. It cannot read for truth.
-- **Divergence recorded somewhere other than the session's own history entry** —
-  a commit message, a separate report, a conversation.
-- **Any session at or before the threshold.**
+- **Any session before the threshold given as `--from`.**
+- **A row whose identifier is not `SESSION_` and a plain number.** The
+  methodology permits hierarchical identifiers; this reads the flat ones, and a
+  hierarchical row is passed over without a word.
 
 A non-clean close with no marker, a marker with nothing after it, a non-clean
-close with no history entry, and a row carrying no recognised status are **not**
-blind spots: they are the findings, and they exit 1.
+close with no history entry, and a row carrying no recognized outcome are **not**
+blind spots: they are the findings, and they exit 1. Nor is a divergence
+recorded somewhere other than the session's own entry — a commit message, a
+separate report. That was declared blind in the first draft and found to fire
+when tested: the check demands the marker where it looks, and not finding it
+there is the finding.
 
 ## A bug worth keeping on the record
 

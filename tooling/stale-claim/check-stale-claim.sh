@@ -42,7 +42,7 @@ while [[ $# -gt 0 ]]; do
   case "$1" in
     --days) DAYS="${2:-}"; shift 2 ;;
     --file) STATE_OVERRIDE="${2:-}"; shift 2 ;;
-    -h|--help) sed -n '2,33p' "$0"; exit 0 ;;
+    -h|--help) awk 'NR <= 2 { next } /^# =+$/ { exit } { sub(/^# ?/, ""); print }' "$0"; exit 0 ;;
     *) echo "check-stale-claim: unknown arg: $1" >&2; exit 2 ;;
   esac
 done
@@ -68,6 +68,26 @@ now="$(date -u +%s)" || { echo "check-stale-claim: cannot read the clock" >&2; e
 
 trim() { local v="$1"; v="${v#"${v%%[![:space:]]*}"}"; printf '%s' "${v%"${v##*[![:space:]]}"}"; }
 
+# Seconds at 00:00 UTC for a civil date, by arithmetic. `date -d` does this in
+# one call and exists only in GNU date; this guard also runs on a BSD userland.
+# Fails on a date that does not exist, as `date -d` did.
+epoch_of() {                   # $1 = YYYY-MM-DD
+  local y=$((10#${1:0:4})) m=$((10#${1:5:2})) d=$((10#${1:8:2})) dim era yoe doy doe
+  (( m >= 1 && m <= 12 && d >= 1 )) || return 1
+  case $m in
+    4|6|9|11) dim=30 ;;
+    2) if (( (y % 4 == 0 && y % 100 != 0) || y % 400 == 0 )); then dim=29; else dim=28; fi ;;
+    *) dim=31 ;;
+  esac
+  (( d <= dim )) || return 1
+  (( m <= 2 )) && y=$((y-1))
+  era=$(( (y >= 0 ? y : y - 399) / 400 ))
+  yoe=$(( y - era * 400 ))
+  doy=$(( (153 * (m > 2 ? m - 3 : m + 9) + 2) / 5 + d - 1 ))
+  doe=$(( yoe * 365 + yoe / 4 - yoe / 100 + doy ))
+  printf '%s' $(( (era * 146097 + doe - 719468) * 86400 ))
+}
+
 open_count=0; stale=(); checked=0
 while IFS= read -r line; do
   [[ -z "$line" ]] && continue
@@ -85,7 +105,7 @@ while IFS= read -r line; do
     echo "check-stale-claim: $id is open and its date '$day' is not YYYY-MM-DD" >&2
     exit 2
   fi
-  claimed="$(date -u -d "$day" +%s 2>/dev/null)" || {
+  claimed="$(epoch_of "$day")" || {
     echo "check-stale-claim: cannot parse the date '$day' on $id" >&2; exit 2; }
   age=$(( (now - claimed) / 86400 ))
   (( age > DAYS )) && stale+=("$id open $age day(s), claimed $day — outcome cell reads '$outcome'")

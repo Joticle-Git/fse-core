@@ -104,17 +104,35 @@ Record debt that was knowingly accepted. Format:
 
 *No technical debt recorded yet.*
 
+## Session Log
+
+One row per session, in the order the sessions happened. This table is where custody is taken and released (Universal Standing Order 15).
+
+- **At VERIFY** a session adds its row with the outcome `in progress`, before it changes anything else in the record. That row is the claim. While any row reads `in progress` the record is held, and the next session stops and names the holder.
+- **At Session End** the session replaces `in progress` with what happened: `success`, `partial`, `reverted` or `stood down`. No other word is an outcome.
+
+The first row below is the onboarding session's own claim. Fill its date when the row is taken; close it when onboarding ends.
+
+| Session | Date | Scope | Outcome | Report |
+|---------|------|-------|---------|--------|
+| SESSION_01 | [YYYY-MM-DD] | FSE onboarding — foundation files, guards carried in, gate roster filled | in progress | (no separate report — recorded under Session History) |
+
 ## Session History
 
 Most recent session first. Each entry is short — the diff tells the story of *what*; this log captures *why*.
 
+An entry is headed by its session identifier, written as it is in the Session Log, and carries two lines every time: where the session was taken (**Verified at:**) and what it ran under (**Run:**, per Universal Standing Order 17). A session that did not close `success` adds a third, **Diverged:** — what was approved, what happened instead, and that the operator decided. The guards read these lines by their markers, so the markers are written exactly as shown.
+
 ---
 
-### [YYYY-MM-DD] — FSE Onboarding
+### SESSION_01 — [YYYY-MM-DD] — FSE Onboarding
+**Verified at:** commit `[the commit VERIFY named]`. [Whether the record was held, and by what.]
+**Run:** model `[model id]` · mode `[effort or mode]` · substitution: [none observed — or what the model fell back to — or: undetectable, nothing in this session reports one]
 **Goal:** Adopt FlowState Engineering for this project.
 **Done:**
 - Created `FSE.md`, `FSE_STATE.md`, `FSE_DISCOVERY.md` at project root.
 - Ran initial infrastructure discovery — see `FSE_DISCOVERY.md`.
+- Carried the guards in at the pinned release, filled the gate roster, and ran it through its entry point.
 - Confirmed build state and recorded baseline.
 **Next:** Begin first FSE session against the top priority in `FSE_STATE.md`.
 **Notes:** [Anything worth flagging for the next session.]

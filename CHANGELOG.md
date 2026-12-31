@@ -2,18 +2,234 @@
 
 All notable changes to the FlowState Engineering methodology.
 
-The version in `VERSION` tracks the methodology itself — the `FSE START … FSE END`
-block published in `FSE.md` and `templates/FSE.md`. Editing that block is a version
-event: it bumps `VERSION` and is mirrored by a git tag. Changes that do not touch
-the methodology block (tooling, published summaries, repository hygiene) ship
-without a version bump and are not listed here.
+The version in `VERSION` tracks what this repository publishes: the methodology — the
+`FSE START … FSE END` block in `FSE.md` and `templates/FSE.md` — and, with it, the
+templates an adopter fills in and the guards under `tooling/` that an adopter carries
+at the release it pins. Editing the block is a version event: it bumps `VERSION` and
+is mirrored by a git tag. A change to a template or a guard reaches an adopter only
+through a release, so from 1.14.0 it is listed under the release that first carries
+it; one that should not wait for the next change to the block ships as a patch, as
+1.13.1 did. Published summaries and repository hygiene ship without a version bump
+and are not listed here.
 
 This project follows [Semantic Versioning](https://semver.org/):
 **major** — a change that invalidates existing conformance;
 **minor** — an additive, backward-compatible rule;
-**patch** — clarification or terminology with no behavioural change.
+**patch** — clarification or terminology with no behavioural change, or a correction
+to a template or a guard that adds no rule.
 
-Dates are the release (tag) dates.
+Dates are the date of the release commit — the commit its tag names.
+
+## [1.14.0] — 2026-12-31
+
+The first release of the Enterprise Assurance programme. An external review of the
+published Security & Isolation record graded its record-keeping high and the protection
+it describes low, and was right on both counts: every guard this repository shipped was
+run by the session it constrains. This release is about where a check runs and who can
+switch it off.
+
+### Added — Universal Standing Order 20: Independent Enforcement
+- **A gate binds only where the party it constrains cannot alter it.** A check a session
+  runs, can edit, and can exempt itself from is diligence, and is not a control. Every
+  check a project relies on runs at an enforcement point outside the session's reach,
+  and a failure there blocks the change from being integrated. The session's own run of
+  the same checks is preparation, and is evidence of nothing.
+- **One declared list, one entry point.** A project's checks are written down once and
+  run through one entry point, unchanged, by the session and by the enforcement point.
+  A check on no list is a finding.
+- **A declared absence is loud, and is not compliance.** A project with no enforcement
+  point says so, with the reason, in the place it would have named one, and from then on
+  reports every result as session-run.
+- **VERIFY step 4** runs the project's declared gates through that entry point: a check
+  run from memory, or from a previous session's notes, is not the step. **Session End
+  step 1** says where a clean build was established — the enforcement point's run
+  against the commit, or that it has not run, or that the project has none. Both steps
+  are reworded in place. No step is added and none renumbers.
+
+### Added — the gate
+- **`tooling/gates/`.** `check-gates.sh` fails when a script under `tooling/` is on no
+  line of the roster, when a roster line cannot be run as written, or when the
+  enforcement definition does not call the entry point plainly. `run-gates.sh` is the
+  entry point: it validates the roster before it runs anything, and runs each line as
+  words and never through a shell, so no line can be made to pass by appending
+  `|| true`. `install-hooks.sh` mounts a pre-push hook and reports whether the one
+  mounted is, byte for byte, the one shipped.
+- **The roster** is a fenced `gates` block in the project's own part of `FSE.md`. A line
+  still holding a bracketed slot fails it. The published template leaves two — the
+  enforcement point, and the base of the history scan — because a default there would
+  be a decision nobody made.
+- **An enforcement definition for adopters**, `templates/ci/fse-gates.yml`, which
+  fse-core runs itself; the roster guard holds the published copy and the running copy
+  byte for byte identical. Linux, macOS and Windows; a read-only token; full history;
+  the checkout action pinned to a commit id; one check, `fse-gates`, to require.
+- **`tooling/doc-paths` and `tooling/version-event`.** fse-core's own VALIDATE gate has
+  had two clauses since its first session — links and paths resolve; the methodology
+  block changes only with a version — and neither was ever a check. Both are now, and
+  both had failed in practice: this changelog's five newest headings had no link
+  definition and rendered as bracketed text, and the tags v1.1.0, v1.2.0 and v1.2.1 each
+  shipped a README that said 1.0.0. The definitions are added here. The tags are not
+  rewritten.
+- **`tooling/adoption-rehearsal`.** Builds a project from the published templates and
+  guards, clones it the way a colleague on a default Windows installation receives it,
+  and runs that project's roster on both sides. It exists because of what the first
+  rehearsal found, run by hand before the script was written: **of the fifteen gates
+  then on the roster, eight failed in a project built from the templates as they
+  stood.** Six of the eight were guards released in 1.13.1 or earlier, failing on
+  templates released beside them. Every other check in this repository reads this
+  repository; what it publishes is used somewhere else.
+
+### Fixed — guards that reported green on what they had not read
+Each of the first five was reproduced against the guard as released before it was
+changed, and is now a planted proof.
+- **`run-provenance` has not been reading the newest entry.** Since 1.8.0, the release
+  that introduced it, the guard read each session entry from its heading to the end of
+  the file. In a record kept newest first — the order the template prescribes — an entry
+  with no `**Run:**` line passed if any older entry had one, so Universal Standing Order
+  17 was enforced on the oldest entry in scope and on no other. The guard's proofs each
+  used a record holding one entry, and none could show it. Read with the corrected
+  guard, no entry in fse-core's own record was passing on another's: each of the six
+  from SESSION_20 on names its own run.
+- **Two record guards shipped fse-core's own session numbers as defaults.**
+  `counter-point` read from session 24 and `run-provenance` from session 20, the
+  sessions in which fse-core introduced each rule. In any other project the first
+  skipped every session below 24 and reported clean — naming the rows it had skipped as
+  rows checked — and the second refused to run until the project reached session 20.
+  Both now read from the first session. `--from N` and `--since N` set a floor, and
+  fse-core's own floors are written on its roster, where an exemption can be seen.
+- **The pre-push secret scan missed three kinds of push.** It read the net difference of
+  the pushed range, so a secret added in one commit and removed in the next was pushed
+  unread. On a new branch it read only the newest commit. And a push onto a remote tip
+  the clone did not hold made the comparison fail, which was read as nothing to report —
+  exit 0 beside git's own "bad object". The range is now read commit by commit,
+  including commit messages and annotated tag messages, and a git failure is a refusal.
+- **`notification-gate` passed in a shallow clone** — the checkout a build server makes
+  by default. The oldest commit present has no parent to compare against, so a commit
+  that changes the methodology block read as one that does not, and the gate reported
+  itself not engaged. It now refuses. It also gains `--since REF`, which reads every
+  commit after `REF` that changes the block: run without it the gate reads one commit,
+  and an enforcement point is handed the tip of a push, which is rarely that commit.
+- **`counter-point` read past the end of an entry.** It bounded an entry at the next
+  session heading only, so a `**Diverged:**` line under any other heading further down
+  the file satisfied a non-clean close that had not named its divergence. An entry now
+  ends at the next heading of its own level or above. Two smaller faults with it: a row
+  whose identifier is not `SESSION_` and a plain number was skipped without a word,
+  which is now a declared blind form; and an outcome the methodology's own list does not
+  contain, `failed`, was accepted. A row reading `failed` is now reported as carrying no
+  recognized outcome.
+- **The proof harness counted any non-zero exit as a catch.** A guard that could not run
+  at all satisfied a declaration that it catches a planted violation. The harness now
+  tells fired from silent from could-not-run. Three declarations had been passing on a
+  refusal; they are restated as refusals and checked as refusals.
+- **`--help` printed by line number in eight guards**, and several of the ranges no
+  longer matched the header they were written for. Each now prints its own header, up
+  to the rule that closes it.
+
+### Changed — what a project carries and what it owns
+- **A project carries `tooling/` whole, at the release it pins, and does not edit it.**
+  What a project decides it writes in files it owns: the roster, its ignore file, and a
+  new one, **`.fse-boundary`**, at its root.
+- **Boundary exceptions divide.** `tooling/workspace-boundary/EXCEPTIONS` now declares
+  only the guards' own files and travels with them; an entry in it that is not under
+  `tooling/` is a finding. A project's own exceptions go in `.fse-boundary`.
+  `path-sanitizer` reads both lists on the same terms.
+- **A dead exception is a finding.** An entry naming a path git does not track is
+  refused in either list: an exception granted in advance, to a file that does not
+  exist yet, is leave nobody reviewed.
+- **`doc-paths --carried PATH`** names documents a project carries and does not own.
+  Their links are still held; the paths they name in code spans are not, because a
+  carried document describes the repository it came from. Text inside the methodology
+  block is carried text in every document, for the same reason.
+- **`tooling/.gitattributes`** keeps the guards' line endings in whatever project
+  carries them. A clone made with line-ending conversion on, the default on Windows,
+  otherwise receives shell scripts a POSIX shell cannot run.
+- **The secret scan is a gate**, with two new forms: `--tracked` reads every tracked
+  file, and `--history [BASE]` reads every commit after a base. It runs on bash 3.2 and
+  POSIX awk, and reads fse-core's tracked files in about eight seconds on the machine
+  where the released scanner was estimated at four minutes for the same files. Its
+  closing line now counts the lines an `fse-allow` annotation suppressed, on every run.
+- **Portability.** Three guards and the proof harness used constructs the shell shipped
+  with macOS does not have, and the secret scanner a fourth. All are rewritten for
+  bash 3.2. See the first note below for what that is and is not evidence of.
+
+### Changed — templates and onboarding
+- **`templates/FSE.md`** gains a *Gates* section and the roster, in the project's part
+  of the file.
+- **`templates/FSE_STATE.md`** gains the session log the methodology block has always
+  required, with the onboarding session claimed in it, and a first history entry that
+  carries the lines the record guards read.
+- **`templates/FSE_DISCOVERY.md`** records enforcement at discovery: where the guards
+  came from, the first run through the entry point, the enforcement point or its
+  absence, the rule that makes it bind, and who can change that rule.
+- **`templates/.claudeignore`** is new: the read surface, published. Until now an
+  adopter's first run of `context-fence` failed on a file nothing had given them.
+- **`templates/ONBOARDING_PROMPT.md`** is rewritten. It carries the guards in at a
+  release the operator names, fills the roster, decides the enforcement point with the
+  operator and not alone, runs the gate, and never edits a guard or grants an exception
+  by itself. The released prompt named no guard at all.
+- **`templates/.claude/settings.json`** no longer calls itself deny-by-default. It is a
+  deny list, and says so. Its citation for secret writes is corrected from order 1 to
+  order 7.
+
+### For a project moving its pin to 1.14.0
+1. Replace `tooling/` with this release's, whole.
+2. Move your own lines out of `tooling/workspace-boundary/EXCEPTIONS` and into
+   `.fse-boundary` at your project root. Each must name a tracked file.
+3. Add the *Gates* section and roster from `templates/FSE.md` to your `FSE.md`, and fill
+   its two slots.
+4. Install `templates/ci/fse-gates.yml` where your platform reads it, or declare on the
+   roster that you have no enforcement point, and why.
+5. Run `bash tooling/gates/install-hooks.sh`, then `bash tooling/gates/run-gates.sh`.
+   Expect findings a 1.13.1 run did not report: sessions the two record guards used to
+   skip, a newest entry with no run line of its own, a row whose outcome reads `failed`.
+6. Set the rule on your platform that requires the gate, and record who set it and
+   when. Until then the run reports and blocks nothing.
+
+### What this release does not close
+- **It does not protect the checks.** A change that weakens a guard is run through the
+  weakened guard, and a pull request's run uses the pull request's own copy of every
+  script and of the definition.
+- **Nothing shows that the guards a project runs are the guards that were published.**
+  "Carried, not edited" is a rule this release states and no check yet holds.
+- **Whether a platform requires the run is a platform setting.** No file in a
+  repository can set it or show it.
+- **A session that holds its operator's credential is its operator**, as far as any
+  platform record can tell.
+- **Nothing here bounds what a session does outside the repository.**
+
+### Notes
+- **Nothing in this release has yet run anywhere but one Windows machine.** The
+  portability work was written against bash 3.2 and POSIX awk and checked by reading.
+  The first run of the enforcement definition on Linux and macOS is the first evidence
+  either way, and it happens when the branch is pushed. That is the order this release
+  adds, applied to the release itself.
+- Minor: one standing order is added. None is altered, renumbered or withdrawn; the
+  roll is 1–20 with order 2 withdrawn in place.
+- **Where fse-core itself stands under the order** is recorded in its own `FSE.md`,
+  under *Gates* and OPEN DECISIONS, and not restated here, where it would go stale.
+- **Two bounds, each an exemption for what is behind it.** The history scan and the
+  notification gate read forward from the commit released as v1.13.1. Both were run over
+  all history when that base was set, and `tooling/gates/README.md` and
+  `tooling/secret-scan/README.md` record what each found behind it: five lines of the
+  scanner's own documentation and fixtures, and six methodology changes, the newest of
+  them made after v1.4.0, with no notification committed ahead of them.
+- **Seven `fse-allow` annotations were written by the session they benefit**, on lines
+  of the scanner's own documentation and of the proofs. None is a credential. An
+  exemption its beneficiary approved is the defect the next arc exists to close; until
+  then all seven are listed in the session record for the operator's review.
+- Proofs at release: `prove.sh` confirms **289 declarations** by observation, against
+  94 recorded at 1.13.0. `declaration-coverage` reads **15 guards and 93 declared forms
+  — 79 planted, 14 justified unprovable, 0 unaccounted.** Both derived by running them
+  in SESSION_26.
+- **This file's own preamble changed.** Guards and templates are now listed here,
+  because a project carries them at a release. And the dates are the release commit's:
+  that was already true of all eighteen earlier entries, where "the tag date" was not —
+  v1.1.0 was tagged a day after the commit it names.
+- Six notifications precede this release under
+  `docs/methodology/independent-enforcement/`: the opening artifact and five addenda,
+  each committed ahead of the work it describes. Addenda exist because the opening
+  notification promised that no guard's decisions would change, and running the guards
+  somewhere other than the session that wrote them showed that promise could not be
+  kept honestly.
 
 ## [1.13.1] — 2026-12-30
 
@@ -533,6 +749,12 @@ conformance claim contradicted. Minor bump, consistent with 1.1.0, 1.2.0 and 1.3
   Orders 1–11, Session Numbering & Artifact Lifecycle, and the Module Pattern
   (Context-Bounded Context).
 
+[1.14.0]: https://github.com/Joticle-Git/fse-core/releases/tag/v1.14.0
+[1.13.1]: https://github.com/Joticle-Git/fse-core/releases/tag/v1.13.1
+[1.13.0]: https://github.com/Joticle-Git/fse-core/releases/tag/v1.13.0
+[1.12.0]: https://github.com/Joticle-Git/fse-core/releases/tag/v1.12.0
+[1.11.0]: https://github.com/Joticle-Git/fse-core/releases/tag/v1.11.0
+[1.10.0]: https://github.com/Joticle-Git/fse-core/releases/tag/v1.10.0
 [1.9.0]: https://github.com/Joticle-Git/fse-core/releases/tag/v1.9.0
 [1.8.0]: https://github.com/Joticle-Git/fse-core/releases/tag/v1.8.0
 [1.7.0]: https://github.com/Joticle-Git/fse-core/releases/tag/v1.7.0

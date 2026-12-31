@@ -42,6 +42,9 @@
 #     those are workspace-boundary's finding and duplicating them would teach
 #     people to read one of the two outputs;
 #   - [B4] binary files, and any file over the scan ceiling;
+#   - [B5] a reach in a file that holds a standing exception. The exception is for
+#     the file, as in the companion check, so a traversal added to it later is
+#     excused by a purpose written before the traversal existed.
 # Known loud direction, NOT a blind spot: a traversal inside a comment or an
 # unexecuted string is REPORTED. Declared blind in the first draft and found to
 # fire when tested in SESSION_25 — the matcher reads text, not reachability, so it
@@ -61,7 +64,7 @@ while [[ $# -gt 0 ]]; do
   case "$1" in
     --root) ROOT="${2:-}"; shift 2 ;;
     --staged-only) STAGED_ONLY=1; shift ;;
-    -h|--help) sed -n '2,50p' "$0"; exit 0 ;;
+    -h|--help) awk 'NR <= 2 { next } /^# =+$/ { exit } { sub(/^# ?/, ""); print }' "$0"; exit 0 ;;
     *) echo "path-sanitizer: unknown arg: $1" >&2; exit 2 ;;
   esac
 done
@@ -98,28 +101,45 @@ escapes() {                          # $1 = dir of holder (repo-relative), $2 = 
   for seg in $combined; do
     case "$seg" in
       ''|'.') ;;
-      '..')   if ((${#out[@]})); then unset 'out[-1]'; else return 0; fi ;;
+      '..')   if ((${#out[@]})); then unset "out[$(( ${#out[@]} - 1 ))]"; else return 0; fi ;;
       *)      out+=("$seg") ;;
     esac
   done
   return 1
 }
 
-# The same EXCEPTIONS file the VERIFY-time companion reads. An earlier draft told
-# the operator to declare a reach there and then never read it, so the remedy it
-# printed did not work — a check whose instruction is ineffective is worse than a
-# check with no instruction, because the operator follows it and nothing changes.
-EXC="$ROOT/tooling/workspace-boundary/EXCEPTIONS"
+# The same two lists the VERIFY-time companion reads: the one shipped with the
+# guards, which declares their own files, and the project's own at its root. An
+# earlier draft told the operator to declare a reach and then never read the
+# declaration, so the remedy it printed did not work — a check whose instruction
+# is ineffective is worse than a check with no instruction, because the operator
+# follows it and nothing changes.
+#
+# An entry is honoured here on the terms the companion holds it to, and on no
+# others: it states a purpose, it names a file the repository tracks, and an
+# entry in the shipped list names a path under tooling/. An entry that fails one
+# of those is the companion's finding; here it simply excuses nothing, so the
+# reach it was meant to cover is reported.
+SHIPPED="tooling/workspace-boundary/EXCEPTIONS"
+PROJECT=".fse-boundary"
+TRACKED="$( cd "$ROOT" && git -c core.quotepath=false ls-files 2>/dev/null )"
 EXC_PATHS=""
-if [[ -f "$EXC" ]]; then
+read_list() {                        # $1 = list, relative to the root   $2 = shipped|project
+  local list="$1" kind="$2" line path purpose
+  [[ -f "$ROOT/$list" ]] || return 0
   while IFS= read -r line || [[ -n "$line" ]]; do
     line="${line%$'\r'}"
-    [[ -z "${line// /}" || "$line" == \#* ]] && continue
+    [[ -z "${line//[$' \t']/}" || "$line" == \#* ]] && continue
     path="${line%%[$' \t']*}"
     purpose="${line#"$path"}"; purpose="${purpose#"${purpose%%[![:space:]]*}"}"
-    [[ -n "$purpose" ]] && EXC_PATHS="$EXC_PATHS$path"$'\n'
-  done < "$EXC"
-fi
+    [[ -n "$purpose" ]] || continue
+    [[ "$kind" == shipped && "$path" != tooling/* ]] && continue
+    [[ -n "$TRACKED" ]] && grep -qxF -- "$path" <<<"$TRACKED" || continue
+    EXC_PATHS="$EXC_PATHS$path"$'\n'
+  done < "$ROOT/$list"
+}
+read_list "$SHIPPED" shipped
+read_list "$PROJECT" project
 excepted() {
   local q="$1" e
   while IFS= read -r e; do
@@ -176,7 +196,8 @@ if ((${#findings[@]})); then
   for f in "${findings[@]}"; do echo "  FAIL: $f" >&2; done
   echo "" >&2
   echo "VALIDATE step 2: a reach introduced by this change is the change's to answer for." >&2
-  echo "Declare it in tooling/workspace-boundary/EXCEPTIONS with what it is for, or remove it." >&2
+  echo "Remove it, or declare the file in $PROJECT with what it is for. An exception counts" >&2
+  echo "only for a file the repository tracks, so a reach in an untracked file is never excused." >&2
   exit 1
 fi
 

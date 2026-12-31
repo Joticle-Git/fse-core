@@ -17,9 +17,23 @@
 #                for? An exception without a purpose is not an exception; it is
 #                a path somebody wanted and a reason nobody wrote down.
 #
-# Declared exceptions live in tooling/workspace-boundary/EXCEPTIONS, one per
-# line, as:   <repo-relative-path><TAB or spaces><purpose>
+# Declared exceptions live in two lists, one per line, as:
+#     <repo-relative-path><TAB or spaces><purpose>
 # Lines starting with # are comments.
+#
+#   tooling/workspace-boundary/EXCEPTIONS   shipped with the guards. It declares
+#                                           the guards' own files and nothing
+#                                           else: an entry naming a path outside
+#                                           tooling/ is a finding.
+#   .fse-boundary  (at the root)            the project's own. A project that
+#                                           carries these guards declares here,
+#                                           and leaves the shipped list as it
+#                                           was published.
+#
+# The division exists so that a project never has to edit a file it carries in
+# order to pass its own gate. An exception counts only if it names a file the
+# repository tracks: one naming a path that holds nothing is leave granted in
+# advance to whatever later appears there, and is refused.
 #
 # Blind spot (USO 14). Two of these were found missing AFTER this guard shipped,
 # and missing from this list as well: relative traversal and untracked files, both
@@ -48,7 +62,11 @@
 #   - [B5] UNTRACKED FILES. git ls-files enumerates the index, so a script that reaches
 #     outside the root and is never added is invisible here. Also covered by
 #     path-sanitizer, which reads the working tree;
-#   - [B6] history, siblings, and anything outside --root.
+#   - [B6] history, siblings, and anything outside --root;
+#   - [B7] WHAT AN EXCEPTED FILE GOES ON TO HOLD. An exception is for a file, not
+#     for a line. Once declared, every out-of-root literal in that file passes,
+#     including one added a year after the purpose was written. The purpose is
+#     read by a person at the review that admits it and by nothing afterwards.
 # A tracked symlink escaping the root, and an undeclared out-of-root literal in
 # a script, are NOT blind spots: they are the findings, and they exit 1.
 #
@@ -68,7 +86,7 @@ ROOT=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --root) ROOT="${2:-}"; shift 2 ;;
-    -h|--help) sed -n '2,44p' "$0"; exit 0 ;;
+    -h|--help) awk 'NR <= 2 { next } /^# =+$/ { exit } { sub(/^# ?/, ""); print }' "$0"; exit 0 ;;
     *) echo "workspace-boundary: unknown arg: $1" >&2; exit 2 ;;
   esac
 done
@@ -80,24 +98,37 @@ fi
 ( cd "$ROOT" && git rev-parse --git-dir >/dev/null 2>&1 ) || {
   echo "workspace-boundary: $ROOT is not a git repository — nothing to enumerate" >&2; exit 2; }
 
-EXC="$ROOT/tooling/workspace-boundary/EXCEPTIONS"
-declared=0; bad_exc=()
+SHIPPED="tooling/workspace-boundary/EXCEPTIONS"     # the guards' own files
+PROJECT=".fse-boundary"                             # this project's
+TRACKED="$( cd "$ROOT" && git -c core.quotepath=false ls-files 2>/dev/null )"
+tracked() { [[ -n "$TRACKED" ]] && grep -qxF -- "$1" <<<"$TRACKED"; }
+
+declared=0; n_shipped=0; n_project=0; bad_exc=()
 EXC_PATHS=""
-if [[ -f "$EXC" ]]; then
+read_list() {                      # $1 = list, relative to the root   $2 = shipped|project
+  local list="$1" kind="$2" line path purpose
+  [[ -f "$ROOT/$list" ]] || return 0
   while IFS= read -r line || [[ -n "$line" ]]; do
     line="${line%$'\r'}"
-    [[ -z "${line// /}" ]] && continue
+    [[ -z "${line//[$' \t']/}" ]] && continue
     [[ "$line" == \#* ]] && continue
     path="${line%%[$' \t']*}"
     purpose="${line#"$path"}"; purpose="${purpose#"${purpose%%[![:space:]]*}"}"
     if [[ -z "$purpose" ]]; then
-      bad_exc+=("$path declared with no stated purpose")
+      bad_exc+=("$list: $path is declared with no stated purpose")
+    elif [[ "$kind" == shipped && "$path" != tooling/* ]]; then
+      bad_exc+=("$list: $path is outside tooling/ — the list shipped with the guards declares their own files only; a project's exception goes in $PROJECT")
+    elif ! tracked "$path"; then
+      bad_exc+=("$list: $path is declared and the repository tracks no such file — leave granted in advance is refused")
     else
       EXC_PATHS="$EXC_PATHS$path"$'\n'
       declared=$((declared+1))
+      if [[ "$kind" == shipped ]]; then n_shipped=$((n_shipped+1)); else n_project=$((n_project+1)); fi
     fi
-  done < "$EXC"
-fi
+  done < "$ROOT/$list"
+}
+read_list "$SHIPPED" shipped
+read_list "$PROJECT" project
 
 excepted() {                       # $1 = repo-relative path
   local p="$1" e
@@ -143,16 +174,17 @@ if ((${#findings[@]})); then
   rc=1
 fi
 if ((${#bad_exc[@]})); then
-  echo "workspace-boundary: ${#bad_exc[@]} exception(s) without a purpose" >&2
+  echo "workspace-boundary: ${#bad_exc[@]} exception(s) that do not stand" >&2
   for b in "${bad_exc[@]}"; do echo "  FAIL exception: $b" >&2; done
   rc=1
 fi
 if [[ $rc -ne 0 ]]; then
   echo "" >&2
   echo "Universal Standing Order 19: the default is refusal. A path outside the root is" >&2
-  echo "declared in EXCEPTIONS with what it is for, or it is not reached." >&2
+  echo "declared with what it is for — a project's in $PROJECT, the guards' own in" >&2
+  echo "$SHIPPED — or it is not reached." >&2
   exit 1
 fi
 
-echo "workspace-boundary: nothing tracked reaches beyond the root; $declared declared exception(s), each with a purpose"
+echo "workspace-boundary: nothing tracked reaches beyond the root; $declared declared exception(s), each naming a tracked file and what it is for ($n_shipped the guards' own, $n_project this project's)"
 exit 0

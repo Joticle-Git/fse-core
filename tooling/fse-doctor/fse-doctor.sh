@@ -31,6 +31,12 @@ set -u
 CORE_REPO="https://github.com/Joticle-Git/fse-core.git"
 SUPPORTED_SCHEMA=1
 VERBS="create|alter|seed|drop|fix|verify"
+# A hard-coded visual literal after a colon: a hex colour, rgb()/rgba(), or a
+# non-zero px length. Written without \b, which is a GNU extension: each word
+# boundary is spelled out as the character class it stands for.
+W='0-9A-Za-z_'
+LITERAL_RE=":[^;{]*#[0-9a-fA-F]{3,8}([^$W]|\$)|:([^;{]*[^$W;{])?rgba?\(|:[^;{]*[^0a-zA-Z-][1-9][0-9]*px([^$W]|\$)"
+LAYOUT_A_RE="^db/[A-Za-z0-9_]+/[0-9]{3}_(${VERBS})_[a-z0-9_]+\.sql\$"
 
 CONF=""; ROOT=""; NO_NET=0; QUIET=0
 fail_hits=(); warn_hits=(); note_hits=(); suppressed=0
@@ -41,7 +47,7 @@ while [[ $# -gt 0 ]]; do
     --root)  ROOT="${2:-}"; shift 2 ;;
     --no-net) NO_NET=1; shift ;;
     --quiet) QUIET=1; shift ;;
-    -h|--help) sed -n '2,30p' "$0"; exit 0 ;;
+    -h|--help) awk 'NR <= 2 { next } /^# =+$/ { exit } { sub(/^# ?/, ""); print }' "$0"; exit 0 ;;
     *) echo "unknown arg: $1" >&2; exit 2 ;;
   esac
 done
@@ -189,7 +195,7 @@ latest_tag=""
 if [[ $NO_NET -eq 0 && -n "$pin" ]]; then
   latest_tag="$(git ls-remote --tags --refs "$CORE_REPO" 2>/dev/null \
     | sed -E 's#.*refs/tags/##' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' \
-    | sort -t. -k1,1V -k2,2V -k3,3V | tail -1)"
+    | sed 's/^v//' | sort -t. -k1,1n -k2,2n -k3,3n | sed 's/^/v/' | tail -1)"
   if [[ -z "$latest_tag" ]]; then
     warn "pin | could not reach fse-core to check drift (offline?) — use --no-net to silence"
   else
@@ -199,7 +205,7 @@ if [[ $NO_NET -eq 0 && -n "$pin" ]]; then
     if [[ "$pin" != "$latest_tag" ]]; then
       behind="$(git ls-remote --tags --refs "$CORE_REPO" 2>/dev/null \
         | sed -E 's#.*refs/tags/##' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' \
-        | sort -t. -k1,1V -k2,2V -k3,3V | awk -v p="$pin" 'BEGIN{s=0} {if(s)c++} $0==p{s=1} END{print c+0}')"
+        | sed 's/^v//' | sort -t. -k1,1n -k2,2n -k3,3n | sed 's/^/v/' | awk -v p="$pin" 'BEGIN{s=0} {if(s)c++} $0==p{s=1} END{print c+0}')"
       warn "pin | pinned at $pin; latest fse-core is $latest_tag ($behind release(s) behind) — rebase ritual due"
     fi
   fi
@@ -230,6 +236,7 @@ glob_to_regex() {              # translate a scope glob into an ERE
 }
 is_suppressed() {              # $1=path $2=uso -> 0 if a matching deviation covers it
   local path="$1" uso="$2" i re
+  ((${#dev_ids[@]})) || return 1
   for i in "${!dev_ids[@]}"; do
     [[ -z "${dev_scopes[$i]}" ]] && continue
     [[ "${dev_rules[$i]}" != "$uso" ]] && continue
@@ -245,7 +252,8 @@ record() {                     # $1=uso $2=path:line $3=desc
 }
 
 # tracked, source-ish files only — never scan build output or vendor trees
-mapfile -t FILES < <(git -C "$ROOT" ls-files 2>/dev/null \
+FILES=()
+while IFS= read -r f; do [[ -n "$f" ]] && FILES+=("$f"); done < <(git -C "$ROOT" ls-files 2>/dev/null \
   | grep -vE '(^|/)(bin|obj|node_modules|dist|\.git|artifacts)/' || true)
 
 # -- claims: tier2_present files must exist
@@ -269,7 +277,7 @@ for f in "${FILES[@]:-}"; do
   while IFS=: read -r ln _; do
     [[ -z "$ln" ]] && continue
     record "USO-01" "$f:$ln" "stub/TODO marker"
-  done < <(grep -nE '\b(TODO|FIXME|NotImplementedException)\b' "$ROOT/$f" 2>/dev/null | cut -d: -f1 | sed 's/$/:/')
+  done < <(grep -nwE '(TODO|FIXME|NotImplementedException)' "$ROOT/$f" 2>/dev/null | cut -d: -f1 | sed 's/$/:/')
 done
 
 # -- USO-08: token-first — hard-coded visual literals outside the token file
@@ -281,7 +289,7 @@ for f in "${FILES[@]:-}"; do
   while IFS= read -r hit; do
     [[ -z "$hit" ]] && continue
     record "USO-08" "$f:${hit%%:*}" "hard-coded visual literal (use a ${css_prefix}* token)"
-  done < <(grep -nE ':[^;{]*(#[0-9a-fA-F]{3,8}\b|\brgba?\(|[^0a-zA-Z-][1-9][0-9]*px\b)' "$ROOT/$f" 2>/dev/null | cut -d: -f1 | sed 's/$/:/')
+  done < <(grep -nE "$LITERAL_RE" "$ROOT/$f" 2>/dev/null | cut -d: -f1 | sed 's/$/:/')
 done
 
 # -- USO-13: query artifact discipline — the declared sql_layout is authoritative
@@ -291,7 +299,7 @@ if [[ "$sql_layout" == "A" ]]; then
     [[ -z "$f" ]] && continue
     if [[ "$f" == db/migrations/* ]]; then
       record "USO-13" "$f:1" "layout A declared but a flat db/migrations/ ledger is present (mixed layouts)"
-    elif ! [[ "$f" =~ ^db/[A-Za-z0-9_]+/[0-9]{3}_(${VERBS})_[a-z0-9_]+\.sql$ ]]; then
+    elif ! [[ "$f" =~ $LAYOUT_A_RE ]]; then
       record "USO-13" "$f:1" "layout A requires db/{Module}/{NNN}_{verb}_{object}.sql with verb in ${VERBS//|/,}"
     fi
   done

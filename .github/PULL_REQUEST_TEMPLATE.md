@@ -34,6 +34,14 @@ FSE changes should be grounded in real project experience, not theory. Briefly d
 
 Does this change the meaning, intent, or required behavior of any existing FSE rule, template, or document? If yes, explain what downstream adopters would need to do.
 
+## The gate
+
+- [ ] I ran `bash tooling/gates/run-gates.sh` and it passed. That run is mine and is preparation; the `fse-gates` check on this pull request is what decides
+- [ ] If this changes the methodology block: both copies are identical, `VERSION` and the changelog moved, and the notification was committed before the change
+- [ ] If this changes a guard: every form it cannot see is declared and planted, or marked unprovable with the reason
+- [ ] If this adds a script under `tooling/`: it is on the roster in `FSE.md` and on the one published in `templates/FSE.md`
+- [ ] This weakens no guard, switches none off, and adds no exemption — or it does, and the section above says which and why
+
 ## Checklist
 
 - [ ] I have read CONTRIBUTING.md

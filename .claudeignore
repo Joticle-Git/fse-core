@@ -1,5 +1,5 @@
 # ============================================================================
-# .claudeignore — the read surface (VERIFY step 6, Universal Standing Order 1)
+# .claudeignore — the read surface (VERIFY step 6, Universal Standing Order 7)
 # ----------------------------------------------------------------------------
 # What a session must not read. Enforced by tooling/context-fence.
 #

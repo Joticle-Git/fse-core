@@ -51,7 +51,7 @@ ROOT=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --root) ROOT="${2:-}"; shift 2 ;;
-    -h|--help) sed -n '2,42p' "$0"; exit 0 ;;
+    -h|--help) awk 'NR <= 2 { next } /^# =+$/ { exit } { sub(/^# ?/, ""); print }' "$0"; exit 0 ;;
     *) echo "context-fence: unknown arg: $1" >&2; exit 2 ;;
   esac
 done
@@ -74,7 +74,7 @@ if [[ ${#IGNORE_FILES[@]} -eq 0 ]]; then
   exit 2
 fi
 
-DECLARED="$(cat "${IGNORE_FILES[@]}" 2>/dev/null | sed 's/\r$//' | sed 's/#.*//' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//' | sed '/^$/d')"
+DECLARED="$(cat "${IGNORE_FILES[@]}" 2>/dev/null | tr -d '\r' | sed 's/#.*//' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//' | sed '/^$/d')"
 
 declared_has() {                      # $1 = required pattern
   local want="$1" line

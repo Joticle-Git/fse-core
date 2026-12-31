@@ -33,23 +33,36 @@
 #     a commit message rather than the entry — and found to FIRE when tested in
 #     SESSION_25. It is a loud direction, not a blindness: the check demands the
 #     marker where it looks, and not finding it there is the finding.)
-#   - [B4] any session at or before the grandfather threshold.
+#   - [B4] any session before the threshold given as --from;
+#   - [B5] a row whose identifier is not SESSION_ and a plain number. The
+#     methodology permits hierarchical identifiers; this reads the flat ones, and
+#     a hierarchical row is passed over without a word.
 # A non-clean close with no marker, and a marker with nothing after it, are NOT
 # blind spots: they are the findings, and they exit 1. Each blind form above is
 # planted and run by tooling/blind-spot-proofs/prove.sh.
 #
+# The outcome words are the methodology's own, from Session End: success,
+# partial, reverted, stood down — and "in progress" for a claim still open. A row
+# reading anything else, "failed" included, carries no recognized outcome and is
+# a finding. One vocabulary, so that this guard and the stale-claim guard cannot
+# read the same row two ways.
+#
 # Usage:  check-counter-point.sh [--root PATH] [--state FILE] [--from N]
+#         --from N   the first session number held to the rule (default 1). A
+#                    project that adopted the triggers partway through its
+#                    history names the session it adopted them at, on its gate
+#                    roster.
 # Exit:   0 every non-clean close names its divergence | 1 finding | 2 cannot run
 # ============================================================================
 set -u
 
-ROOT=""; STATE=""; FROM=24
+ROOT=""; STATE=""; FROM=1
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --root)  ROOT="${2:-}"; shift 2 ;;
     --state) STATE="${2:-}"; shift 2 ;;
     --from)  FROM="${2:-}"; shift 2 ;;
-    -h|--help) sed -n '2,40p' "$0"; exit 0 ;;
+    -h|--help) awk 'NR <= 2 { next } /^# =+$/ { exit } { sub(/^# ?/, ""); print }' "$0"; exit 0 ;;
     *) echo "counter-point: unknown arg: $1" >&2; exit 2 ;;
   esac
 done
@@ -68,7 +81,7 @@ fi
 # non-clean close and the control fired on all of them — which, tested only
 # against violations, is indistinguishable from working.
 CLEAN_RE='^(success|in progress)$'
-KNOWN_RE='^(success|partial|reverted|failed|stood down|in progress)$'
+KNOWN_RE='^(success|partial|reverted|stood down|in progress)$'
 
 status_of() {                      # $1 = table row
   local f s
@@ -92,17 +105,21 @@ while IFS= read -r line; do
   (( 10#$num >= 10#$FROM )) || continue
 
   status="$(status_of "$line")" || {
-    findings+=("$id carries no recognizable status — the row says none of: success, partial, reverted, failed, stood down")
+    findings+=("$id carries no recognized outcome — the row says none of: success, partial, reverted, stood down, in progress")
     continue; }
   [[ "$status" =~ $CLEAN_RE ]] && continue
 
   checked=$((checked+1))
 
-  # the session's own history entry: from its heading to the next heading
+  # The session's own history entry: from its heading to the next heading of
+  # level three or above. Bounded at any such heading, not only at a session's,
+  # so the last entry does not run on through whatever follows it in the file. A
+  # line that begins with # inside a code fence is not a heading.
   entry="$(awk -v id="$id" '
-    $0 ~ "^### " id " " { inside=1; next }
-    inside && /^### SESSION_/ { exit }
-    inside { print }
+    !inside { if (index($0, "### " id " ") == 1) inside = 1; next }
+    /^(```|~~~)/ { infence = !infence }
+    !infence && /^#+ / { h = $0; sub(/ .*$/, "", h); if (length(h) <= 3) exit }
+    { print }
   ' "$STATE")"
 
   if [[ -z "$entry" ]]; then

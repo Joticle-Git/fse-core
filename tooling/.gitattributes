@@ -1,0 +1,8 @@
+# Carried scripts keep the line endings they were published with, whatever a
+# checkout converts elsewhere in the project. A POSIX shell reads a carriage
+# return as part of the line, so a converted script fails under WSL or in a
+# container; the shell that ships with Git for Windows forgives it, which is how
+# the difference goes unnoticed at the desk that made it. A project that carries
+# these guards should not need an attributes file of its own for them to work.
+*    text=auto eol=lf
+*.sh text eol=lf

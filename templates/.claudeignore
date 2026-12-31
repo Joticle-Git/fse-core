@@ -1,0 +1,44 @@
+# ============================================================================
+# The read surface — what a session must not read (VERIFY step 6)
+# ----------------------------------------------------------------------------
+# Install this at the project root under the name your agent honours:
+# .claudeignore, .cursorignore, .aiignore. tooling/context-fence reads any of
+# them, and .gitignore beside them, and fails when a pattern below is declared
+# by none.
+#
+# This is not a duplicate of .gitignore. .gitignore governs what is committed;
+# this governs what is read. A file can be absent from version control and
+# still be indexed into a context window on the next broad read, and once a
+# secret is in a context window it has left the file that was protecting it
+# (Universal Standing Order 7). The two lists overlap because the same files
+# are usually wrong on both counts, not because either implies the other.
+#
+# What this file cannot do: make an agent honour it. Whether a given client
+# reads an ignore file, and whether it can be told to read past one, is a fact
+# about the client. Where the client has an enforced deny list of its own, that
+# list is the control and this file is its declaration.
+# ============================================================================
+
+# --- credentials and keys: never read, in any project ---
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+*.keystore
+id_rsa
+id_rsa.*
+id_ed25519
+id_ed25519.*
+credentials
+credentials.*
+*.pat
+
+# --- agent and editor state that can carry tokens or local paths ---
+.claude/settings.local.json
+.mcp.local.json
+
+# --- this project's own ---
+# Add what this project must keep out of a session: data exports, customer
+# files, database dumps, and anything outside its declared scope.

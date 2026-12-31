@@ -33,17 +33,37 @@ half that was never in question.
 
 ## Declaring an exception
 
-`tooling/workspace-boundary/EXCEPTIONS`, one per line:
+One per line, in one of two lists:
 
 ```
 <repo-relative-path><TAB><what it is for>
 ```
 
-This repository declares three, and all three are the same case: files whose
-*source text* contains out-of-root path literals because matching those literals
-is their job. None reaches such a path at runtime. That distinction is one the
-checker cannot draw by itself, and recording it is exactly what a stated purpose
-is for.
+| List | Whose it is | What it may name |
+|------|-------------|------------------|
+| `tooling/workspace-boundary/EXCEPTIONS` | the guards'. It ships with them and is the same in every project that carries them | paths under `tooling/` only |
+| `.fse-boundary`, at the root | the project's | any file the project tracks |
+
+The lists are divided so that a project never edits a file it carries in order to
+pass its own gate. A project that adopts these guards takes the first list as
+published and writes the second. An entry in the shipped list that names a path
+outside `tooling/` is a finding, so the two cannot be mixed by accident.
+
+Three things make an entry fail, and each is reported:
+
+- **no purpose** — the path alone;
+- **a project's file in the shipped list** — the wrong list;
+- **a file the repository does not track** — an exception for something that is
+  not there is leave granted in advance to whatever later appears at that path.
+  Before this was checked, a list carried into another project kept excusing a
+  path that project did not hold.
+
+An entry that fails excuses nothing: the file it names is read as if undeclared.
+
+The entries shipped here are all the same case: files whose *source text*
+contains out-of-root path literals because matching those literals is their job.
+None reaches such a path at runtime. That distinction is one the checker cannot
+draw by itself, and recording it is exactly what a stated purpose is for.
 
 ## What this cannot see
 
@@ -64,7 +84,16 @@ Per Universal Standing Order 14, clause 4. Each form is planted and run by
 - **Runtime assembly.** `$HOME/.ssh` is matched. A path built from a variable set
   elsewhere, concatenated piecewise, or read from input is not. The matcher reads
   source text, not behaviour.
+- **Relative traversal that escapes the root.** The matcher keys on absolute
+  forms. Covered at VALIDATE by `tooling/path-sanitizer`, which resolves the
+  traversal instead of matching it.
+- **Untracked files.** The index is what is enumerated. Also covered by
+  `tooling/path-sanitizer`, which reads the working tree.
 - **History, siblings, and anything outside `--root`.**
+- **What an excepted file goes on to hold.** An exception is for a file, not for
+  a line. Once declared, every out-of-root literal in that file passes, including
+  one added long after the purpose was written. The purpose is read by a person
+  at the review that admits it and by nothing afterwards.
 
 ## Not checked, because git prevents it
 

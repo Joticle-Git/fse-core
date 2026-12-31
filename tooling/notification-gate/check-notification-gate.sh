@@ -15,7 +15,15 @@
 # docs/methodology/*/NOTIFICATION-*.md in (previous tag, C], other than C.
 #
 # Fails loudly rather than skipping: not a repo, an unreadable file, no block
-# found, or no previous tag to bound the arc is an error, not a pass.
+# found, or no previous tag to bound the arc is an error, not a pass. So is a
+# shallow clone. Its oldest commit has no parent to compare against, so a
+# block-changing commit reads there as a root commit and the gate used to
+# report itself not engaged — a pass on history that was not present, in the
+# kind of checkout a build server makes by default.
+#
+# One commit is read unless told otherwise. --since REF reads every
+# block-changing commit after REF, which is the form a build server needs: it
+# is handed the tip of a push, and the block change is usually not the tip.
 #
 # Blind spot (USO 14). Load-bearing, and stated first because the rule's own
 # failures live here:
@@ -32,21 +40,28 @@
 #   - [B4] a methodology change made outside the FSE START/END markers - the
 #     project-specific sections below the block are not watched;
 #   - [B5] anything uncommitted: this reads history, not the working tree.
+#   - [B6] every commit but the one named. Without --since or --all, a block
+#     change one commit behind the tip is not read.
 # A block-changing commit with NO notification in its arc is not a blind spot:
 # it is the finding, and it exits 1. Each blind form above is planted and run
 # by tooling/blind-spot-proofs/prove.sh.
 #
-# Usage:  check-notification-gate.sh [--rev REF] [--all]
+# Usage:  check-notification-gate.sh [--rev REF] [--since REF] [--all]
+#         --rev REF     read one commit (default: HEAD)
+#         --since REF   read every block-changing commit in REF..HEAD; REF must
+#                       be an ancestor of HEAD
+#         --all         read every block-changing commit in history
 # Exit:   0 gate satisfied | 1 block change with no notification | 2 cannot run
 # ============================================================================
 set -u
 
-REV="HEAD"; ALL=0
+REV="HEAD"; ALL=0; SINCE=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --rev) REV="${2:-}"; shift 2 ;;
+    --since) SINCE="${2:-}"; [[ -n "$SINCE" ]] || { echo "notification-gate: --since needs a commit" >&2; exit 2; }; shift 2 ;;
     --all) ALL=1; shift ;;
-    -h|--help) sed -n '2,40p' "$0"; exit 0 ;;
+    -h|--help) awk 'NR <= 2 { next } /^# =+$/ { exit } { sub(/^# ?/, ""); print }' "$0"; exit 0 ;;
     *) echo "notification-gate: unknown arg: $1" >&2; exit 2 ;;
   esac
 done
@@ -54,6 +69,12 @@ done
 ROOT="$(git rev-parse --show-toplevel 2>/dev/null)" || {
   echo "notification-gate: not inside a git repository" >&2; exit 2; }
 cd "$ROOT" || exit 2
+
+if [[ "$(git rev-parse --is-shallow-repository 2>/dev/null)" == "true" || -f "$(git rev-parse --git-dir 2>/dev/null)/shallow" ]]; then
+  echo "notification-gate: this is a shallow clone — the history this gate reads is not here" >&2
+  echo "            refusing to report green. Fetch full history and run again." >&2
+  exit 2
+fi
 
 NOTIF_GLOB='docs/methodology/*/NOTIFICATION-*.md'
 FILES=(FSE.md templates/FSE.md)
@@ -97,7 +118,8 @@ gate_one() {                   # $1 commit -> 0 pass, 1 fail, 2 cannot run
 }
 
 if [[ $ALL -eq 1 ]]; then
-  mapfile -t cands < <(git log --format='%H' -- "${FILES[@]}")
+  cands=()
+  while IFS= read -r c; do cands+=("$c"); done < <(git log --format='%H' -- "${FILES[@]}")
   [[ ${#cands[@]} -gt 0 ]] || { echo "notification-gate: no commits touch the block files" >&2; exit 2; }
   checked=0; failed=0
   for c in "${cands[@]}"; do
@@ -114,6 +136,36 @@ if [[ $ALL -eq 1 ]]; then
     exit 1
   fi
   echo "notification-gate: $checked block-changing commit(s), each with a notification ahead of it"
+  exit 0
+fi
+
+if [[ -n "$SINCE" ]]; then
+  base="$(git rev-parse --verify --quiet "$SINCE^{commit}" 2>/dev/null)" || base=""
+  [[ -n "$base" ]] || { echo "notification-gate: --since '$SINCE' does not resolve to a commit" >&2; exit 2; }
+  git merge-base --is-ancestor "$base" HEAD 2>/dev/null || {
+    echo "notification-gate: --since ${base:0:12} is not an ancestor of HEAD — it does not bound this history" >&2; exit 2; }
+  total="$(( $(git rev-list --count "$base..HEAD") ))"
+  cands=()
+  while IFS= read -r c; do cands+=("$c"); done < <(git log --format='%H' "$base..HEAD" -- "${FILES[@]}")
+  checked=0; failed=0
+  for c in ${cands[@]+"${cands[@]}"}; do
+    changes_block "$c" || continue
+    checked=$((checked+1))
+    gate_one "$c"; rc=$?
+    [[ $rc -eq 2 ]] && exit 2
+    [[ $rc -eq 1 ]] && failed=$((failed+1))
+  done
+  if (( failed )); then
+    echo "" >&2
+    echo "notification-gate: $failed of $checked block-changing commit(s) since ${base:0:12} filed no notification" >&2
+    echo "PLAN step 6: the gating artifact is committed before approval is sought." >&2
+    exit 1
+  fi
+  if (( checked == 0 )); then
+    echo "notification-gate: $total commit(s) since ${base:0:12}, none changes the methodology block — gate not engaged"
+  else
+    echo "notification-gate: $checked block-changing commit(s) since ${base:0:12}, each with a notification ahead of it"
+  fi
   exit 0
 fi
 

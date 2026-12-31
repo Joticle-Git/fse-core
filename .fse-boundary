@@ -1,0 +1,14 @@
+# This project's declared reaches beyond the workspace root — Universal Standing Order 19.
+#
+# Format:  <repo-relative-path><TAB><what it is for>
+#
+# Read by tooling/workspace-boundary and tooling/path-sanitizer, beside the list
+# shipped with the guards (tooling/workspace-boundary/EXCEPTIONS), which declares
+# the guards' own files and nothing else. An entry without a purpose, or one
+# naming a file the repository does not track, is refused.
+#
+# An exception is for a whole file. Everything the file goes on to hold passes
+# with it, so the purpose below is a statement about the file as it stood when
+# the entry was reviewed, and a change to the file is a reason to read it again.
+
+templates/.claude/settings.json	The permission floor published for adopters. The home-directory and parent-directory paths in it are the shapes it denies; the file reaches nothing.

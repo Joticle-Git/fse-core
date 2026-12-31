@@ -44,7 +44,14 @@ CPOINT="$ROOT/tooling/counter-point/check-counter-point.sh"
 NGATE="$ROOT/tooling/notification-gate/check-notification-gate.sh"
 PSAN="$ROOT/tooling/path-sanitizer/check-path-sanitizer.sh"
 DOCCOV="$ROOT/tooling/declaration-coverage/check-declaration-coverage.sh"
-for g in "$DOCTOR" "$HOOK" "$PARITY" "$STALE" "$RUNPROV" "$MCPAUDIT" "$FENCE" "$BOUND" "$CPOINT" "$NGATE" "$PSAN" "$DOCCOV"; do
+GCHECK="$ROOT/tooling/gates/check-gates.sh"
+GRUN="$ROOT/tooling/gates/run-gates.sh"
+GHOOKS="$ROOT/tooling/gates/install-hooks.sh"
+DOCPATHS="$ROOT/tooling/doc-paths/check-doc-paths.sh"
+VEREVENT="$ROOT/tooling/version-event/check-version-event.sh"
+ADOPT="$ROOT/tooling/adoption-rehearsal/check-adoption.sh"
+for g in "$DOCTOR" "$HOOK" "$PARITY" "$STALE" "$RUNPROV" "$MCPAUDIT" "$FENCE" "$BOUND" "$CPOINT" "$NGATE" "$PSAN" "$DOCCOV" \
+         "$GCHECK" "$GRUN" "$GHOOKS" "$DOCPATHS" "$VEREVENT" "$ADOPT" "$ROOT/tooling/.gitattributes"; do
   [[ -r "$g" ]] || { echo "prove: cannot read guard $g" >&2; exit 2; }
 done
 command -v git >/dev/null || { echo "prove: git unavailable" >&2; exit 2; }
@@ -52,7 +59,43 @@ command -v git >/dev/null || { echo "prove: git unavailable" >&2; exit 2; }
 WORK="$(mktemp -d 2>/dev/null)" || { echo "prove: cannot create temp dir" >&2; exit 2; }
 trap 'rm -rf "$WORK"' EXIT
 
+# Fixture repositories must not inherit this machine's git configuration. A
+# signing requirement, a hooks path, a line-ending conversion or a default
+# branch name would each change what a fixture commit is, and the proofs would
+# then pass or fail by machine. Every git below reads one config file, written
+# here, and nothing else. The real root is named safe in it because git already
+# trusted it to get this far.
+mkdir -p "$WORK/home" || { echo "prove: cannot create fixture home" >&2; exit 2; }
+cat > "$WORK/home/.gitconfig" <<EOF
+[user]
+	name = proof
+	email = proof@fixture.invalid
+[init]
+	defaultBranch = main
+[core]
+	autocrlf = false
+[commit]
+	gpgsign = false
+[tag]
+	gpgsign = false
+[advice]
+	detachedHead = false
+[safe]
+	directory = $ROOT
+EOF
+export HOME="$WORK/home" XDG_CONFIG_HOME="$WORK/home/.config"
+export GIT_CONFIG_GLOBAL="$WORK/home/.gitconfig" GIT_CONFIG_NOSYSTEM=1 GIT_TERMINAL_PROMPT=0
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE 2>/dev/null || true
+
+# In-place edit without `sed -i`, whose argument differs between GNU and BSD sed.
+sedi() { local expr="$1" file="$2"; sed "$expr" "$file" > "$file.sedi" && mv "$file.sedi" "$file"; }
+
 pass=0; failed=0
+# A guard exits 0 (nothing found), 1 (finding) or 2 (could not run). Only 1 is
+# "fired". A guard that crashes must not satisfy a control: before this mapping
+# any non-zero exit read as "fired", so a guard broken outright passed every
+# `catch` written against it.
+verdict() { case "$1" in 0) echo silent ;; 1) echo fired ;; *) echo "could-not-run($1)" ;; esac; }
 ok()   { pass=$((pass+1));   printf '  ok    %-6s %s\n' "$1" "$2"; }
 bad()  { failed=$((failed+1)); printf '  FAIL  %-6s %s\n' "$1" "$2" >&2; }
 blind(){ if [[ "$3" == "silent" ]]; then ok "$1" "blind: $2"; else bad "$1" "DECLARED BLIND BUT FIRED — narrow the declaration: $2"; fi; }
@@ -62,6 +105,19 @@ catch(){ if [[ "$3" == "fired"  ]]; then ok "$1" "control: $2"; else bad "$1" "C
 # each masked the other until a known-good input was run through. clean() asserts
 # that correct input passes, which is the case that separates the two.
 clean(){ if [[ "$3" == "silent" ]]; then ok "$1" "clean: $2"; else bad "$1" "CORRECT INPUT REJECTED — the guard fires on a valid case: $2"; fi; }
+# refuses() asserts the third outcome: the guard could not see its subject and
+# said so with exit 2, rather than reporting green on nothing.
+refuses(){ if [[ "$3" == "could-not-run(2)" ]]; then ok "$1" "refuses: $2"; else bad "$1" "DID NOT REFUSE (observed: $3) — the guard reported on a subject it could not see: $2"; fi; }
+
+# Fixture builders shared by the sections below. Each stops the whole run with
+# exit 2 when a fixture cannot be built: a proof run against a fixture that is
+# not what it was meant to be proves nothing, whichever way it comes out.
+mk()  { mkdir -p "$1" && ( cd "$1" && git init -q . && git symbolic-ref HEAD refs/heads/main ) || {
+        echo "prove: cannot init fixture $1" >&2; exit 2; }; }
+ci()  { ( cd "$1" && git add -A >/dev/null 2>&1 && git commit -q --allow-empty -m "$2" >/dev/null 2>&1 ) || {
+        echo "prove: fixture commit failed in $1 ($2)" >&2; exit 2; }; }
+at()  { ( cd "$1" && git rev-parse "${2:-HEAD}" ) || { echo "prove: cannot resolve ${2:-HEAD} in $1" >&2; exit 2; }; }
+fx()  { echo "prove: could not build the fixture: $1" >&2; exit 2; }
 
 # ---------------------------------------------------------------------------
 # fse-doctor
@@ -88,6 +144,12 @@ deviations: []
 ```
 EOF
 
+# The stub marker the structural pass looks for is assembled here, not written
+# out. A project that carries this harness runs that pass over it, and written
+# literally the fixtures below were seven findings in every such project — found
+# in SESSION_26 by rehearsing an adoption. What is planted is unchanged: each
+# fixture file holds the marker whole.
+MARK="TO""DO"
 mkdir -p "$H"/{src/app,src/fse-doctor-ui,src/secret-scanner,src/scripts,src/Seeds,db/Mod,db/a/b/c,wwwroot/css}
 : > "$H/FSE_POLICE.md"                                                    # exists but empty
 
@@ -95,29 +157,29 @@ printf 'class A { // HACK: unfinished\n}\n'                        > "$H/src/app
 printf 'class A { // XXX: broken\n}\n'                             > "$H/src/app/b02_xxx.cs"
 printf 'class A { int f(){ throw new NotSupportedException(); } }\n' > "$H/src/app/b03_othertype.cs"
 printf 'class A { int f(){ } string g(){ return null; } }\n'       > "$H/src/app/b04_emptybody.cs"
-printf 'TODO: unfinished\n'                                        > "$H/src/app/b05_marker.md"
-printf 'TODO: unfinished\n'                                        > "$H/src/app/b06_marker.txt"
-printf 'class A { // TODO: real stub\n}\n'                         > "$H/src/fse-doctor-ui/b07_path.cs"
-printf 'class A { // TODO: real stub\n}\n'                         > "$H/src/secret-scanner/b08_path.cs"
+printf '%s: unfinished\n' "$MARK"                                 > "$H/src/app/b05_marker.md"
+printf '%s: unfinished\n' "$MARK"                                 > "$H/src/app/b06_marker.txt"
+printf 'class A { // %s: real stub\n}\n' "$MARK"                  > "$H/src/fse-doctor-ui/b07_path.cs"
+printf 'class A { // %s: real stub\n}\n' "$MARK"                  > "$H/src/secret-scanner/b08_path.cs"
 printf 'const s = { color: "#ff8800", pad: "12px" };\n'            > "$H/src/app/b09_style.js"
 printf 'export const S = () => <div style={{color:"#ff8800"}}/>;\n' > "$H/src/app/b10_style.tsx"
 printf ':root {\n  --px-brand: #123456;\n}\n.hero { color: #ff8800; }\n' > "$H/wwwroot/css/b11_exempted.css"
 printf 'DROP TABLE users;\n'                                       > "$H/src/scripts/b12_outside.sql"
 printf 'DROP DATABASE production;\n'                               > "$H/db/Mod/013_create_thing.sql"
 printf 'DROP TABLE users;\n'                                       > "$H/db/a/b/c/n01_deep.sql"
-printf 'class A { // TODO: untracked\n}\n'                         > "$H/src/app/b15_untracked.cs"
-printf 'class A { // TODO: control\n}\n'                           > "$H/src/app/c01_marker.cs"
+printf 'class A { // %s: untracked\n}\n' "$MARK"                  > "$H/src/app/b15_untracked.cs"
+printf 'class A { // %s: control\n}\n' "$MARK"                    > "$H/src/app/c01_marker.cs"
 printf '.hero { color: #ff8800; }\n'                               > "$H/wwwroot/css/c02_literal.css"
 printf 'SELECT 1;\n'                                               > "$H/db/Mod/c03_badname.sql"
 
 ( cd "$H" && git add -A ':!src/app/b15_untracked.cs' >/dev/null 2>&1 && git commit -qm fixture >/dev/null 2>&1 ) || {
   echo "prove: cannot commit fixture holding" >&2; exit 2; }
 
-DOUT="$(bash "$DOCTOR" --root "$H" --file "$H/FSE_CONFORMANCE.md" --no-net --quiet 2>&1)"
+DOUT="$("$BASH" "$DOCTOR" --root "$H" --file "$H/FSE_CONFORMANCE.md" --no-net --quiet 2>&1)"
 [[ -n "$DOUT" ]] || { echo "prove: fse-doctor produced no output at all" >&2; exit 2; }
 seen() { grep -qF "$1" <<<"$DOUT" && echo fired || echo silent; }
 
-blind USO-01 "marker spelling outside TODO/FIXME/NotImplementedException (HACK)" "$(seen b01_hack.cs)"
+blind USO-01 "marker spelling outside the three the pass reads (HACK)"         "$(seen b01_hack.cs)"
 blind USO-01 "marker spelling outside the three (XXX)"                           "$(seen b02_xxx.cs)"
 blind USO-01 "a different not-implemented exception type"                        "$(seen b03_othertype.cs)"
 blind USO-01 "a stub carrying no marker — empty body, bare return null"          "$(seen b04_emptybody.cs)"
@@ -153,7 +215,7 @@ printf '%s\n' 'salt = "Tr0ub4dor"'                            > "$S/s5.fse-test"
 printf '%s\n' 'password = "changeme"'                         > "$S/s6.fse-test"   # fse-allow: planted fixture, unrotated default credential behind a carve-out
 printf '%s\n' 'password = "S3cr3tP@ssw0rdLongEnough"'         > "$S/s7.fse-test"   # fse-allow: planted fixture, control for the B2 detector
 
-hook() { ( cd "$S" && bash "$HOOK" --scan-file "$1" >/dev/null 2>&1 ); [[ $? -eq 0 ]] && echo silent || echo fired; }
+hook() { ( cd "$S" && "$BASH" "$HOOK" --scan-file "$1" >/dev/null 2>&1 ); verdict $?; }
 
 blind scan "[S1] a credential from a provider outside the prefix list"     "$(hook s1.fse-test)"
 blind scan "[S2] a secret assigned to an identifier outside the keyword list" "$(hook s2.fse-test)"
@@ -163,6 +225,119 @@ blind scan "[S5] a short low-entropy secret on a non-keyword identifier"   "$(ho
 blind scan "[S6] an unrotated default credential that looks like a placeholder" "$(hook s6.fse-test)"
 catch scan "a keyword identifier assigned a literal value"           "$(hook s7.fse-test)"
 
+# What each mode READS. The forms above are about which strings the detectors
+# recognise; these are about which lines reach a detector at all — the tree, a
+# range of history, a push. Before these existed the hook read the net
+# difference of a pushed range and, on a new branch, only its newest commit.
+ZERO=0000000000000000000000000000000000000000   # fse-allow: git's all-zero object id, not a value
+NOSUCH=1111111111111111111111111111111111111111   # fse-allow: an object id that names nothing, not a value
+SECRET='password = "S3cr3tP@ssw0rdLongEnough"'   # fse-allow: planted fixture, the B2 control value
+TOKEN='ghp_AbCdEfGhIjKlMnOpQrStUvWxYz0123456789'   # fse-allow: planted fixture, shaped like a provider token
+scan_in() { local d="$1"; shift; ( cd "$d" && "$BASH" "$HOOK" "$@" >/dev/null 2>&1 </dev/null ); verdict $?; }
+push_in() { ( cd "$1" && printf '%s\n' "$3" | "$BASH" "$HOOK" "$2" "url-not-used" >/dev/null 2>&1 ); verdict $?; }
+
+# -- the tree
+mk "$S/t1"; echo ok > "$S/t1/a.txt"; ci "$S/t1" base
+clean scan "a tracked tree with nothing in it to find"                     "$(scan_in "$S/t1" --tracked)"
+printf '%s\n' "$SECRET" > "$S/t1/cfg.txt"; ( cd "$S/t1" && git add cfg.txt )
+catch scan "a secret in a tracked file, read from the tree"                "$(scan_in "$S/t1" --tracked)"
+
+mk "$S/t2"; echo ok > "$S/t2/a.txt"; ci "$S/t2" base; printf '%s\n' "$SECRET" > "$S/t2/loose.txt"
+blind scan "[S7] a secret in a file that is not tracked yet"               "$(scan_in "$S/t2" --tracked)"
+
+# The same assignment written as UTF-16: a byte-order mark, then every
+# character followed by a zero byte. git calls the file binary and shows no
+# lines for it, in the tree or in a patch.
+wide() { local s="$1" i; printf '\377\376'; for ((i = 0; i < ${#s}; i++)); do printf '%s\0' "${s:i:1}"; done; }
+mk "$S/t3"; echo ok > "$S/t3/a.txt"; ci "$S/t3" base; T3="$(at "$S/t3")"
+wide "$SECRET" > "$S/t3/wide.txt"; ci "$S/t3" "wide text"
+grep -q 'S3cr3t' "$S/t3/wide.txt" && fx "the UTF-16 file still holds the value as plain bytes"
+blind scan "[S8] a secret in text git treats as binary (UTF-16), in the tree" "$(scan_in "$S/t3" --tracked)"
+blind scan "[S8] the same file, read from the commit that added it"        "$(scan_in "$S/t3" --history "$T3")"
+
+# -- history
+mk "$S/h1"; echo ok > "$S/h1/a.txt"; ci "$S/h1" base; H1="$(at "$S/h1")"
+printf '%s\n' "$SECRET" > "$S/h1/cfg.txt"; ci "$S/h1" "add config"; H1ADD="$(at "$S/h1")"
+( cd "$S/h1" && git rm -q cfg.txt ) || fx "h1 removal"; ci "$S/h1" "remove config"
+catch scan "a secret added in one commit and removed in the next"          "$(scan_in "$S/h1" --history "$H1")"
+blind scan "[S9] that secret, asked of the tree: it is in history, not the tree" "$(scan_in "$S/h1" --tracked)"
+blind scan "[S10] that secret, asked of a range that starts after it"      "$(scan_in "$S/h1" --history "$H1ADD")"
+clean scan "a range with nothing in it to find"                            "$(scan_in "$S/t1" --history)"
+
+mk "$S/h2"; echo ok > "$S/h2/a.txt"; ci "$S/h2" base; H2="$(at "$S/h2")"
+( cd "$S/h2" && git commit -q --allow-empty -m "rotate the key" -m "$SECRET" ) || fx "h2 message"
+catch scan "a secret in a commit message"                                  "$(scan_in "$S/h2" --history "$H2")"
+
+# A message that imitates a patch: if the parser trusted keywords, the lines
+# after the fake hunk header would read as context and never be scanned.
+mk "$S/h3"; echo ok > "$S/h3/a.txt"; ci "$S/h3" base; H3="$(at "$S/h3")"
+( cd "$S/h3" && git commit -q --allow-empty -m "tidy" -m "diff --git a/x b/x" -m "@@ -0,0 +1 @@" -m "$SECRET" ) || fx "h3 message"
+catch scan "a secret in a message that imitates a patch header first"      "$(scan_in "$S/h3" --history "$H3")"
+
+# A commit object written by hand, with a hunk header planted among its header
+# lines. The header is skipped whole, up to its blank line, so it changes nothing.
+mk "$S/h4"; echo ok > "$S/h4/a.txt"; ci "$S/h4" base; H4="$(at "$S/h4")"
+FORGED="$( cd "$S/h4" && printf 'tree %s\nparent %s\nauthor a <a@fixture.invalid> 1700000000 +0000\ncommitter a <a@fixture.invalid> 1700000000 +0000\n@@ -0,0 +1 @@\n\nsubject\n\n%s\n' \
+             "$(git rev-parse 'HEAD^{tree}')" "$H4" "$SECRET" | git hash-object -t commit -w --stdin --literally 2>/dev/null )"
+[[ -n "$FORGED" ]] && ( cd "$S/h4" && git checkout -q "$FORGED" 2>/dev/null ) || fx "the hand-made commit object"
+catch scan "a secret in the message of a commit whose header forges a hunk" "$(scan_in "$S/h4" --history "$H4")"
+
+# Merges. What a resolution adds is in no other commit's patch.
+mk "$S/h5"; echo one > "$S/h5/a.txt"; ci "$S/h5" base; H5="$(at "$S/h5")"
+( cd "$S/h5" && git checkout -q -b side && echo side > b.txt && git add b.txt && git commit -q -m side \
+  && git checkout -q main && echo two >> a.txt && git commit -q -am "main moves" \
+  && git merge -q --no-ff --no-commit side >/dev/null 2>&1 \
+  && printf '%s\n' "$SECRET" >> a.txt && git add a.txt && git commit -q -m "merge side" ) || fx "h5 merge"
+catch scan "a secret that exists only in a merge's resolution"             "$(scan_in "$S/h5" --history "$H5")"
+
+mk "$S/h6"; echo one > "$S/h6/a.txt"; ci "$S/h6" base; H6="$(at "$S/h6")"
+( cd "$S/h6" && git checkout -q -b side && git commit -q --allow-empty -m "side, same tree" \
+  && git checkout -q main && git commit -q --allow-empty -m "main, same tree" \
+  && git merge -q --no-ff -m "merge" -m "$SECRET" side >/dev/null 2>&1 ) || fx "h6 merge"
+catch scan "a secret in the message of a merge that changes no file"       "$(scan_in "$S/h6" --history "$H6")"
+
+mk "$S/h7"; echo ok > "$S/h7/a.txt"; ci "$S/h7" base; H7="$(at "$S/h7")"
+( cd "$S/h7" && GIT_AUTHOR_NAME="$TOKEN" git commit -q --allow-empty -m "identity" ) || fx "h7 identity"
+( cd "$S/h7" && git log -1 --format=%an | grep -q "$TOKEN" ) || fx "the author field does not hold the token"
+blind scan "[S11] a token in a commit's author field"                      "$(scan_in "$S/h7" --history "$H7")"
+( cd "$S/h7" && git commit -q --allow-empty -m "$TOKEN" ) || fx "h7 control"
+catch scan "the same token in a commit message"                            "$(scan_in "$S/h7" --history "$H7")"
+
+mk "$S/h8"; echo ok > "$S/h8/a.txt"; ci "$S/h8" base; H8="$(at "$S/h8")"
+echo more >> "$S/h8/a.txt"; ci "$S/h8" release
+( cd "$S/h8" && git tag -a v9 -m "release" -m "$SECRET" ) || fx "h8 tag"
+catch scan "a secret in an annotated tag's message, read with the history"  "$(scan_in "$S/h8" --history "$H8")"
+
+# -- a push, as git hands it to the hook
+mk "$S/r1"; echo ok > "$S/r1/a.txt"; ci "$S/r1" base; R1="$(at "$S/r1")"
+git clone -q --bare "$S/r1" "$S/r1.git" >/dev/null 2>&1 || fx "the bare remote"
+( cd "$S/r1" && git remote add origin "$S/r1.git" && git fetch -q origin >/dev/null 2>&1 ) || fx "the remote"
+( cd "$S/r1" && git checkout -q -b feature && printf '%s\n' "$SECRET" > cfg.txt && git add cfg.txt && git commit -q -m add \
+  && git rm -q cfg.txt && git commit -q -m remove ) || fx "r1 feature"
+FEAT="$(at "$S/r1")"
+catch scan "a new branch whose older commit holds the secret"              "$(push_in "$S/r1" origin "refs/heads/feature $FEAT refs/heads/feature $ZERO")"
+catch scan "an existing branch, the secret added and removed inside the push" "$(push_in "$S/r1" origin "refs/heads/main $FEAT refs/heads/main $R1")"
+catch scan "a remote tip this clone never fetched: everything unpublished is read" "$(push_in "$S/r1" origin "refs/heads/main $FEAT refs/heads/main $NOSUCH")"
+blind scan "[S10] a push whose range starts after the secret"              "$(push_in "$S/r1" origin "refs/heads/feature $FEAT refs/heads/feature $(at "$S/r1" HEAD~1)")"
+clean scan "deleting a ref publishes nothing"                              "$(push_in "$S/r1" origin "(delete) $ZERO refs/heads/feature $FEAT")"
+( cd "$S/r1" && git checkout -q main && echo fine >> a.txt && git commit -q -am fine ) || fx "r1 clean commit"
+clean scan "a push with nothing in it to find"                             "$(push_in "$S/r1" origin "refs/heads/main $(at "$S/r1") refs/heads/main $R1")"
+( cd "$S/r1" && git tag -a v9 -m "$SECRET" ) || fx "r1 tag"
+catch scan "a secret in the message of an annotated tag being pushed"      "$(push_in "$S/r1" origin "refs/tags/v9 $(at "$S/r1" v9) refs/tags/v9 $ZERO")"
+
+# -- a scan that cannot see its subject says so
+mk "$S/e1"
+refuses scan "the tree, with nothing tracked"                              "$(scan_in "$S/e1" --tracked)"
+refuses scan "history, with no commit"                                     "$(scan_in "$S/e1" --history)"
+refuses scan "a base that names no commit"                                 "$(scan_in "$S/h1" --history "$NOSUCH")"
+refuses scan "a base that is not an ancestor of HEAD"                      "$(scan_in "$S/r1" --history feature)"
+git clone -q --depth 1 --no-local "$S/h1" "$S/shallow" >/dev/null 2>&1 || fx "the shallow clone"
+[[ -f "$S/shallow/.git/shallow" ]] || fx "the clone is not shallow"
+refuses scan "history, in a shallow clone"                                 "$(scan_in "$S/shallow" --history)"
+refuses scan "a directory that is not a repository"                        "$(scan_in "$WORK/home" --tracked)"
+refuses scan "stdin that is not a ref update"                              "$(push_in "$S/r1" origin "this is not a ref update")"
+refuses scan "an option it does not know"                                  "$(scan_in "$S/t1" --trakced)"
+
 # ---------------------------------------------------------------------------
 # block-parity
 # ---------------------------------------------------------------------------
@@ -171,7 +346,7 @@ P="$WORK/parity"; mkdir -p "$P/templates" "$P/docs"
 ( cd "$P" && git init -q . && git config user.email p@p && git config user.name p ) || exit 2
 
 blk() { printf '# T\n\n<!-- FSE START -->\n## Universal Standing Orders\n1. %s\n<!-- FSE END -->\n\n%s\n' "$1" "$2"; }
-parity() { ( cd "$P" && bash "$PARITY" >/dev/null 2>&1 ); [[ $? -eq 0 ]] && echo silent || echo fired; }
+parity() { ( cd "$P" && "$BASH" "$PARITY" >/dev/null 2>&1 ); verdict $?; }
 
 blk "Never commit a broken build." "root text"     > "$P/FSE.md"
 blk "Never commit a broken build." "template text" > "$P/templates/FSE.md"
@@ -212,7 +387,7 @@ printf '| SESSION_99 | %s | unfinished really | success | inline |
 printf '| SESSION_99 | %s | x | in progress | inline |
 ' "$OLDDAY" > "$T/control.md"
 
-claim() { bash "$STALE" --file "$1" >/dev/null 2>&1; [[ $? -eq 0 ]] && echo silent || echo fired; }
+claim() { "$BASH" "$STALE" --file "$1" >/dev/null 2>&1; verdict $?; }
 
 blind claim "[B1] a claim that never became a row — prose, or simply unlogged" "$(claim "$T/prose.md")"
 blind claim "[B2] an outcome cell reading closed while the work is unfinished"      "$(claim "$T/lying.md")"
@@ -225,7 +400,7 @@ printf '| SESSION_99 | %s | x | in progress | inline |
 printf '| SESSION_99 | %s | x | success | inline |
 ' "$OLDDAY" > "$R/FSE_STATE.md"
 if ( cd "$R" && git show HEAD:FSE_STATE.md 2>/dev/null | grep -q 'in progress' ); then
-  committed_state="$( cd "$R" && bash "$STALE" >/dev/null 2>&1; [[ $? -eq 0 ]] && echo silent || echo fired )"
+  committed_state="$( cd "$R" && "$BASH" "$STALE" >/dev/null 2>&1; verdict $? )"
   blind claim "[B3] a claim open only in the committed state, not the working tree" "$committed_state"
 else
   echo "prove: could not stage the committed-claim fixture" >&2; exit 2
@@ -238,19 +413,37 @@ catch claim "a claim held past the threshold" "$(claim "$T/control.md")"
 # ---------------------------------------------------------------------------
 echo "run-provenance"
 V="$WORK/runprov"; mkdir -p "$V"
-rp() { bash "$RUNPROV" --file "$1" >/dev/null 2>&1; [[ $? -eq 0 ]] && echo silent || echo fired; }
+rp() { "$BASH" "$RUNPROV" --file "$1" >/dev/null 2>&1; verdict $?; }
 
-printf '### SESSION_20 \u2014 x\n**Run:** model substitution:\n'                       > "$V/empty.md"
-printf '### SESSION_20 \u2014 x\n**Run:** model `a` substitution: none\n### Session 2A \u2014 y\nno run line\n' > "$V/mixed.md"
-printf '### SESSION_20 \u2014 x\n**Run:** model `a` substitution: none\n**Run:** model `b` substitution: fell back\n' > "$V/second.md"
-printf '### SESSION_20 \u2014 x\nran on model opus and nothing reported a substitution\n' > "$V/prose.md"
-printf '### SESSION_20 \u2014 x\nbody with no run line\n'                              > "$V/none.md"
+printf '### SESSION_20 — x\n**Run:** model substitution:\n'                       > "$V/empty.md"
+printf '### SESSION_20 — x\n**Run:** model `a` substitution: none\n### Session 2A — y\nno run line\n' > "$V/mixed.md"
+printf '### SESSION_20 — x\n**Run:** model `a` substitution: none\n**Run:** model `b` substitution: fell back\n' > "$V/second.md"
+printf '### SESSION_20 — x\nran on model opus and nothing reported a substitution\n' > "$V/prose.md"
+printf '### SESSION_20 — x\nbody with no run line\n'                              > "$V/none.md"
 
 blind runprov "[B2] a run line whose markers are present but empty"                "$(rp "$V/empty.md")"
 blind runprov "[B3] a hierarchical entry sitting alongside SESSION_NN entries"     "$(rp "$V/mixed.md")"
 blind runprov "[B4] a second, contradictory run line in the same entry"            "$(rp "$V/second.md")"
 catch runprov "provenance written in prose without the marker"                "$(rp "$V/prose.md")"
 catch runprov "an entry in scope with no run line at all"                     "$(rp "$V/none.md")"
+
+# Records of more than one entry, newest first, which is the order a record is
+# kept in. Until SESSION_26 every proof here used a record of one entry, and the
+# guard read each entry to the end of the file: the first of these exited 0.
+RUNLINE='**Run:** model `m` · mode `x` · substitution: none observed'
+printf '%s\n' '### SESSION_31 — newest' 'No run line of its own.' '' '### SESSION_30 — older' "$RUNLINE" > "$V/newest.md"
+catch runprov "the newest entry has no run line and an older one below it does" "$(rp "$V/newest.md")"
+printf '%s\n' '### SESSION_31 — newest' "$RUNLINE" '' '### SESSION_30 — older' "$RUNLINE" > "$V/both.md"
+clean runprov "two entries, each naming its own run"                          "$(rp "$V/both.md")"
+printf '%s\n' '### SESSION_30 — only' 'No run line of its own.' '' '## Appendix' "$RUNLINE" > "$V/after.md"
+catch runprov "a run line under the next heading, outside the entry"          "$(rp "$V/after.md")"
+printf '%s\n' '### SESSION_30 — only' '```' '# a comment in a shell example, not a heading' '```' "$RUNLINE" > "$V/fence.md"
+clean runprov "a run line below a code fence that holds a # line"             "$(rp "$V/fence.md")"
+printf '%s\n' '### SESSION_01 — first' 'No run line.' > "$V/first.md"
+catch runprov "the first session, with no floor given"                        "$(rp "$V/first.md")"
+printf '%s\n' '### SESSION_31 — newest' "$RUNLINE" '' '### SESSION_30 — older' 'No run line.' > "$V/floor.md"
+"$BASH" "$RUNPROV" --file "$V/floor.md" --since 31 >/dev/null 2>&1; blind runprov "[B6] an entry before the floor given as --since" "$(verdict $?)"
+catch runprov "the same record, with no floor given"                          "$(rp "$V/floor.md")"
 
 RS="$WORK/rp5"; mkdir -p "$RS"
 ( cd "$RS" && git init -q . >/dev/null 2>&1 && git config user.email t@t && git config user.name t )
@@ -261,7 +454,7 @@ printf '%s\n' '## Session Log' '' '| Session | Date | Focus | Status | Report |'
 printf '%s\n' '## Session Log' '' '| Session | Date | Focus | Status | Report |' '|---|---|---|---|---|' \
   '| SESSION_30 | 2026-12-30 | x | success | (none) |' '' '## Session History' '' \
   '### SESSION_30 — 2026-12-30 — x' '**Run:** model `m` · mode `x` · substitution: none observed' > "$RS/FSE_STATE.md"
-bash "$RUNPROV" --file "$RS/FSE_STATE.md" --since 30 >/dev/null 2>&1 \
+"$BASH" "$RUNPROV" --file "$RS/FSE_STATE.md" --since 30 >/dev/null 2>&1 \
   && ok runprov "[B5] blind: a violation present only in the committed state" \
   || bad runprov "DECLARED BLIND BUT FIRED — narrow the declaration: [B5] a violation present only in the committed state"
 
@@ -274,7 +467,7 @@ mkcfg() { mkdir -p "$M/$1"; printf '%s\n' '{' '  "mcpServers": {' '    "example-
 mkreg() { printf '%s\n' '```yaml' 'mcp_schema: 1' 'servers:' "  - name: $2" '    transport: stdio' > "$M/$1/FSE_MCP.md"
           [[ -n "$3" ]] && printf '%s\n' "    pin: \"$3\"" >> "$M/$1/FSE_MCP.md"
           printf '%s\n' '```' >> "$M/$1/FSE_MCP.md"; }
-mcp() { bash "$MCPAUDIT" --root "$M/$1" >/dev/null 2>&1; [[ $? -eq 0 ]] && echo silent || echo fired; }
+mcp() { "$BASH" "$MCPAUDIT" --root "$M/$1" >/dev/null 2>&1; verdict $?; }
 
 mkdir -p "$M/b1"
 printf '%s\n' '{"mcpServers":{"ghost":{"command":"x"}}}' > "$M/b1/.mcp.json"
@@ -312,7 +505,7 @@ echo "context-fence"
 F="$WORK/fence"
 FULL=$'.env\n*.pem\n*.key\n*.p12\n*.pfx\nid_rsa\n*.keystore'
 mkfr() { mkdir -p "$F/$1"; ( cd "$F/$1" && git init -q . && git config user.email t@t && git config user.name t ); }
-fence() { bash "$FENCE" --root "$F/$1" >/dev/null 2>&1; [[ $? -eq 0 ]] && echo silent || echo fired; }
+fence() { "$BASH" "$FENCE" --root "$F/$1" >/dev/null 2>&1; verdict $?; }
 
 # controls
 mkfr d1; printf '%s\n' "$FULL" | grep -v '^\.env$' > "$F/d1/.claudeignore"; echo "x=1" > "$F/d1/.env"
@@ -327,7 +520,7 @@ mkdir -p "$F/d3/sub"; echo k > "$F/d3/sub/private.key"
 catch fence "a secret-shaped file excluded by nothing"          "$(fence d3)"
 
 mkfr d4
-catch fence "no ignore file at all — refuses to report green"   "$(fence d4)"
+refuses fence "no ignore file at all"                             "$(fence d4)"
 
 # clean inputs. A fence proven only on violations can pass without ever deciding
 # whether a secret that IS protected reads as protected: the first green run in
@@ -343,7 +536,7 @@ clean fence "patterns declared, no secret-shaped files present" "$(fence e3)"
 
 # blind
 mkfr b3; printf '%s\n' "$FULL" > "$F/b3/.claudeignore"
-echo 'password = "NOT-A-REAL-VALUE"' > "$F/b3/notes.md"
+echo 'password = "NOT-A-REAL-VALUE"' > "$F/b3/notes.md"   # fse-allow: planted fixture for context-fence [B3]
 blind fence "[B3] a credential in a file not shaped like one"        "$(fence b3)"
 mkfr2() { mkdir -p "$F/$1"; ( cd "$F/$1" && git init -q . && git config user.email t@t && git config user.name t ); }
 # An over-broad pattern plus a negation the matcher does not implement: git says
@@ -364,9 +557,11 @@ blind fence "[B4] a violation present only in the committed state" "$(fence b5)"
 echo "workspace-boundary"
 W="$WORK/bound"
 mkwr() { mkdir -p "$W/$1"; ( cd "$W/$1" && git init -q . && git config user.email t@t && git config user.name t ); }
-mkexc() { mkdir -p "$W/$1/tooling/workspace-boundary"; printf '%s\n' "$2" > "$W/$1/tooling/workspace-boundary/EXCEPTIONS"; }
+# Two lists: the one shipped with the guards, and the project's own at its root.
+mkship() { mkdir -p "$W/$1/tooling/workspace-boundary"; printf '%s\n' "$2" > "$W/$1/tooling/workspace-boundary/EXCEPTIONS"; }
+mkproj() { printf '%s\n' "$2" > "$W/$1/.fse-boundary"; }
 wadd() { ( cd "$W/$1" && git add -A >/dev/null 2>&1 && git commit -qm x >/dev/null 2>&1 ); }
-bound() { bash "$BOUND" --root "$W/$1" >/dev/null 2>&1; [[ $? -eq 0 ]] && echo silent || echo fired; }
+bound() { "$BASH" "$BOUND" --root "$W/$1" >/dev/null 2>&1; verdict $?; }
 
 # controls
 mkwr g1; printf '%s\n' '#!/bin/sh' 'cp secrets $HOME/.ssh/stash' > "$W/g1/deploy.sh"; wadd g1
@@ -375,9 +570,23 @@ catch bound "an out-of-root literal in a tracked script"        "$(bound g1)"
 mkwr g2; printf '%s\n' '{ "store": "C:\\Users\\someone\\creds.json" }' > "$W/g2/app.json"; wadd g2
 catch bound "an out-of-root literal in tracked configuration"   "$(bound g2)"
 
+# Each of the next four holds one thing wrong with a list and nothing else: no
+# file in them reaches anywhere, so the list is the only thing that can fire.
 mkwr g3; printf '%s\n' '#!/bin/sh' 'echo hi' > "$W/g3/ok.sh"
-mkexc g3 "scripts/thing.sh"; wadd g3
+mkproj g3 "ok.sh"; wadd g3
 catch bound "an exception declared with no stated purpose"      "$(bound g3)"
+
+mkwr g6; printf '%s\n' '#!/bin/sh' 'echo hi' > "$W/g6/ok.sh"
+mkship g6 "$(printf 'ok.sh\tA project file declared in the list shipped with the guards.')"; wadd g6
+catch bound "a project's file declared in the list shipped with the guards" "$(bound g6)"
+
+mkwr g7; printf '%s\n' '#!/bin/sh' 'echo hi' > "$W/g7/ok.sh"
+mkproj g7 "$(printf 'later.sh\tDeclared ahead of a file that does not exist yet.')"; wadd g7
+catch bound "an exception naming a file the repository does not track" "$(bound g7)"
+
+mkwr g8; printf '%s\n' '#!/bin/sh' 'echo hi' > "$W/g8/ok.sh"
+mkship g8 "$(printf 'tooling/gone.sh\tA guard that was removed and left its exception behind.')"; wadd g8
+catch bound "a shipped exception naming a guard file that is not there" "$(bound g8)"
 
 # A symlink is planted through the index, not the filesystem: Windows refuses
 # ln -s without privilege, and a control that silently skips there is a control
@@ -399,8 +608,12 @@ catch bound "a tracked symlink escaping the root by traversal"   "$(bound g5)"
 # condition under which a gate is most likely to be vacuous: nothing it was ever
 # run against made it fire. These assert it does not reject correct input.
 mkwr h1; printf '%s\n' '#!/bin/sh' 'cp secrets $HOME/.ssh/stash' > "$W/h1/deploy.sh"
-mkexc h1 "$(printf 'deploy.sh\tCopies to the operator home directory by design; declared for this session.')"; wadd h1
+mkproj h1 "$(printf 'deploy.sh\tCopies to the operator home directory by design; declared for this session.')"; wadd h1
 clean bound "the same reach, declared with a purpose"           "$(bound h1)"
+
+mkwr h4; mkdir -p "$W/h4/tooling/own"; printf '%s\n' '#!/bin/sh' 'grep -c "$HOME/" "$1"' > "$W/h4/tooling/own/check-own.sh"
+mkship h4 "$(printf 'tooling/own/check-own.sh\tHolds the literal it matches against; the literal is the matcher.')"; wadd h4
+clean bound "a guard's own file, declared in the list shipped with it" "$(bound h4)"
 
 mkwr h2; printf '%s\n' '#!/bin/sh' 'echo inside only' > "$W/h2/build.sh"; wadd h2
 clean bound "a repository that reaches nowhere"                 "$(bound h2)"
@@ -424,6 +637,14 @@ mkwr i5; printf '%s\n' '#!/bin/sh' 'cp x $HOME/stash' > "$W/i5/gone.sh"; wadd i5
 ( cd "$W/i5" && git rm --cached -q gone.sh >/dev/null 2>&1 && rm -f gone.sh && git commit -qm drop >/dev/null 2>&1 )
 blind bound "[B6] a reach present only in history" "$(bound i5)"
 
+# The file is declared for one reach and then gains another, in a later commit,
+# that no purpose was ever written for. The control for it is g1: the same
+# second line, in a file with no exception, fires.
+mkwr i6; printf '%s\n' '#!/bin/sh' 'cp secrets $HOME/.ssh/stash' > "$W/i6/deploy.sh"
+mkproj i6 "$(printf 'deploy.sh\tCopies to the operator home directory by design; declared for this session.')"; wadd i6
+printf '%s\n' 'cp /etc/shadow ./taken' >> "$W/i6/deploy.sh"; wadd i6
+blind bound "[B7] a reach added to a file after its exception was declared" "$(bound i6)"
+
 # ---------------------------------------------------------------------------
 # counter-point
 # ---------------------------------------------------------------------------
@@ -437,7 +658,7 @@ mkst() {
     [[ "$3" != "-" ]] && { printf '### SESSION_30 — 2026-12-30 — thing\n'; printf '%s\n' "$3"; }
   } > "$C/$1"
 }
-cp_() { bash "$CPOINT" --state "$C/$1" --from 30 >/dev/null 2>&1; [[ $? -eq 0 ]] && echo silent || echo fired; }
+cp_() { "$BASH" "$CPOINT" --state "$C/$1" --from 30 >/dev/null 2>&1; verdict $?; }
 
 # controls
 mkst j1 "partial" "**Run:** model x"
@@ -448,16 +669,29 @@ mkst j3 "partial" "-"
 catch cpoint "a non-clean close with no history entry at all"   "$(cp_ j3)"
 mkst j4 "finished" "**Diverged:** approved A, did B, operator ruled"
 catch cpoint "a row carrying no recognised status word"         "$(cp_ j4)"
+mkst j6 "failed" "**Diverged:** approved A, did B, operator ruled"
+catch cpoint "an outcome word the methodology does not list (failed)" "$(cp_ j6)"
+# The entry is the last in the file and a different heading follows it. The line
+# that would satisfy the check sits under that heading, in text that is not the
+# session's entry.
+mkst j7 "partial" "Closed short, and the entry does not say why."
+printf '%s\n' '' '### Notes for whoever reads this next' '**Diverged:** approved A, did B, operator ruled' >> "$C/j7"
+catch cpoint "a Diverged line under the next heading, outside the entry" "$(cp_ j7)"
+# No --from at all: the first session is held to the rule unless a roster says otherwise.
+sed 's/SESSION_30/SESSION_01/g' "$C/j1" > "$C/j8"
+"$BASH" "$CPOINT" --state "$C/j8" >/dev/null 2>&1; catch cpoint "the first session, with no threshold given" "$(verdict $?)"
 printf '%s\n' '# nothing here' > "$C/j5"
-catch cpoint "a state file with no session rows — refuses green" "$(cp_ j5)"
+refuses cpoint "a state file with no session rows"                "$(cp_ j5)"
 
 # clean
 mkst k1 "partial" "**Diverged:** approved the full roll edit; wrote two of three and reverted the third; operator ruled to defer."
 clean cpoint "a non-clean close naming its divergence"          "$(cp_ k1)"
 mkst k2 "success" "**Run:** model x"
 clean cpoint "a session that closed clean"                      "$(cp_ k2)"
+mkst k4 "partial" "$(printf '%s\n' 'What was run:' '```' '# a comment in a shell example, not a heading' 'make check' '```' '**Diverged:** approved A, did B, operator ruled')"
+clean cpoint "a Diverged line below a code fence that holds a # line" "$(cp_ k4)"
 mkst k3 "partial" "**Diverged:** approved A, did B, operator ruled"
-bash "$CPOINT" --state "$C/k3" --from 31 >/dev/null 2>&1 && ok cpoint "[B4] clean: a non-clean close below the threshold" \
+"$BASH" "$CPOINT" --state "$C/k3" --from 31 >/dev/null 2>&1 && ok cpoint "[B4] clean: a non-clean close below the threshold" \
   || bad cpoint "CORRECT INPUT REJECTED — the grandfather threshold does not hold"
 
 # blind. The first of these is the gap that matters: the record is written by the
@@ -467,6 +701,9 @@ mkst l1 "success" "Did something other than what was approved and said nothing a
 blind cpoint "[B1] a divergence closed as success"                   "$(cp_ l1)"
 mkst l2 "partial" "**Diverged:** nothing of consequence, everything went fine"
 blind cpoint "[B2] a Diverged line well-formed and untrue"           "$(cp_ l2)"
+# The same row as control j1, under a hierarchical identifier.
+sed 's/SESSION_30/SESSION_2B/g' "$C/j1" > "$C/l3"
+blind cpoint "[B5] a non-clean close under a hierarchical identifier" "$(cp_ l3)"
 
 # ---------------------------------------------------------------------------
 # notification-gate
@@ -487,36 +724,36 @@ mkng() {
     # one, and the harness caught it as a contradicted declaration.
     git tag -a v1.0.0 -m base >/dev/null 2>&1 )
 }
-ng() { ( cd "$N/$1" && bash "$NGATE" >/dev/null 2>&1 ); [[ $? -eq 0 ]] && echo silent || echo fired; }
+ng() { ( cd "$N/$1" && "$BASH" "$NGATE" >/dev/null 2>&1 ); verdict $?; }
 
 mkng b1
 ( cd "$N/b1" && printf 'note\n' > docs/methodology/thing/NOTIFICATION-2026-01-01.md \
   && git add -A >/dev/null 2>&1 \
   && GIT_AUTHOR_DATE="2030-01-01T00:00:00" git commit -qm n >/dev/null 2>&1 \
-  && sed -i 's/1\. A rule\./1. A different rule./' FSE.md \
+  && sedi 's/1\. A rule\./1. A different rule./' FSE.md \
   && git add -A >/dev/null 2>&1 && git commit -qm change >/dev/null 2>&1 )
 blind ngate "[B1] a notification authored later than the change it precedes" "$(ng b1)"
 
 mkng b3
 ( cd "$N/b3" && : > docs/methodology/thing/NOTIFICATION-2026-01-01.md \
   && git add -A >/dev/null 2>&1 && git commit -qm n >/dev/null 2>&1 \
-  && sed -i 's/1\. A rule\./1. A different rule./' FSE.md \
+  && sedi 's/1\. A rule\./1. A different rule./' FSE.md \
   && git add -A >/dev/null 2>&1 && git commit -qm change >/dev/null 2>&1 )
 blind ngate "[B3] an empty notification — existence and path are read, content is not" "$(ng b3)"
 
 mkng b4
-( cd "$N/b4" && sed -i 's/^project text$/project text rewritten/' FSE.md \
+( cd "$N/b4" && sedi 's/^project text$/project text rewritten/' FSE.md \
   && git add -A >/dev/null 2>&1 && git commit -qm outside >/dev/null 2>&1 )
 blind ngate "[B4] a change outside the FSE START/END markers" "$(ng b4)"
 
 mkng b5
-( cd "$N/b5" && sed -i 's/1\. A rule\./1. Uncommitted edit./' FSE.md )
+( cd "$N/b5" && sedi 's/1\. A rule\./1. Uncommitted edit./' FSE.md )
 blind ngate "[B5] a block change still uncommitted — history is read, not the tree" "$(ng b5)"
 
 mkng b2
 ( cd "$N/b2" && mkdir -p elsewhere && printf 'note\n' > elsewhere/NOTIFICATION-2026-01-01.md \
   && git add -A >/dev/null 2>&1 && git commit -qm n >/dev/null 2>&1 \
-  && sed -i 's/1\. A rule\./1. A different rule./' FSE.md \
+  && sedi 's/1\. A rule\./1. A different rule./' FSE.md \
   && git add -A >/dev/null 2>&1 && git commit -qm change >/dev/null 2>&1 )
 catch ngate "[B2] a notification filed off the recognised path is not seen" "$(ng b2)"
 
@@ -524,9 +761,35 @@ mkdir -p "$N/b6"
 ( cd "$N/b6" && git init -q . && git config user.email t@t && git config user.name t
   printf '%s\n' '# Doc' '<!-- FSE START -->' '1. A rule.' '<!-- FSE END -->' > FSE.md
   git add -A >/dev/null 2>&1 && git commit -qm baseline >/dev/null 2>&1
-  sed -i 's/1\. A rule\./1. Changed./' FSE.md
+  sedi 's/1\. A rule\./1. Changed./' FSE.md
   git add -A >/dev/null 2>&1 && git commit -qm change >/dev/null 2>&1 )
-catch ngate "a block change with no earlier tag — refuses to report green" "$(ng b6)"
+refuses ngate "a block change with no earlier tag to bound its arc"        "$(ng b6)"
+
+# One commit is read unless the gate is told otherwise. A build server is handed
+# the tip of a push; the block change is usually one or two commits behind it.
+ngs() { ( cd "$N/$1" && "$BASH" "$NGATE" --since "$2" >/dev/null 2>&1 ); verdict $?; }
+mkng b7
+( cd "$N/b7" && sedi 's/1\. A rule\./1. A different rule./' FSE.md \
+  && git add -A >/dev/null 2>&1 && git commit -qm "change, no notification" >/dev/null 2>&1 \
+  && printf 'later\n' > note.txt && git add -A >/dev/null 2>&1 && git commit -qm "an unrelated commit on top" >/dev/null 2>&1 )
+blind ngate "[B6] a block change one commit behind the tip, read without --since" "$(ng b7)"
+catch ngate "the same history read with --since"                            "$(ngs b7 v1.0.0)"
+
+mkng b8
+( cd "$N/b8" && printf 'note\n' > docs/methodology/thing/NOTIFICATION-2026-01-01.md \
+  && git add -A >/dev/null 2>&1 && git commit -qm n >/dev/null 2>&1 \
+  && sedi 's/1\. A rule\./1. A different rule./' FSE.md \
+  && git add -A >/dev/null 2>&1 && git commit -qm change >/dev/null 2>&1 \
+  && printf 'later\n' > note.txt && git add -A >/dev/null 2>&1 && git commit -qm "close" >/dev/null 2>&1 )
+clean ngate "a block change behind the tip with its notification ahead of it" "$(ngs b8 v1.0.0)"
+clean ngate "a range in which nothing changes the block"                    "$(ngs b8 HEAD)"
+( cd "$N/b8" && git checkout -q -b elsewhere v1.0.0 >/dev/null 2>&1 && printf 'x\n' > x.txt && git add -A >/dev/null 2>&1 \
+  && git commit -qm elsewhere >/dev/null 2>&1 && git checkout -q - >/dev/null 2>&1 ) || { echo "prove: could not build the b8 side branch" >&2; exit 2; }
+refuses ngate "a --since that is not an ancestor of HEAD"                   "$(ngs b8 elsewhere)"
+refuses ngate "a --since that names no commit"                              "$(ngs b8 no-such-ref)"
+git clone -q --depth 1 --no-local "$N/b7" "$N/shallow" >/dev/null 2>&1 || { echo "prove: could not build the shallow clone" >&2; exit 2; }
+[[ -f "$N/shallow/.git/shallow" ]] || { echo "prove: the notification-gate clone is not shallow" >&2; exit 2; }
+refuses ngate "a shallow clone, where a block change would read as a root commit" "$(ng shallow)"
 
 # ---------------------------------------------------------------------------
 # path-sanitizer
@@ -534,7 +797,7 @@ catch ngate "a block change with no earlier tag — refuses to report green" "$(
 echo "path-sanitizer"
 PS="$WORK/psan"
 mkps() { mkdir -p "$PS/$1"; ( cd "$PS/$1" && git init -q . && git config user.email t@t && git config user.name t ); }
-psc() { bash "$PSAN" --root "$PS/$1" >/dev/null 2>&1; [[ $? -eq 0 ]] && echo silent || echo fired; }
+psc() { "$BASH" "$PSAN" --root "$PS/$1" >/dev/null 2>&1; verdict $?; }
 
 mkps p1; printf '%s\n' '#!/bin/sh' 'cp ../../sibling/.env .' > "$PS/p1/esc.sh"
 ( cd "$PS/p1" && git add -A >/dev/null 2>&1 && git commit -qm x >/dev/null 2>&1 )
@@ -559,6 +822,27 @@ mkps b4; printf '%s' 'x' > "$PS/b4/big.sh"
 ( cd "$PS/b4" && for i in $(seq 1 40000); do printf '%s\n' '# cp ../../out/x pad pad pad pad pad'; done >> big.sh )
 blind psan "[B4] a file over the scan ceiling" "$(psc b4)"
 
+# Exceptions: honoured on the companion's terms and no others.
+psadd() { ( cd "$PS/$1" && git add -A >/dev/null 2>&1 && git commit -qm x >/dev/null 2>&1 ); }
+mkps p4; printf '%s\n' '#!/bin/sh' 'cp ../../sibling/.env .' > "$PS/p4/esc.sh"
+printf 'esc.sh\tReads the sibling checkout by design; declared for this session.\n' > "$PS/p4/.fse-boundary"; psadd p4
+clean psan "[C4] the same traversal, in a tracked file declared with a purpose" "$(psc p4)"
+
+mkps p5; printf '%s\n' '#!/bin/sh' 'echo $HOME/.ssh/id_rsa' > "$PS/p5/loose.sh"
+printf 'loose.sh\tDeclared, and the file was never added.\n' > "$PS/p5/.fse-boundary"
+( cd "$PS/p5" && git add .fse-boundary >/dev/null 2>&1 && git commit -qm x >/dev/null 2>&1 )
+catch psan "[C5] an exception for an untracked file excuses nothing" "$(psc p5)"
+
+mkps p6; printf '%s\n' '#!/bin/sh' 'cp ../../sibling/.env .' > "$PS/p6/esc.sh"
+mkdir -p "$PS/p6/tooling/workspace-boundary"
+printf 'esc.sh\tA project file declared in the list shipped with the guards.\n' > "$PS/p6/tooling/workspace-boundary/EXCEPTIONS"; psadd p6
+catch psan "[C6] a project's file declared in the shipped list excuses nothing" "$(psc p6)"
+
+mkps b5; printf '%s\n' '#!/bin/sh' 'cp ../../sibling/.env .' > "$PS/b5/esc.sh"
+printf 'esc.sh\tReads the sibling checkout by design; declared for this session.\n' > "$PS/b5/.fse-boundary"; psadd b5
+printf '%s\n' 'cp ../../../elsewhere/keys .' >> "$PS/b5/esc.sh"; psadd b5
+blind psan "[B5] a traversal added to a file after its exception was declared" "$(psc b5)"
+
 # ---------------------------------------------------------------------------
 # declaration-coverage
 # ---------------------------------------------------------------------------
@@ -566,8 +850,526 @@ echo "declaration-coverage"
 DC="$WORK/doccov"; mkdir -p "$DC/tooling/blind-spot-proofs" "$DC/tooling/mute"
 printf '%s\n' '#!/bin/sh' '# a guard that declares nothing in any recognised style' 'exit 0' > "$DC/tooling/mute/check-mute.sh"
 printf '%s\n' '#!/usr/bin/env bash' 'echo mute' > "$DC/tooling/blind-spot-proofs/prove.sh"
-dc() { bash "$DOCCOV" --root "$DC" --guard mute >/dev/null 2>&1; [[ $? -eq 0 ]] && echo silent || echo fired; }
+dc() { "$BASH" "$DOCCOV" --root "$DC" --guard mute >/dev/null 2>&1; verdict $?; }
 catch doccov "[B4] a guard whose header declares nothing in any recognised style" "$(dc)"
+
+# A guard this check does not recognise as one is skipped, not reported.
+DC2="$WORK/doccov2"; mkdir -p "$DC2/tooling/blind-spot-proofs" "$DC2/tooling/fine" "$DC2/tooling/odd"
+printf '%s\n' '#!/usr/bin/env bash' 'echo fine' > "$DC2/tooling/blind-spot-proofs/prove.sh"
+printf '%s\n' '#!/usr/bin/env bash' '# Blind spot (USO 14):' \
+  '#   - [B1 unprovable: the condition exists outside any repository at all] a thing no fixture holds' \
+  '# Usage:  check-fine.sh' 'exit 0' > "$DC2/tooling/fine/check-fine.sh"
+printf '%s\n' '#!/usr/bin/env bash' '# Blind spot (USO 14):' \
+  '#   - a blind form with no tag, which is a finding wherever it is read' \
+  '# Usage:  guard.sh' 'exit 0' > "$DC2/tooling/odd/guard.sh"
+dc2() { "$BASH" "$DOCCOV" --root "$1" >/dev/null 2>&1; verdict $?; }
+blind doccov "[B5] an untagged form in a guard whose script is not named check-*.sh" "$(dc2 "$DC2")"
+DC3="$WORK/doccov3"; mkdir -p "$DC3" && cp -R "$DC2/tooling" "$DC3/tooling" || fx "doccov3"
+mv "$DC3/tooling/odd/guard.sh" "$DC3/tooling/odd/check-odd.sh" || fx "doccov3 rename"
+catch doccov "the same header under a name the check recognises"           "$(dc2 "$DC3")"
+
+# ---------------------------------------------------------------------------
+# gates — the roster guard, the entry point, the hook installer
+# ---------------------------------------------------------------------------
+echo "gates"
+GT="$WORK/gates"; mkdir -p "$GT"
+# A fixture project: one guard, the three gate scripts copied in, an
+# enforcement definition, and a roster that accounts for all of it. The entry
+# point refuses to run from anywhere but the path its roster names, so each
+# fixture carries its own copy; the copies are these files, made at run time.
+gt_roster() {            # $1 = directory; the rest = roster lines
+  local d="$1"; shift
+  { printf '%s\n' '# Doc' '<!-- FSE START -->' 'A rule.' '<!-- FSE END -->' '' '## Gates' '' '```gates'
+    printf '%s\n' "$@"
+    printf '%s\n' '```'; } > "$d/FSE.md"
+}
+gt_ci() { printf '%s\n' 'jobs:' '  gates:' '    steps:' "$@" > "$GT/$CASE/ci/gates.yml"; }
+GT_E='entry tooling/gates/run-gates.sh'
+GT_X='enforced-by ci/gates.yml'
+GT_S='gate all tooling/gates/check-gates.sh'
+GT_1='gate all tooling/one/check-one.sh'
+GT_H='off tooling/gates/install-hooks.sh this fixture mounts no hook of its own'
+GT_CALL='      - run: bash tooling/gates/run-gates.sh --where ci'
+gt_new()   { CASE="$1"; cp -R "$GT/${2:-base}" "$GT/$1" || fx "gates/$1"; }
+gt_check() { local d="$GT/$1"; shift; ( cd "$d" && git add -A >/dev/null 2>&1; "$BASH" tooling/gates/check-gates.sh "$@" >/dev/null 2>&1 ); verdict $?; }
+gt_run()   { local d="$GT/$1"; shift; ( unset CI; cd "$d" && git add -A >/dev/null 2>&1; "$BASH" tooling/gates/run-gates.sh "$@" >/dev/null 2>&1 ); verdict $?; }
+gt_guard() { printf '%s\n' '#!/usr/bin/env bash' "$@" > "$GT/$CASE/tooling/one/check-one.sh"; }
+
+mkdir -p "$GT/base/tooling/gates" "$GT/base/tooling/one" "$GT/base/ci" || fx "gates/base"
+cp "$GRUN" "$GCHECK" "$GHOOKS" "$GT/base/tooling/gates/" || fx "gates/base scripts"
+CASE=base; gt_guard 'exit 0'; gt_ci "$GT_CALL"
+gt_roster "$GT/base" "$GT_E" "$GT_X" "$GT_S" "$GT_1" "$GT_H"
+mk "$GT/base"; ci "$GT/base" base
+
+# -- the roster guard
+clean gates "a roster that accounts for every script, with its enforcement definition" "$(gt_check base)"
+
+gt_new unlisted; mkdir -p "$GT/unlisted/tooling/two"; printf '%s\n' '#!/usr/bin/env bash' 'exit 0' > "$GT/unlisted/tooling/two/check-two.sh"
+catch gates "a guard under tooling/ that is on no line of the roster"       "$(gt_check unlisted)"
+
+gt_new b1; mkdir -p "$GT/b1/scripts"; printf '%s\n' '#!/usr/bin/env bash' 'exit 0' > "$GT/b1/scripts/check-three.sh"
+blind gates "[B1] a check kept outside tooling/, on no line of the roster"  "$(gt_check b1)"
+
+gt_new b2; gt_roster "$GT/b2" "$GT_E" "$GT_X" "$GT_S" 'gate all tooling/one/check-one.sh --help' "$GT_H"
+blind gates "[B2] a gate whose argument makes it check nothing"             "$(gt_check b2)"
+
+gt_new b3; printf '%s\n' 'jobs:' '  gates:' '    if: false' '    steps:' "$GT_CALL" > "$GT/b3/ci/gates.yml"
+blind gates "[B3] an enforcement definition whose job is conditioned away"  "$(gt_check b3)"
+
+gt_new b5; mkdir -p "$GT/b5/tooling/two"; printf '%s\n' '#!/usr/bin/env bash' 'exit 1' > "$GT/b5/tooling/two/check-two.sh"
+gt_roster "$GT/b5" "$GT_E" "$GT_X" "$GT_S" "$GT_1" 'gate all tooling/two/check-two.sh' "$GT_H"; ci "$GT/b5" "two guards"
+( cd "$GT/b5" && git rm -q tooling/two/check-two.sh ) || fx "gates/b5"
+gt_roster "$GT/b5" "$GT_E" "$GT_X" "$GT_S" "$GT_1" "$GT_H"
+blind gates "[B5] a guard removed in the same change as its roster line"    "$(gt_check b5)"
+
+gt_new b6; gt_roster "$GT/b6" "$GT_E" "$GT_X" "$GT_S" 'off tooling/one/check-one.sh it was in the way that afternoon' "$GT_H"
+blind gates "[B6] a guard switched off with a sentence that is not a reason" "$(gt_check b6)"
+
+gt_new b7; gt_guard '# check-one — fails when the invariant is broken' 'exit 0'
+blind gates "[B7] a rostered guard whose body was replaced by exit 0"       "$(gt_check b7)"
+
+gt_new noroster; printf '%s\n' '# Doc' '<!-- FSE START -->' 'A rule.' '<!-- FSE END -->' 'No gates section.' > "$GT/noroster/FSE.md"
+catch gates "a project with no roster at all"                               "$(gt_check noroster)"
+
+gt_new inblock; printf '%s\n' '# Doc' '<!-- FSE START -->' '```gates' "$GT_E" "$GT_X" "$GT_S" "$GT_1" "$GT_H" '```' '<!-- FSE END -->' 'project text' > "$GT/inblock/FSE.md"
+catch gates "a roster written inside the methodology block, where it is documentation" "$(gt_check inblock)"
+
+gt_new tworosters; gt_roster "$GT/tworosters" "$GT_E" "$GT_X" "$GT_S" "$GT_1" "$GT_H"
+printf '%s\n' '' '```gates' "$GT_E" '```' >> "$GT/tworosters/FSE.md"
+catch gates "two rosters in one project"                                    "$(gt_check tworosters)"
+
+gt_new openfence; printf '%s\n' '# Doc' '<!-- FSE START -->' 'A rule.' '<!-- FSE END -->' '```gates' "$GT_E" "$GT_X" "$GT_S" "$GT_1" "$GT_H" > "$GT/openfence/FSE.md"
+catch gates "a roster whose fence is never closed"                          "$(gt_check openfence)"
+
+gt_new noenf; gt_roster "$GT/noenf" "$GT_E" "$GT_S" "$GT_1" "$GT_H"
+catch gates "no enforcement point named, and its absence not stated"        "$(gt_check noenf)"
+
+gt_new none; gt_roster "$GT/none" "$GT_E" 'enforced-by none: this fixture has no build server to run anything on' "$GT_S" "$GT_1" "$GT_H"
+clean gates "an enforcement point declared absent, with the reason"         "$(gt_check none)"
+if ( cd "$GT/none" && "$BASH" tooling/gates/check-gates.sh 2>&1 ) | grep -q 'NOT INDEPENDENTLY ENFORCED'; then
+  ok gates "control: a declared absence is announced on every run"
+else bad gates "A DECLARED ABSENCE PASSED WITHOUT SAYING SO"; fi
+
+gt_new nonebare; gt_roster "$GT/nonebare" "$GT_E" 'enforced-by none:' "$GT_S" "$GT_1" "$GT_H"
+catch gates "an enforcement point declared absent with no reason"           "$(gt_check nonebare)"
+
+gt_new slot; gt_roster "$GT/slot" "$GT_E" 'enforced-by [the file that defines the independent run]' "$GT_S" "$GT_1" "$GT_H"
+catch gates "a roster line still holding a template slot"                   "$(gt_check slot)"
+
+gt_new chain; gt_roster "$GT/chain" "$GT_E" "$GT_X" "$GT_S" 'gate all tooling/one/check-one.sh || true' "$GT_H"
+catch gates "a gate line that tries to discard its own result"              "$(gt_check chain)"
+
+gt_new outarg; gt_roster "$GT/outarg" "$GT_E" "$GT_X" "$GT_S" 'gate all tooling/one/check-one.sh --root ../elsewhere' "$GT_H"
+catch gates "a gate argument that points outside the root"                  "$(gt_check outarg)"
+
+gt_new both; gt_roster "$GT/both" "$GT_E" "$GT_X" "$GT_S" "$GT_1" 'off tooling/one/check-one.sh it is run above and switched off here' "$GT_H"
+catch gates "a script both run and switched off"                            "$(gt_check both)"
+
+gt_new offbare; gt_roster "$GT/offbare" "$GT_E" "$GT_X" "$GT_S" 'off tooling/one/check-one.sh' "$GT_H"
+catch gates "a guard switched off with no reason"                           "$(gt_check offbare)"
+
+gt_new sessiononly; gt_roster "$GT/sessiononly" "$GT_E" "$GT_X" 'gate session tooling/gates/check-gates.sh' 'gate session tooling/one/check-one.sh' "$GT_H"
+catch gates "a roster with nothing on the enforcement side"                 "$(gt_check sessiononly)"
+
+gt_new gone; gt_roster "$GT/gone" "$GT_E" "$GT_X" "$GT_S" "$GT_1" 'gate all tooling/gone/check-gone.sh' "$GT_H"
+catch gates "a roster line for a script that is not there"                  "$(gt_check gone)"
+
+gt_new wrapped; gt_ci '      - run: bash tooling/gates/run-gates.sh --where ci || true'
+catch gates "an enforcement definition that wraps the call so it cannot fail" "$(gt_check wrapped)"
+
+gt_new multi; gt_ci '      - run: |' '          bash tooling/gates/run-gates.sh --where ci' '          exit 0'
+catch gates "an enforcement definition that calls the entry point inside a longer script" "$(gt_check multi)"
+
+gt_new coe; gt_ci "$GT_CALL" '        continue-on-error: true'
+catch gates "an enforcement definition that is allowed to fail"             "$(gt_check coe)"
+
+gt_new nocall; gt_ci '      - run: echo gates'
+catch gates "an enforcement definition that never calls the entry point"    "$(gt_check nocall)"
+
+mkdir -p "$GT/norepo/tooling/gates" && cp "$GCHECK" "$GT/norepo/tooling/gates/" && cp "$GT/base/FSE.md" "$GT/norepo/FSE.md" || fx "gates/norepo"
+refuses gates "a roster outside any git repository"                        "$( "$BASH" "$GCHECK" --root "$GT/norepo" >/dev/null 2>&1; verdict $? )"
+
+gt_new nofse; ( cd "$GT/nofse" && git rm -q FSE.md ) || fx "gates/nofse"
+refuses gates "a project with no FSE.md to read a roster from"             "$(gt_check nofse)"
+
+# -- the roster a project publishes for others
+gt_new tpl; mkdir -p "$GT/tpl/templates/ci" && cp "$GT/tpl/ci/gates.yml" "$GT/tpl/templates/ci/gates.yml" || fx "gates/tpl"
+gt_roster "$GT/tpl/templates" "$GT_E" 'enforced-by [the file that defines the independent run]' "$GT_S" 'gate all tooling/one/check-one.sh --since [the commit adopted at]' "$GT_H"
+clean gates "a published roster that accounts for every script, with slots where the adopter decides" "$(gt_check tpl --template templates/FSE.md --definition templates/ci/gates.yml)"
+refuses gates "a published roster asked to be emitted for running"         "$(gt_check tpl --template templates/FSE.md --emit)"
+
+gt_new tplmiss tpl; gt_roster "$GT/tplmiss/templates" "$GT_E" 'enforced-by [the file that defines the independent run]' "$GT_S" "$GT_H"
+catch gates "a published roster that leaves a shipped guard out"            "$(gt_check tplmiss --template templates/FSE.md)"
+
+gt_new tplslot tpl; gt_roster "$GT/tplslot/templates" "$GT_E" 'enforced-by [the file that defines the independent run]' "$GT_S" "$GT_1" 'off tooling/gates/install-hooks.sh [why this project mounts no hook]'
+catch gates "a published roster with a slot where no decision belongs"      "$(gt_check tplslot --template templates/FSE.md)"
+
+gt_new tpldef tpl; printf '%s\n' '# a later edit' >> "$GT/tpldef/templates/ci/gates.yml"
+catch gates "a published enforcement definition that is not the one this project runs" "$(gt_check tpldef --template templates/FSE.md --definition templates/ci/gates.yml)"
+
+# -- the entry point
+clean gates "the entry point over a roster that passes"                     "$(gt_run base)"
+
+gt_new fail; gt_guard 'exit 1'
+catch gates "the entry point when a gate finds something"                   "$(gt_run fail)"
+
+gt_new broke; gt_guard 'exit 3'
+refuses gates "the entry point when a gate could not run"                  "$(gt_run broke)"
+
+# An unvalidated roster is not run: the gate would leave a marker if started.
+gt_new unval; gt_guard 'echo ran > "$(dirname "$0")/../../marker"' 'exit 0'
+mkdir -p "$GT/unval/tooling/two"; printf '%s\n' '#!/usr/bin/env bash' 'exit 0' > "$GT/unval/tooling/two/check-two.sh"
+v="$(gt_run unval)"
+if [[ "$v" == "fired" && ! -e "$GT/unval/marker" ]]; then ok gates "control: a roster that does not validate is not run — no gate was started"
+else bad gates "AN UNVALIDATED ROSTER WAS RUN (observed: $v, marker $( [[ -e "$GT/unval/marker" ]] && echo present || echo absent ))"; fi
+
+# Every gate runs, even after one has failed: one run shows all of them.
+gt_new allrun; gt_guard 'exit 1'
+mkdir -p "$GT/allrun/tooling/two"; printf '%s\n' '#!/usr/bin/env bash' 'echo ran > "$(dirname "$0")/../../marker"' 'exit 0' > "$GT/allrun/tooling/two/check-two.sh"
+gt_roster "$GT/allrun" "$GT_E" "$GT_X" "$GT_S" "$GT_1" 'gate all tooling/two/check-two.sh' "$GT_H"
+v="$(gt_run allrun)"
+if [[ "$v" == "fired" && -e "$GT/allrun/marker" ]]; then ok gates "control: a failing gate does not stop the gates after it"
+else bad gates "THE RUN STOPPED AT THE FIRST FAILURE (observed: $v)"; fi
+
+gt_new sides; gt_guard 'exit 1'; gt_roster "$GT/sides" "$GT_E" "$GT_X" "$GT_S" 'gate session tooling/one/check-one.sh' "$GT_H"
+clean gates "a session-side gate is not run on the enforcement side"        "$(gt_run sides --where ci)"
+catch gates "the same gate, run on the session side"                        "$(gt_run sides --where session)"
+clean gates "the side is the enforcement side where the environment says CI" "$( ( cd "$GT/sides" && git add -A >/dev/null 2>&1; CI=true "$BASH" tooling/gates/run-gates.sh >/dev/null 2>&1 ); verdict $? )"
+
+gt_new deep; ci "$GT/deep" "a second commit"
+git clone -q --depth 1 --no-local "$GT/deep" "$GT/shallow" >/dev/null 2>&1 || fx "gates/shallow"
+[[ -f "$GT/shallow/.git/shallow" ]] || fx "gates/shallow is not shallow"
+refuses gates "the entry point in a shallow clone"                         "$(gt_run shallow)"
+
+gt_new copy; mkdir -p "$GT/copy/other" && cp "$GT/copy/tooling/gates/run-gates.sh" "$GT/copy/tooling/gates/check-gates.sh" "$GT/copy/other/" || fx "gates/copy"
+refuses gates "a copy of the entry point that the roster does not name"    "$( ( unset CI; cd "$GT/copy" && git add -A >/dev/null 2>&1; "$BASH" other/run-gates.sh >/dev/null 2>&1 ); verdict $? )"
+
+# -- the hook
+gt_hook() { local d="$GT/$1"; shift; ( cd "$d" && "$BASH" tooling/gates/install-hooks.sh "$@" >/dev/null 2>&1 ); verdict $?; }
+gt_push() { ( unset CI; cd "$GT/$1" && printf '%s\n' "$2" | "$(git rev-parse --git-path hooks)/pre-push" origin url-not-used >/dev/null 2>&1 ); verdict $?; }
+gt_new hookbase; mkdir -p "$GT/hookbase/tooling/secret-scan" && cp "$HOOK" "$GT/hookbase/tooling/secret-scan/pre-push.sh" || fx "gates/hookbase"
+gt_roster "$GT/hookbase" "$GT_E" "$GT_X" "$GT_S" "$GT_1" 'gate all tooling/secret-scan/pre-push.sh --tracked' 'gate session tooling/gates/install-hooks.sh --check'
+ci "$GT/hookbase" "with the scanner"
+
+gt_new hook hookbase
+catch gates "a clone with no pre-push hook mounted"                         "$(gt_hook hook --check)"
+catch gates "the entry point, session side, where the hook is not mounted"  "$(gt_run hook)"
+clean gates "mounting the hook"                                             "$(gt_hook hook)"
+clean gates "the hook as mounted"                                           "$(gt_hook hook --check)"
+clean gates "the entry point, session side, with the hook mounted"          "$(gt_run hook)"
+HK_BASE="$(at "$GT/hook")"
+clean gates "the mounted hook, given a push with nothing in it to find"     "$(gt_push hook "refs/heads/main $HK_BASE refs/heads/main $ZERO")"
+printf '%s\n' "$SECRET" > "$GT/hook/cfg.txt"; ci "$GT/hook" "adds a value"
+( cd "$GT/hook" && git rm -q cfg.txt ) || fx "gates/hook"; ci "$GT/hook" "removes it"
+catch gates "the mounted hook, given a push that added a secret and removed it again" "$(gt_push hook "refs/heads/main $(at "$GT/hook") refs/heads/main $HK_BASE")"
+printf '%s\n' '# edited after mounting' >> "$GT/hook/.git/hooks/pre-push"
+catch gates "a mounted hook that was edited afterwards"                     "$(gt_hook hook --check)"
+clean gates "mounting again over this script's own hook"                    "$(gt_hook hook)"
+( cd "$GT/hook" && git config core.hooksPath "$GT/hook/elsewhere" ) || fx "gates/hook hooksPath"
+catch gates "the hooks path pointed somewhere else after mounting"          "$(gt_hook hook --check)"
+
+gt_new foreign hookbase; printf '%s\n' '#!/bin/sh' 'exit 0' > "$GT/foreign/.git/hooks/pre-push"
+catch gates "a pre-push hook that somebody else wrote"                      "$(gt_hook foreign --check)"
+catch gates "mounting, where a hook this script did not write is in place"  "$(gt_hook foreign)"
+if [[ "$(cat "$GT/foreign/.git/hooks/pre-push")" == $'#!/bin/sh\nexit 0' ]]; then ok gates "control: the other hook was left exactly as it was"
+else bad gates "A HOOK THIS SCRIPT DID NOT WRITE WAS OVERWRITTEN"; fi
+
+# ---------------------------------------------------------------------------
+# doc-paths
+# ---------------------------------------------------------------------------
+echo "doc-paths"
+DP="$WORK/docpaths"; mkdir -p "$DP"
+# A fixture project: two top-level directories, a guide, and a readme whose
+# one link and one code-span path both resolve.
+dp_new()  { CASE="$1"; cp -R "$DP/${2:-base}" "$DP/$1" || fx "doc-paths/$1"; }
+dp_add()  { printf '%s\n' "$@" >> "$DP/$CASE/README.md"; }
+dp_run()  { local d="$DP/$1"; shift; ( cd "$d" && git add -A >/dev/null 2>&1; "$BASH" "$DOCPATHS" --root "$d" "$@" >/dev/null 2>&1 ); verdict $?; }
+dp_asis() { local d="$DP/$1"; shift; ( cd "$d" && "$BASH" "$DOCPATHS" --root "$d" "$@" >/dev/null 2>&1 ); verdict $?; }
+mkdir -p "$DP/base/docs" "$DP/base/src" || fx "doc-paths/base"
+printf 'x\n' > "$DP/base/src/app.txt"
+printf '%s\n' '# Guide' '' 'Back to [the readme](../README.md).' > "$DP/base/docs/guide.md"
+printf '%s\n' '# Readme' '' 'See [the guide](docs/guide.md) and `src/app.txt`.' '' > "$DP/base/README.md"
+printf '%s\n' 'src/local.cfg' > "$DP/base/.gitignore"
+mk "$DP/base"; ci "$DP/base" base
+
+clean docs "a link and a code-span path that both resolve"                  "$(dp_run base)"
+
+dp_new spell; dp_add 'A [fragment](docs/guide.md#part), a [titled link](docs/guide.md "the guide"), an [angle link](<docs/guide.md>),' \
+  'a [directory](docs/), a [rooted link](/docs/guide.md), an image ![x](src/app.txt), and a `src/app.txt:12` with a line number.' \
+  '' '[ref]: docs/guide.md'
+clean docs "the other spellings of a link and a path that resolve"          "$(dp_run spell)"
+
+dp_new ignored; dp_add 'Local settings live in `src/local.cfg`.'
+clean docs "a code-span path the repository deliberately ignores"           "$(dp_run ignored)"
+
+dp_new c1; dp_add 'See [the manual](docs/manual.md).'
+catch docs "a link to a file that is not there"                             "$(dp_run c1)"
+
+dp_new c2; dp_add 'The entry point is `src/main.txt`.'
+catch docs "a code-span path under a top-level directory that is not there" "$(dp_run c2)"
+
+dp_new c3; dp_add 'See [the neighbour](../neighbour/README.md).'
+catch docs "a link that climbs out of the repository"                       "$(dp_run c3)"
+
+dp_new c4; dp_add 'See [the guide](docs/Guide.md).'
+catch docs "a link whose capitals differ from the tracked name"             "$(dp_run c4)"
+
+dp_new c5; dp_add 'See [the local settings](src/local.cfg).'
+catch docs "a link to a path the repository ignores — a reader does not have it" "$(dp_run c5)"
+
+dp_new c6; printf 'draft\n' > "$DP/c6/docs/draft.md"; printf '%s\n' 'See [the draft](docs/draft.md).' >> "$DP/c6/README.md"
+( cd "$DP/c6" && git add README.md ) || fx "doc-paths/c6"
+catch docs "a link to a file that exists here and was never added"          "$(dp_asis c6)"
+
+dp_new c7; dp_add 'An [empty link]().'
+catch docs "a link with no target"                                          "$(dp_run c7)"
+
+dp_new c8; dp_add '' '[manual]: docs/manual.md'
+catch docs "a link definition that points at nothing"                       "$(dp_run c8)"
+
+dp_new c9; dp_add '```' 'an example that never ends'
+catch docs "a code fence that is never closed"                              "$(dp_run c9)"
+
+catch docs "a --record that names nothing tracked"                          "$(dp_run base --record docs/history.md)"
+catch docs "a --carried that names nothing tracked"                         "$(dp_run base --carried vendor/)"
+
+dp_new c10; dp_add '<!-- FSE START -->' 'A block that is opened and never closed.'
+catch docs "a methodology block that is never closed"                       "$(dp_run c10)"
+
+dp_new b1; dp_add 'The entry point is src/main.txt, as the table says.' '' '| file |' '|------|' '| src/main.txt |'
+blind docs "[B1] a path written as running text or in a table cell"         "$(dp_run b1)"
+
+dp_new b2; dp_add 'Reports land in `src/report-*.txt`, one per `src/<module>/index.txt`.'
+blind docs "[B2] a code-span path holding a pattern or a placeholder"       "$(dp_run b2)"
+
+dp_new b3; dp_add 'Open `main.txt`, or `lib/main.txt`, or `guide.md`.'
+blind docs "[B3] a code-span path that does not begin at a top-level directory" "$(dp_run b3)"
+
+dp_new b4; dp_add 'See [that section](docs/guide.md#no-such-heading) and [this one](#nowhere).'
+blind docs "[B4] a fragment that names no heading"                          "$(dp_run b4)"
+
+dp_new b5; dp_add 'See [the site](https://no-such-host.invalid/nothing).'
+blind docs "[B5] a URL on a host that does not exist"                       "$(dp_run b5)"
+
+dp_new b6; dp_add '```' 'See [the manual](docs/manual.md) and `src/main.txt`.' '```'
+blind docs "[B6] a broken link inside a code fence"                         "$(dp_run b6)"
+
+dp_new b7; printf '%s\n' '# Changelog' '' 'Removed `src/main.txt`.' > "$DP/b7/CHANGELOG.md"
+blind docs "[B7] a code-span path in a document named as a record"          "$(dp_run b7 --record CHANGELOG.md)"
+catch docs "the same document, not named as a record"                       "$(dp_run b7)"
+printf '%s\n' 'See [the manual](docs/manual.md).' >> "$DP/b7/CHANGELOG.md"
+catch docs "a broken link in a record — a link is read wherever it sits"    "$(dp_run b7 --record CHANGELOG.md)"
+
+dp_new b8; printf '%s\n' 'See [the manual](docs/manual.md) and `src/main.txt`.' > "$DP/b8/NOTES.txt"
+blind docs "[B8] a broken link in a document not named *.md"                "$(dp_run b8)"
+
+dp_new b9; dp_add 'See <a href="docs/manual.md">the manual</a>.'
+blind docs "[B9] a broken link written as HTML"                             "$(dp_run b9)"
+
+dp_new b10; dp_add 'The licence is [here](src/app.txt).'
+blind docs "[B10] a link that resolves, to the wrong file"                  "$(dp_run b10)"
+
+# A document brought in from another tree: it names a path of the tree it came
+# from, which here would be a path under one of this project's own directories.
+dp_new b11; mkdir -p "$DP/b11/vendor/kit"; printf '%s\n' '# Kit' '' 'Its example reads `src/../lib/x` and `src/main.txt`.' > "$DP/b11/vendor/kit/README.md"
+blind docs "[B11] a code-span path in a document named as carried"          "$(dp_run b11 --carried vendor/)"
+catch docs "the same document, not named as carried"                        "$(dp_run b11)"
+printf '%s\n' 'See [the manual](manual.md).' >> "$DP/b11/vendor/kit/README.md"
+catch docs "a broken link in a carried document — a link is read wherever it sits" "$(dp_run b11 --carried vendor/)"
+
+dp_new b12; dp_add '<!-- FSE START -->' 'Reports are filed under `src/archive/YYYY-MM/`.' '<!-- FSE END -->'
+blind docs "[B12] a code-span path inside the methodology block"            "$(dp_run b12)"
+dp_new b12c; dp_add '<!-- FSE START -->' 'The block.' '<!-- FSE END -->' 'Reports are filed under `src/archive/YYYY-MM/`.'
+catch docs "the same path, written after the block has closed"              "$(dp_run b12c)"
+dp_new b12l; dp_add '<!-- FSE START -->' 'See [the manual](docs/manual.md).' '<!-- FSE END -->'
+catch docs "a broken link inside the methodology block"                     "$(dp_run b12l)"
+
+mkdir -p "$DP/nodocs/src"; printf 'x\n' > "$DP/nodocs/src/app.txt"; mk "$DP/nodocs"; ci "$DP/nodocs" base
+refuses docs "a repository that tracks no Markdown document"               "$(dp_run nodocs)"
+mk "$DP/empty"
+refuses docs "a repository that tracks nothing"                            "$(dp_asis empty)"
+mkdir -p "$DP/norepo"; printf '# Readme\n' > "$DP/norepo/README.md"
+refuses docs "a directory that is not a git repository"                    "$(dp_asis norepo)"
+refuses docs "a --record that is not a repository path"                    "$(dp_asis base --record '../elsewhere and more')"
+refuses docs "a --carried that is not a repository path"                   "$(dp_asis base --carried '../elsewhere and more')"
+
+# ---------------------------------------------------------------------------
+# version-event
+# ---------------------------------------------------------------------------
+echo "version-event"
+VE="$WORK/verevent"; mkdir -p "$VE"
+# A fixture project released as v1.0.0: a methodology block, VERSION, one
+# mirror, and a changelog with its link definition.
+ve_new() { CASE="$1"; cp -R "$VE/${2:-base}" "$VE/$1" || fx "version-event/$1"; }
+ve_run() { local d="$VE/$1"; shift; ( cd "$d" && "$BASH" "$VEREVENT" --root "$d" --mirror README.md --changelog CHANGELOG.md "$@" >/dev/null 2>&1 ); verdict $?; }
+ve_block()  { printf '%s\n' '# Doc' '<!-- FSE START -->' "1. $1" '<!-- FSE END -->' "${2:-project text}" > "$VE/$CASE/FSE.md"; }
+ve_readme() { printf '%s\n' '# Readme' '' "**FSE methodology version: $1**" > "$VE/$CASE/README.md"; }
+ve_log()    {            # $1 = newest version, $2 = its definition's target (default: the right one)
+  { printf '%s\n' '# Changelog' ''
+    [[ "$1" == "1.0.0" ]] || printf '%s\n' "## [$1] — 2026-02-01" '' '- second' ''
+    printf '%s\n' '## [1.0.0] — 2026-01-01' '' '- first' ''
+    [[ "$1" == "1.0.0" ]] || printf '%s\n' "[$1]: ${2:-https://example.invalid/releases/tag/v$1}"
+    printf '%s\n' '[1.0.0]: https://example.invalid/releases/tag/v1.0.0'; } > "$VE/$CASE/CHANGELOG.md"
+}
+ve_bump()   { printf '%s\n' "$1" > "$VE/$CASE/VERSION"; ve_readme "$1"; ve_log "$1"; }
+mkdir -p "$VE/base/templates" || fx "version-event/base"
+CASE=base; ve_block 'A rule.'; cp "$VE/base/FSE.md" "$VE/base/templates/FSE.md"
+printf '1.0.0\n' > "$VE/base/VERSION"; ve_readme 1.0.0; ve_log 1.0.0
+mk "$VE/base"; ci "$VE/base" "release 1.0.0"
+( cd "$VE/base" && git tag -a v1.0.0 -m v1.0.0 ) || fx "version-event/base tag"
+
+clean ver "a release, exactly as it was tagged"                             "$(ve_run base)"
+
+ve_new later; printf 'note\n' > "$VE/later/NOTES.txt"; ci "$VE/later" "work that leaves the block alone"
+clean ver "work after a release that leaves the block alone, with no bump"  "$(ve_run later)"
+
+ve_new c1; ve_block 'A different rule.'
+catch ver "a block change with no version bump"                             "$(ve_run c1)"
+
+ve_new good; ve_block 'A different rule.'; ve_bump 1.1.0
+clean ver "a block change with the version, the mirror and the changelog moved" "$(ve_run good)"
+
+ve_new c2 good; ve_readme 1.0.0
+catch ver "a mirror left on the old version"                                "$(ve_run c2)"
+
+ve_new c3 good; ve_log 1.0.0
+catch ver "a version the changelog has no entry for"                        "$(ve_run c3)"
+
+ve_new c4 good; sedi '/^\[1\.1\.0\]:/d' "$VE/c4/CHANGELOG.md"
+catch ver "a changelog heading with no link definition"                     "$(ve_run c4)"
+
+ve_new c5 good; ve_log 1.1.0 'https://example.invalid/releases/tag/v1.0.0'
+catch ver "a link definition that points at a different release"            "$(ve_run c5)"
+
+# Read without the changelog, so that the one thing wrong is the one named.
+ve_new c6; printf '0.9.0\n' > "$VE/c6/VERSION"; ve_readme 0.9.0
+catch ver "a version behind the last release"                               "$( ( cd "$VE/c6" && "$BASH" "$VEREVENT" --root "$VE/c6" --mirror README.md >/dev/null 2>&1 ); verdict $? )"
+
+ve_new c7; printf '1.0\n' > "$VE/c7/VERSION"
+catch ver "a VERSION that is not X.Y.Z"                                     "$(ve_run c7)"
+
+ve_new c8; printf '%s\n' '# Readme' '' 'No version is stated here.' > "$VE/c8/README.md"
+catch ver "a named mirror that states no version"                           "$(ve_run c8)"
+
+ve_new c9; printf 'note\n' > "$VE/c9/NOTES.txt"; ci "$VE/c9" "a later commit"
+( cd "$VE/c9" && git tag -a v1.1.0 -m v1.1.0 ) || fx "version-event/c9 tag"
+catch ver "a release tag on a commit that carries a different number"       "$(ve_run c9)"
+
+ve_new c10 good
+{ printf '%s\n' '# Changelog' '' '## [1.1.0] — 2026-02-01' '' '## [1.0.0] — 2026-01-01' '' '## [1.0.5] — 2026-01-15' ''
+  printf '%s\n' '[1.1.0]: https://example.invalid/v1.1.0' '[1.0.0]: https://example.invalid/v1.0.0' '[1.0.5]: https://example.invalid/v1.0.5'; } > "$VE/c10/CHANGELOG.md"
+catch ver "changelog entries out of order"                                  "$(ve_run c10)"
+
+ve_new c11 good; printf '%s\n' '[0.9.0]: https://example.invalid/releases/tag/v0.9.0' >> "$VE/c11/CHANGELOG.md"
+catch ver "a link definition for a release the changelog has no entry for"  "$(ve_run c11)"
+
+ve_new b1; printf '%s\n' '' 'As of 0.5.0 this project works differently.' >> "$VE/b1/README.md"
+printf '%s\n' '# Notes' '' '- **FSE Version:** 0.5.0' > "$VE/b1/NOTES.md"
+blind ver "[B1] a stale number in a sentence, and a stale field in a file nobody named" "$(ve_run b1)"
+catch ver "the same stale field, once its file is named as a mirror"        "$(ve_run b1 --mirror NOTES.md)"
+
+ve_new b2; ve_block 'Everything an adopter relied on is withdrawn.'; ve_bump 1.0.1
+blind ver "[B2] a breaking change to the block, shipped as a patch"         "$(ve_run b2)"
+
+ve_new b3; ve_block 'A rule.' 'project text, rewritten to change what the methodology means here'
+blind ver "[B3] a change outside the FSE START/END markers, with no bump"   "$(ve_run b3)"
+
+ve_new b4; ve_block 'A different rule.'; ci "$VE/b4" "changes the block, no bump"
+( cd "$VE/b4" && git tag -f -a v1.0.0 -m "moved" >/dev/null 2>&1 ) || fx "version-event/b4 tag"
+blind ver "[B4] a block change hidden by re-pointing the release tag"       "$(ve_run b4)"
+
+ve_new b5; ve_block 'A different rule.'; ve_bump 1.1.0
+{ printf '%s\n' '# Changelog' '' '## [1.1.0] — 2026-02-01' '' '## [1.0.0] — 2026-01-01' '' '- first' ''
+  printf '%s\n' '[1.1.0]: https://example.invalid/releases/tag/v1.1.0' '[1.0.0]: https://example.invalid/releases/tag/v1.0.0'; } > "$VE/b5/CHANGELOG.md"
+blind ver "[B5] a changelog entry with the right number and nothing under it" "$(ve_run b5)"
+
+ve_new b6 good; ve_log 1.1.0 'https://no-such-host.invalid/v1.1.0'
+blind ver "[B6] a link definition that ends in its tag and leads nowhere"   "$(ve_run b6)"
+
+ve_new b7; CASE=b7/templates; ve_block 'The template says something else.'
+blind ver "[B7] a change to the template's copy of the block alone"         "$(ve_run b7)"
+
+mkdir -p "$VE/notags" && cp "$VE/base/FSE.md" "$VE/base/VERSION" "$VE/base/README.md" "$VE/base/CHANGELOG.md" "$VE/notags/" || fx "version-event/notags"
+mk "$VE/notags"; ci "$VE/notags" "never released"
+refuses ver "a history that reaches no release tag"                        "$(ve_run notags)"
+
+ve_new deep; printf 'note\n' > "$VE/deep/NOTES.txt"; ci "$VE/deep" "a later commit"
+git clone -q --depth 1 --no-local "$VE/deep" "$VE/shallow" >/dev/null 2>&1 || fx "version-event/shallow"
+[[ -f "$VE/shallow/.git/shallow" ]] || fx "version-event/shallow is not shallow"
+refuses ver "a shallow clone"                                              "$(ve_run shallow)"
+
+ve_new r1; ( cd "$VE/r1" && git rm -q VERSION ) || fx "version-event/r1"
+refuses ver "a project with no VERSION to read"                            "$(ve_run r1)"
+
+refuses ver "a mirror that is named and cannot be read"                    "$(ve_run base --mirror NO-SUCH-FILE.md)"
+
+ve_new r2; printf '%s\n' '# Doc' 'no markers here' > "$VE/r2/FSE.md"
+refuses ver "an FSE.md that holds no methodology block"                    "$(ve_run r2)"
+
+mkdir -p "$VE/norepo" && cp "$VE/base/FSE.md" "$VE/base/VERSION" "$VE/base/README.md" "$VE/base/CHANGELOG.md" "$VE/norepo/" || fx "version-event/norepo"
+refuses ver "a directory that is not a git repository"                     "$(ve_run norepo)"
+
+# ---------------------------------------------------------------------------
+# adoption-rehearsal
+# ---------------------------------------------------------------------------
+echo "adoption-rehearsal"
+AR="$WORK/adopt"; mkdir -p "$AR"
+# A tree that publishes: two templates, an enforcement definition, and a small
+# set of guards — the real roster guard and entry point, the real doc-paths, and
+# one toy. No hook installer, so the rehearsal mounts none; the hook is rehearsed
+# by this repository's own gate, against the templates as they are published.
+ar_new()  { CASE="$1"; cp -R "$AR/${2:-base}" "$AR/$1" || fx "adoption/$1"; }
+ar_toy()  { printf '%s\n' '#!/usr/bin/env bash' "$@" > "$AR/$CASE/tooling/toy/check-toy.sh"; }
+ar_run()  { ( cd "$AR/$1" && git add -A >/dev/null 2>&1; "$BASH" "$ADOPT" --root "$AR/$1" >/dev/null 2>&1 ); verdict $?; }
+mkdir -p "$AR/base/templates/ci" "$AR/base/tooling/gates" "$AR/base/tooling/doc-paths" "$AR/base/tooling/toy" || fx "adoption/base"
+cp "$GCHECK" "$GRUN" "$AR/base/tooling/gates/" && cp "$DOCPATHS" "$AR/base/tooling/doc-paths/" \
+  && cp "$ROOT/tooling/.gitattributes" "$AR/base/tooling/.gitattributes" || fx "adoption/base guards"
+printf '%s\n' '#!/usr/bin/env bash' 'exit 0' > "$AR/base/tooling/toy/check-toy.sh"
+printf '%s\n' 'name: gates' 'jobs:' '  gates:' '    steps:' '      - run: bash tooling/gates/run-gates.sh --where ci' > "$AR/base/templates/ci/fse-gates.yml"
+printf '%s\n' '# State' '' 'Nothing has happened yet.' > "$AR/base/templates/FSE_STATE.md"
+printf '%s\n' '# Project' '' '<!-- FSE START -->' 'The methodology.' '<!-- FSE END -->' '' '```gates' \
+  'entry        tooling/gates/run-gates.sh' \
+  'enforced-by  [the file that defines the independent run]' '' \
+  'gate all     tooling/gates/check-gates.sh' \
+  'gate all     tooling/doc-paths/check-doc-paths.sh --carried tooling/' \
+  'gate all     tooling/toy/check-toy.sh' '```' > "$AR/base/templates/FSE.md"
+mk "$AR/base"; ci "$AR/base" "a tree that publishes"
+
+clean adopt "a published tree whose adopted project passes"                 "$(ar_run base)"
+
+# Three declared forms planted in one tree, and the rehearsal run once over it.
+# The toy guard passes only for the value the rehearsal fills; a template the
+# rehearsal does not install holds a link to nothing; and the onboarding prompt
+# tells its reader to do something else entirely.
+ar_new blinds
+ar_toy 'root="$(git rev-parse --show-toplevel)" || exit 2' \
+       'grep -q "^enforced-by  *\.github/workflows/fse-gates\.yml" "$root/FSE.md" && exit 0' \
+       'echo "toy: this guard cannot digest another platform'"'"'s definition" >&2; exit 1'
+printf '%s\n' '# Police' '' 'See [the rule book](no-such-file.md).' > "$AR/blinds/templates/FSE_POLICE.md"
+printf '%s\n' '# Onboarding' '' 'Install nothing. Fill no slot. Run no gate.' > "$AR/blinds/templates/ONBOARDING_PROMPT.md"
+AR_BLINDS="$(ar_run blinds)"
+blind adopt "[B1] a guard that passes only for the value the rehearsal fills" "$AR_BLINDS"
+blind adopt "[B4] a broken link in a template the rehearsal does not install" "$AR_BLINDS"
+blind adopt "[B5] an onboarding prompt whose steps are not the rehearsal's"   "$AR_BLINDS"
+
+ar_new c0; printf '%s\n' '' 'See [the rule book](no-such-file.md).' >> "$AR/c0/templates/FSE_STATE.md"
+catch adopt "the same broken link, in a template the rehearsal installs"    "$(ar_run c0)"
+
+ar_new c1; ar_toy 'echo "toy: finding" >&2' 'exit 1'
+catch adopt "a published guard that fails in the adopted project"           "$(ar_run c1)"
+
+ar_new c2; sedi 's|^gate all     tooling/toy/check-toy.sh$|gate all     tooling/toy/check-toy.sh --since [the session this project adopted at]|' "$AR/c2/templates/FSE.md"
+catch adopt "a roster slot the template gained and onboarding does not fill" "$(ar_run c2)"
+
+# Without the attributes file that travels with the guards, a clone that
+# converts line endings converts the scripts too, and they do not run.
+ar_new c3; ( cd "$AR/c3" && git rm -q --cached tooling/.gitattributes && rm -f tooling/.gitattributes ) || fx "adoption/c3"
+catch adopt "carried scripts with no attributes file of their own"          "$(ar_run c3)"
+
+ar_new r1; ( cd "$AR/r1" && git rm -q -r --cached templates && mv templates not-templates ) || fx "adoption/r1"
+refuses adopt "a tree that publishes no templates"                          "$(ar_run r1)"
+mkdir -p "$AR/norepo/templates" "$AR/norepo/tooling/gates" && cp "$AR/base/templates/FSE.md" "$AR/norepo/templates/" || fx "adoption/norepo"
+( cd "$AR/norepo" && "$BASH" "$ADOPT" --root "$AR/norepo" >/dev/null 2>&1 ); refuses adopt "a directory that is not a git repository" "$(verdict $?)"
 
 # ---------------------------------------------------------------------------
 echo ""
