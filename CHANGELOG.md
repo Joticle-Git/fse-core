@@ -79,7 +79,7 @@ switch it off.
   repository; what it publishes is used somewhere else.
 
 ### Fixed — guards that reported green on what they had not read
-Each of the first five was reproduced against the guard as released before it was
+Each of the first twelve was reproduced against the guard as released before it was
 changed, and is now a planted proof.
 - **`run-provenance` has not been reading the newest entry.** Since 1.8.0, the release
   that introduced it, the guard read each session entry from its heading to the end of
@@ -116,6 +116,63 @@ changed, and is now a planted proof.
   which is now a declared blind form; and an outcome the methodology's own list does not
   contain, `failed`, was accepted. A row reading `failed` is now reported as carrying no
   recognized outcome.
+- **The two path guards read different files, and each said the other read the rest.**
+  `workspace-boundary` read scripts and configuration. `path-sanitizer` read source
+  code as well, and declared that an absolute path in a tracked file was the boundary
+  guard's finding. A tracked Python file copying a key out of a home directory, and a
+  tracked Dockerfile copying the system's password file, were read by neither, and
+  both guards exited 0 on a repository holding both. They now read one list of file
+  names, written identically in each and held identical by a proof.
+- **The forms both path guards look for left most absolute paths unmatched**, and
+  `workspace-boundary` reported "nothing tracked reaches beyond the root" regardless. A
+  script copying from `/var/`, `/opt/`, a mounted volume or another drive matched
+  nothing, and so did `${HOME}` written with braces. The set gains those, the temporary
+  directories, further profile variables and file URLs; it gains forms and loses none.
+  The closing line now says how many files were read, and a repository in which
+  either guard finds no file to read is a refusal: both used to pass on one. What the
+  set still does not hold — program locations such as `/usr/`, a network share, a file
+  whose name is on no list, a script saved as UTF-16 — is declared and planted.
+- **`counter-point` reported rows it had not read as rows checked.** Its closing line
+  counted every row in the file. Given a floor above every session it read nothing,
+  reported them all checked and none closed outside clean, and exited 0. A floor that
+  leaves nothing in scope is now a refusal, and the line says how many rows were in
+  scope and how many were not read, and why. Its proof of the floor had also been
+  passing for a reason other than the floor, and is replaced.
+- **`path-sanitizer` read only the files named like one in the directory it was started
+  from.** It walked its list of file names in a way that has the shell expand each
+  pattern against the current directory. From a project's top directory holding
+  `run.sh`, the pattern for shell scripts became `run.sh`, and no other script was
+  read. It has done so since 1.13.0, the release it shipped in. Given a project with a
+  file of every listed kind at the top and a traversal out of the root in another one
+  directory down, the released guard reported **two of twenty-seven** when started
+  inside the project, and twenty-six when started elsewhere. No proof showed it,
+  because every fixture was run from the harness's own directory, and fse-core's top
+  directory holds no file on the list. Most projects' do. Both path guards are now
+  proven from inside such a project, on a fixture built from the list itself.
+- **Three guards skipped any file whose name is outside ASCII.** `workspace-boundary`,
+  `path-sanitizer` and `fse-doctor` took file names from git in the form it prints
+  them, which quotes and escapes such a name. Each looked for the file under the
+  escaped name, found none, and went on. A tracked script with an accented name that
+  copies a key out of a home directory left the boundary guard green; so did a tracked
+  symlink to the system's password file. All three now take names exactly.
+- **`workspace-boundary` decided where a symlink led from what stood beside the
+  checkout.** It changed directory along the link's target and compared where it
+  arrived with the root, as text. A link to `../repo-secrets/key` passed wherever a
+  directory of that name stood beside a root named `repo`. A target rooted with a
+  backslash passed anywhere. A link that stayed inside the root failed wherever its
+  target had not been created. A link is now resolved from the index, as text, and the
+  verdict is the same on every machine. A target that passes through another tracked
+  symlink and then climbs is a finding, since where it lands cannot be read without
+  following it. A tracked file removed from the working tree and not staged is now read
+  from the index, where it used to be passed over.
+- **`mcp-audit` said that nothing was enabled, and did not say what it had read.** What
+  it had read was that no configuration file it found declares a connector, which is a
+  smaller claim: it reads a project's files by pattern, and a connector configured
+  elsewhere is not in them. And it read whatever stood in the working tree without
+  saying which of it git tracks. A client's local settings file is in one clone and no
+  other, so a pass that rests on one is a refusal in a fresh clone, which is what an
+  enforcement point checks out. The closing lines now say what was read, and how many
+  of the files read git does not track. No decision changes.
 - **The proof harness counted any non-zero exit as a catch.** A guard that could not run
   at all satisfied a declaration that it catches a planted violation. The harness now
   tells fired from silent from could-not-run. Three declarations had been passing on a
@@ -180,7 +237,12 @@ changed, and is now a planted proof.
    roster that you have no enforcement point, and why.
 5. Run `bash tooling/gates/install-hooks.sh`, then `bash tooling/gates/run-gates.sh`.
    Expect findings a 1.13.1 run did not report: sessions the two record guards used to
-   skip, a newest entry with no run line of its own, a row whose outcome reads `failed`.
+   skip, a newest entry with no run line of its own, a row whose outcome reads `failed`,
+   and paths outside the root in files the path guards are reading for the first time —
+   source files, files whose names are outside ASCII, and, if the guards were run from
+   your project's top directory, most of the rest. A reach that is meant is declared in
+   `.fse-boundary`, with what it is for. A symlink that leaves the root cannot be
+   declared.
 6. Set the rule on your platform that requires the gate, and record who set it and
    when. Until then the run reports and blocks nothing.
 
@@ -216,20 +278,38 @@ changed, and is now a planted proof.
   of the scanner's own documentation and of the proofs. None is a credential. An
   exemption its beneficiary approved is the defect the next arc exists to close; until
   then all seven are listed in the session record for the operator's review.
-- Proofs at release: `prove.sh` confirms **289 declarations** by observation, against
-  94 recorded at 1.13.0. `declaration-coverage` reads **15 guards and 93 declared forms
-  — 79 planted, 14 justified unprovable, 0 unaccounted.** Both derived by running them
-  in SESSION_26.
+- Proofs at release: `prove.sh` confirms **334 declarations** by observation,
+  against 94 recorded at 1.13.0. `declaration-coverage` reads **15 guards and 98
+  declared forms — 84 planted, 14 justified unprovable, 0 unaccounted.** Both derived
+  by running them in SESSION_26.
+- **fse-core's own roster had never been run from a fresh clone of fse-core.** The
+  rehearsal clones the project it builds, and nothing cloned this one. Run that way in
+  SESSION_26, one gate refused: `mcp-audit` had been passing on a settings file that is
+  local to one clone and ignored by git. The roster line now names the settings file
+  this repository publishes, and the guard says on its closing line when a file it
+  read is in this clone only. The enforcement point would have found it at the first
+  push, on every system.
+- **A proof that passed on the fault it was written for.** The first draft of the
+  fixture for the sanitizer's list gave the file at the top and the file below it the
+  same name, which the expanded pattern still matched. It passed against the released
+  guard. It was caught by running it against the released guard, which is the only
+  way such a thing is caught, and the harness does not do that by itself.
 - **This file's own preamble changed.** Guards and templates are now listed here,
   because a project carries them at a release. And the dates are the release commit's:
   that was already true of all eighteen earlier entries, where "the tag date" was not —
   v1.1.0 was tagged a day after the commit it names.
-- Six notifications precede this release under
-  `docs/methodology/independent-enforcement/`: the opening artifact and five addenda,
-  each committed ahead of the work it describes. Addenda exist because the opening
-  notification promised that no guard's decisions would change, and running the guards
-  somewhere other than the session that wrote them showed that promise could not be
-  kept honestly.
+- Nine notifications precede this release under
+  `docs/methodology/independent-enforcement/`: the opening artifact and eight addenda,
+  each committed ahead of the commit that carries what it describes. The addenda exist
+  because the opening notification promised that no guard's decisions would change, and
+  running the guards somewhere other than the session that wrote them, then reading
+  what each one printed against what it had read, showed that promise could not be
+  kept honestly. Every change they record makes a guard stricter, with one exception
+  the eighth states: a symlink that stays inside the root no longer fails where its
+  target has not been created.
+- **An exception is still for a whole file.** A wider set of forms makes that matter
+  more: a false match costs a file's worth of exception, and the file is then unread.
+  Recorded as open, for the arc on who may approve an exception.
 
 ## [1.13.1] — 2026-12-30
 

@@ -46,10 +46,11 @@
 #     here and this check reports green. That is the largest gap in it, it is
 #     not closeable from inside a repository, and it is the reason the order's
 #     evidence is the declared exception rather than this check alone;
-#   - [B2] prose. Only scripts and configuration are scanned. A path written in a
-#     markdown file is not matched, on the reasoning that a document mentioning
-#     a path does not reach it. A human who then follows the path is outside
-#     what any of this sees;
+#   - [B2] prose. Files are read by name, on a fixed list of scripts,
+#     configuration and source code. A path written in a markdown file is not
+#     matched, on the reasoning that a document mentioning a path does not
+#     reach it. A human who then follows the path is outside what any of this
+#     sees;
 #   - [B3] a path assembled at runtime. `$HOME/.ssh` is matched; a path built from a
 #     variable set elsewhere, or concatenated piecewise, or read from input, is
 #     not. The matcher reads source text, not program behaviour;
@@ -66,9 +67,36 @@
 #   - [B7] WHAT AN EXCEPTED FILE GOES ON TO HOLD. An exception is for a file, not
 #     for a line. Once declared, every out-of-root literal in that file passes,
 #     including one added a year after the purpose was written. The purpose is
-#     read by a person at the review that admits it and by nothing afterwards.
+#     read by a person at the review that admits it and by nothing afterwards;
+#   - [B8] A FILE NAMED OTHERWISE. The list of names is fixed, and a language or
+#     a tool that is not on it is not read: a reach in a `.java` or a `.tf`
+#     file, in a `Jenkinsfile`, in SQL. The list is the same one path-sanitizer
+#     reads, so such a file is read by neither. The closing line says how many
+#     files were read; it cannot say which were not;
+#   - [B9] AN ABSOLUTE PATH UNDER A ROOT THIS DOES NOT LIST. The forms are a set,
+#     and a set has an outside. Not matched: program locations (`/usr/`,
+#     `/bin/`, `/dev/`, `/sys/`), because nearly every script names one, so
+#     `cp /usr/share/x .` is not seen either; `/media/`, which is also the
+#     commonest address prefix in web code; a root with nothing after it
+#     (`tar cf x.tar /etc`); a network share; an environment variable the set
+#     does not hold;
+#   - [B10] A FILE THAT IS NOT TEXT. The forms are bytes. A script saved as
+#     UTF-16, which is what some Windows editors write, holds none of them and
+#     is not read. The closing line counts it as not read.
 # A tracked symlink escaping the root, and an undeclared out-of-root literal in
 # a script, are NOT blind spots: they are the findings, and they exit 1.
+#
+# A symlink is resolved as text, from the index, and the verdict is the same on
+# every machine. Two consequences. A link that stays inside the root passes
+# whether or not what it points at exists. A link whose target passes through
+# another tracked symlink and then climbs is a finding wherever it would land,
+# because that cannot be read without following it.
+#
+# Known loud directions, NOT blind spots. The matcher reads text, not behaviour,
+# so it reports lines that reach nowhere: a path inside a container in a volume
+# mapping (`-v data:/var/lib/x`), a path on another host (`host:/etc/x`), a
+# single letter before `:/` that is not a drive (`sed 's:/a:/b:'`), a variable
+# whose name begins with one the set knows. Each costs a declared exception.
 #
 # Not checked, because git prevents it: a tracked path containing a `..` segment.
 # git refuses such a path at index time ("Invalid path"), by --cacheinfo as well as
@@ -76,6 +104,9 @@
 # guarding it could never fire and could never be proven, and an unprovable control
 # reads in the output exactly like a proven one. Each blind form above is planted and run by
 # tooling/blind-spot-proofs/prove.sh.
+#
+# A repository in which this guard finds no file to read, and none excepted,
+# is exit 2: nothing read is not nothing found.
 #
 # Usage:  check-workspace-boundary.sh [--root PATH]
 # Exit:   0 nothing reaches outside | 1 finding | 2 cannot run
@@ -98,9 +129,48 @@ fi
 ( cd "$ROOT" && git rev-parse --git-dir >/dev/null 2>&1 ) || {
   echo "workspace-boundary: $ROOT is not a git repository — nothing to enumerate" >&2; exit 2; }
 
+# --- what both path guards read, and what they read for ----------------------
+# The two assignments below are written identically in check-workspace-boundary.sh
+# and check-path-sanitizer.sh, and tooling/blind-spot-proofs/prove.sh fails when
+# they differ. Through 1.13.1 each guard kept its own list of file names: the
+# boundary guard read scripts and configuration; the sanitizer read source code
+# as well, and left an absolute path in a tracked file to the boundary guard. A
+# tracked source file naming a home directory was read by neither, and each
+# guard's text said the other read it.
+#
+# SCANNABLE is a list of file names, matched against the last component of the
+# path. OUT_RE is the set of forms that name a place outside any project: a
+# home directory however it is spelled, the system's configuration, data and
+# temporary directories, a drive letter, a file URL. The forms these guards
+# shipped with match anywhere in a line, as they always have. The forms added
+# in 1.14.0 match only where a path starts, so that `$work/tmp/x` and
+# `https://host/var/x` are not findings.
+SCANNABLE='*.sh|*.bash|*.ps1|*.bat|*.cmd|*.json|*.yml|*.yaml|*.toml|*.ini|*.config|*.env.example|*.py|*.js|*.ts|*.mjs|*.cjs|*.cs|*.rb|*.go|*.rs|*.php|*.pl|*.lua|*.mk|Makefile|Dockerfile'
+OUT_RE='(C:[\\/]+(Users|Windows)|/home/|/Users/|/etc/|/root/|\$HOME|%APPDATA%|%LOCALAPPDATA%|%USERPROFILE%|(^|[^A-Za-z0-9_])~/|\$\{HOME\}|\$\{?(USERPROFILE|APPDATA|LOCALAPPDATA|TMPDIR|XDG_[A-Z_]+)\}?|\$[Ee]nv:(USERPROFILE|APPDATA|LOCALAPPDATA|HOMEPATH|TEMP|TMP|ProgramData)|%(HOMEPATH|TEMP|TMP|ProgramData)%|file:///|(^|[^A-Za-z0-9_.}/-])(/(var|opt|mnt|srv|tmp|proc|Volumes|Library)/|/run/secrets/|/private/(var|tmp|etc)/|[A-Za-z]:[\\/]))'
+
+# The list is split here, once, by `read -a`, which splits and does nothing
+# else. Walking the unquoted variable in a `for` loop also has the shell expand
+# each pattern against the directory the guard was started in: from a project
+# root holding `run.sh`, `*.sh` became `run.sh`, and no other script was read.
+# path-sanitizer did that from 1.13.0 through 1.13.1.
+IFS='|' read -r -a SCAN_PATS <<< "$SCANNABLE"
+
+scannable() {                        # $1 = repo-relative path
+  local b="${1##*/}" pat
+  for pat in "${SCAN_PATS[@]}"; do
+    # shellcheck disable=SC2053
+    [[ "$b" == $pat ]] && return 0
+  done
+  return 1
+}
+
 SHIPPED="tooling/workspace-boundary/EXCEPTIONS"     # the guards' own files
 PROJECT=".fse-boundary"                             # this project's
-TRACKED="$( cd "$ROOT" && git -c core.quotepath=false ls-files 2>/dev/null )"
+# Names are taken from git NUL-terminated, here and in every loop below. In its
+# default form git prints a name holding a character outside ASCII quoted and
+# escaped; a guard that looks for a file under the quoted form finds none and
+# moves on, and through 1.13.1 that is what these guards did.
+TRACKED="$( cd "$ROOT" && git ls-files -z 2>/dev/null | tr '\0' '\n' )"
 tracked() { [[ -n "$TRACKED" ]] && grep -qxF -- "$1" <<<"$TRACKED"; }
 
 declared=0; n_shipped=0; n_project=0; bad_exc=()
@@ -141,31 +211,95 @@ excepted() {                       # $1 = repo-relative path
 
 findings=()
 
-# 1. tracked symlinks that resolve outside the root
-while IFS= read -r rel; do
-  [[ -z "$rel" ]] && continue
-  tgt="$( cd "$ROOT" && git show ":$rel" 2>/dev/null )" || continue
-  case "$tgt" in
-    /*|[A-Za-z]:[\\/]*) findings+=("$rel is a tracked symlink to an absolute path outside the root: $tgt") ;;
-    *..*) ( cd "$ROOT/$(dirname "$rel")" 2>/dev/null && [[ "$(cd "$(dirname "$tgt")" 2>/dev/null && pwd)" == "$ROOT"* ]] ) \
-            || findings+=("$rel is a tracked symlink escaping the root: $tgt") ;;
-  esac
-done < <( cd "$ROOT" && git ls-files -s 2>/dev/null | awk '$1=="120000"{ $1=$2=$3=""; sub(/^\t?[ ]*/,""); print }' )
+# Tracked symlinks, by name. A target that passes through one of these cannot
+# be resolved as text beyond that point. A record of `git ls-files -s` is
+# `mode SP object SP stage TAB name`; the tab is held in a variable so that no
+# quoting is nested inside an expansion, which bash 3.2 and later read differently.
+TAB="$(printf '\t')"
+LINKS=""
+while IFS= read -r -d '' rec; do
+  [[ "$rec" == 120000\ * ]] && LINKS="$LINKS${rec#*$TAB}"$'\n'
+done < <( cd "$ROOT" && git ls-files -s -z 2>/dev/null )
+is_link() { [[ -n "$LINKS" ]] && grep -qxF -- "$1" <<<"$LINKS"; }
 
-# 2. out-of-root path literals in tracked scripts and configuration
-OUT_RE='(C:[\\/]+(Users|Windows)|/home/|/Users/|/etc/|/root/|\$HOME|%APPDATA%|%LOCALAPPDATA%|%USERPROFILE%|(^|[^A-Za-z0-9_])~/)'
-while IFS= read -r rel; do
-  [[ -z "$rel" ]] && continue
-  case "$rel" in
-    *.sh|*.bash|*.ps1|*.bat|*.cmd|*.json|*.yml|*.yaml|*.toml|*.ini|*.config|*.env.example) ;;
-    *) continue ;;
+# Where a link leads is decided from the index alone: the link's own directory
+# and its target, resolved as text, with either separator. Through 1.13.1 this
+# changed directory along the target in the working tree and compared where it
+# arrived with the root as text, so the verdict depended on what stood beside
+# the checkout: a link to `../repo-secrets/key` passed wherever a directory of
+# that name stood beside a root named `repo`.
+#
+# Returns 0, with WHY set, when the target leaves the root or cannot be shown
+# to stay inside it.
+link_leaves() {                      # $1 = repo-relative name of the link   $2 = its target
+  local rel="$1" tgt seg joined via=0
+  local -a cur parts
+  cur=(); parts=()
+  WHY=""
+  tgt="$( printf '%s' "$2" | tr '\\' '/' )"       # either separator
+  case "$tgt" in
+    /*|[A-Za-z]:*) WHY="to an absolute path outside the root"; return 0 ;;
   esac
-  excepted "$rel" && continue
-  if grep -nEq "$OUT_RE" "$ROOT/$rel" 2>/dev/null; then
-    hit="$( grep -nE "$OUT_RE" "$ROOT/$rel" 2>/dev/null | head -1 | cut -c1-90 )"
-    findings+=("$rel names a path outside the root, undeclared: $hit")
+  [[ "$rel" == */* ]] && IFS='/' read -r -a cur <<< "${rel%/*}"
+  IFS='/' read -r -a parts <<< "$tgt"
+  for seg in ${parts[@]+"${parts[@]}"}; do
+    case "$seg" in
+      ''|.) ;;
+      ..)
+        if (( via )); then
+          WHY="that climbs out of another tracked symlink, so where it lands cannot be read from the index"
+          return 0
+        fi
+        if ((${#cur[@]})); then
+          unset "cur[$(( ${#cur[@]} - 1 ))]"
+        else
+          WHY="escaping the root"; return 0
+        fi ;;
+      *)
+        cur[${#cur[@]}]="$seg"
+        joined="$( IFS=/; printf '%s' "${cur[*]}" )"
+        is_link "$joined" && via=1 ;;
+    esac
+  done
+  return 1
+}
+
+# One pass over the index. A record is `mode SP object SP stage TAB name`.
+#   1. a tracked symlink whose target leaves the root
+#   2. an out-of-root path literal in a tracked script, configuration or source
+#      file. The copy read is the working tree's; where the working tree holds
+#      none, the index's, so that a file removed and not staged is still read.
+read_n=0; held_n=0; index_n=0; nontext_n=0; links_n=0
+prev=""
+while IFS= read -r -d '' rec; do
+  meta="${rec%%$TAB*}"; rel="${rec#*$TAB}"
+  mode="${meta%% *}"; obj="${meta#* }"; obj="${obj%% *}"
+  [[ "$rel" == "$prev" ]] && continue          # an unmerged path is listed once for each stage
+  prev="$rel"
+
+  if [[ "$mode" == 120000 ]]; then
+    tgt="$( cd "$ROOT" && git cat-file blob "$obj" 2>/dev/null )" || {
+      echo "workspace-boundary: cannot read the target of the tracked symlink $rel" >&2
+      echo "               a link that was not read is not a link that stays inside — refusing to report green" >&2
+      exit 2; }
+    links_n=$((links_n+1))
+    link_leaves "$rel" "$tgt" && findings+=("$rel is a tracked symlink $WHY: $tgt")
+    continue
   fi
-done < <( cd "$ROOT" && git ls-files 2>/dev/null )
+
+  scannable "$rel" || continue
+  if excepted "$rel"; then held_n=$((held_n+1)); continue; fi
+  if [[ -f "$ROOT/$rel" ]]; then
+    if ! grep -qI . "$ROOT/$rel" 2>/dev/null; then nontext_n=$((nontext_n+1)); continue; fi
+    hit="$( grep -nE "$OUT_RE" "$ROOT/$rel" 2>/dev/null | head -1 | cut -c1-90 )"
+  else
+    if ! ( cd "$ROOT" && git cat-file blob "$obj" 2>/dev/null | grep -qI . ); then nontext_n=$((nontext_n+1)); continue; fi
+    hit="$( cd "$ROOT" && git cat-file blob "$obj" 2>/dev/null | grep -nE "$OUT_RE" | head -1 | cut -c1-90 )"
+    index_n=$((index_n+1))
+  fi
+  read_n=$((read_n+1))
+  [[ -n "$hit" ]] && findings+=("$rel names a path outside the root, undeclared: $hit")
+done < <( cd "$ROOT" && git ls-files -s -z 2>/dev/null )
 
 rc=0
 if ((${#findings[@]})); then
@@ -186,5 +320,19 @@ if [[ $rc -ne 0 ]]; then
   exit 1
 fi
 
-echo "workspace-boundary: nothing tracked reaches beyond the root; $declared declared exception(s), each naming a tracked file and what it is for ($n_shipped the guards' own, $n_project this project's)"
+if (( read_n == 0 && held_n == 0 )); then
+  if (( nontext_n )); then
+    echo "workspace-boundary: $nontext_n tracked file(s) under $ROOT have a name this guard reads, and each is binary or empty" >&2
+  else
+    echo "workspace-boundary: no tracked file under $ROOT has a name this guard reads" >&2
+  fi
+  echo "               nothing read is not nothing found — refusing to report green" >&2
+  exit 2
+fi
+
+extra=""
+(( index_n ))   && extra="$extra; $index_n of them read from the index, being absent from the working tree"
+(( nontext_n )) && extra="$extra; $nontext_n more not read, being binary or empty"
+(( links_n ))   && extra="$extra; $links_n tracked symlink(s) resolved and none leaves the root"
+echo "workspace-boundary: $read_n tracked file(s) read by name — scripts, configuration, source — and none names a path outside the root$extra; $declared declared exception(s), each naming a tracked file and what it is for ($n_shipped the guards' own, $n_project this project's)"
 exit 0

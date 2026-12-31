@@ -251,10 +251,17 @@ record() {                     # $1=uso $2=path:line $3=desc
   fail "$1 | $2 | $3"
 }
 
-# tracked, source-ish files only — never scan build output or vendor trees
+# tracked, source-ish files only — never scan build output or vendor trees.
+# Names are taken NUL-terminated: in its default form git prints a name holding
+# a character outside ASCII quoted and escaped, and through 1.13.1 a file so
+# named was looked for under the quoted form, not found, and skipped.
 FILES=()
-while IFS= read -r f; do [[ -n "$f" ]] && FILES+=("$f"); done < <(git -C "$ROOT" ls-files 2>/dev/null \
-  | grep -vE '(^|/)(bin|obj|node_modules|dist|\.git|artifacts)/' || true)
+SKIP_RE='(^|/)(bin|obj|node_modules|dist|\.git|artifacts)/'
+while IFS= read -r -d '' f; do
+  [[ -n "$f" ]] || continue
+  [[ "$f" =~ $SKIP_RE ]] && continue
+  FILES+=("$f")
+done < <(git -C "$ROOT" ls-files -z 2>/dev/null)
 
 # -- claims: tier2_present files must exist
 if [[ -n "${tier2_raw//[[:space:]]/}" ]]; then

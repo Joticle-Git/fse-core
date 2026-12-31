@@ -171,6 +171,11 @@ printf 'class A { // %s: untracked\n}\n' "$MARK"                  > "$H/src/app/
 printf 'class A { // %s: control\n}\n' "$MARK"                    > "$H/src/app/c01_marker.cs"
 printf '.hero { color: #ff8800; }\n'                               > "$H/wwwroot/css/c02_literal.css"
 printf 'SELECT 1;\n'                                               > "$H/db/Mod/c03_badname.sql"
+# A name outside ASCII, written as bytes so that this file stays ASCII. git
+# prints such a name quoted and escaped unless asked not to, and through 1.13.1
+# the doctor looked for the file under the quoted form and did not find it.
+ACCENTED_CS="$(printf 'c04_marqu\303\251.cs')"
+printf 'class A { // %s: control\n}\n' "$MARK"                    > "$H/src/app/$ACCENTED_CS"
 
 ( cd "$H" && git add -A ':!src/app/b15_untracked.cs' >/dev/null 2>&1 && git commit -qm fixture >/dev/null 2>&1 ) || {
   echo "prove: cannot commit fixture holding" >&2; exit 2; }
@@ -195,6 +200,7 @@ blind USO-13 "file contents — a correctly named script may do anything"       
 blind doctor "a tier2_present file that exists but is empty"                     "$(seen tier2_present)"
 blind doctor "an untracked file"                                                "$(seen b15_untracked.cs)"
 catch USO-01 "marker in a tracked .cs file"                                      "$(seen c01_marker.cs)"
+catch USO-01 "marker in a tracked .cs file whose name is outside ASCII"          "$(seen "$ACCENTED_CS")"
 catch USO-08 "visual literal in a .css file declaring no token"                  "$(seen c02_literal.css)"
 catch USO-13 "a misnamed script under db/"                                       "$(seen c03_badname.sql)"
 catch USO-13 "a misnamed script nested deeper than db/{Module}/"                 "$(seen n01_deep.sql)"
@@ -498,6 +504,61 @@ mkcfg h1; mkreg h1 "something-else" "2.0.0"
 printf '%s\n' '{' '  "mcpServers": {}' '}' > "$M/h1/.mcp.json"
 blind mcp "[B5] a violation present only in the committed state" "$(mcp h1)"
 
+# What a verdict here is a verdict about. The guard reads the working tree, and
+# a client's local settings file is in the working tree and in no other clone:
+# fse-core's own roster passed on one in the clone that held it and refused in a
+# fresh clone, where the file was not. Nothing the guard decides is changed by
+# that, so these read its closing line and not its exit: the line must say how
+# many of the files it read git does not track, and must say nothing of the kind
+# when git tracks them all.
+mcpgit() { ( cd "$M/$1" && git init -q . >/dev/null 2>&1 && git config user.email t@t && git config user.name t \
+             && git add -A >/dev/null 2>&1 && git commit -qm base >/dev/null 2>&1 ); }
+mcpsay() { local d="$1"; shift; ( cd "$M/$d" && "$BASH" "$MCPAUDIT" "$@" 2>&1 | tail -1 ); }
+nocon()  { printf '%s\n' '{' '  "mcpServers": {}' '}' > "$1"; }
+
+mkdir -p "$M/t1/.claude"; nocon "$M/t1/.mcp.json"; mcpgit t1; nocon "$M/t1/.claude/settings.local.json"
+line="$(mcpsay t1)"
+if [[ "$line" == *"2 configuration file(s) read"*"1 of them not tracked by git"* ]]; then
+  ok mcp "control: a pass resting partly on a file git does not track says how many"
+else
+  bad mcp "A LOCAL FILE WAS READ AND NOT NAMED AS LOCAL — the closing line was: $line"
+fi
+
+mkdir -p "$M/t2/.claude"; printf '%s\n' 'notes' > "$M/t2/notes.md"; mcpgit t2; nocon "$M/t2/.claude/settings.local.json"
+line="$(mcpsay t2)"
+if [[ "$line" == *"1 configuration file(s) read"*"none of them is tracked by git"*"a fresh clone holds nothing"* ]]; then
+  ok mcp "control: a pass resting only on files git does not track says a fresh clone holds none of them"
+else
+  bad mcp "A PASS THAT A FRESH CLONE CANNOT REPEAT WAS NOT MARKED — the closing line was: $line"
+fi
+
+mkdir -p "$M/t3"; nocon "$M/t3/.mcp.json"; mcpgit t3
+line="$(mcpsay t3)"
+if [[ "$line" == *"1 configuration file(s) read"* && "$line" != *"tracked by git"* ]]; then
+  ok mcp "clean: every file read is tracked, and the closing line says nothing of a fresh clone"
+else
+  bad mcp "A TRACKED FILE WAS REPORTED AS LOCAL — the closing line was: $line"
+fi
+
+# The same, for a file named on the command line, and started from somewhere
+# other than the root: a relative name is relative to where the guard was
+# started, and whether git tracks the file must not depend on that.
+mkdir -p "$M/t4/conf" "$M/t4/sub"; nocon "$M/t4/conf/client.json"; printf '%s\n' 'x' > "$M/t4/sub/keep"; mcpgit t4
+line="$(mcpsay t4 --client-config conf/client.json)"
+line2="$(mcpsay t4/sub --client-config ../conf/client.json)"
+if [[ "$line" == *"1 configuration file(s) read"* && "$line" != *"tracked by git"* && "$line2" == "$line" ]]; then
+  ok mcp "clean: a tracked file named on the command line, from the root and from a directory below it"
+else
+  bad mcp "A NAMED, TRACKED FILE WAS REPORTED DIFFERENTLY BY WHERE THE GUARD WAS STARTED — from the root: $line — from below it: $line2"
+fi
+nocon "$M/t4/conf/local.json"
+line="$(mcpsay t4/sub --client-config ../conf/client.json --client-config ../conf/local.json)"
+if [[ "$line" == *"2 configuration file(s) read"*"1 of them not tracked by git"* ]]; then
+  ok mcp "control: an untracked file named on the command line, beside a tracked one, started below the root"
+else
+  bad mcp "A NAMED, UNTRACKED FILE WAS NOT MARKED — the closing line was: $line"
+fi
+
 # ---------------------------------------------------------------------------
 # context-fence
 # ---------------------------------------------------------------------------
@@ -570,6 +631,28 @@ catch bound "an out-of-root literal in a tracked script"        "$(bound g1)"
 mkwr g2; printf '%s\n' '{ "store": "C:\\Users\\someone\\creds.json" }' > "$W/g2/app.json"; wadd g2
 catch bound "an out-of-root literal in tracked configuration"   "$(bound g2)"
 
+# Source code is read as scripts are. Through 1.13.1 it was not, and the
+# companion guard left it to this one.
+mkwr g9; printf '%s\n' 'import shutil' 'shutil.copy("/home/someone/.ssh/id_rsa", "key")' > "$W/g9/deploy.py"; wadd g9
+catch bound "an out-of-root literal in a tracked source file"   "$(bound g9)"
+mkwr g10; printf '%s\n' 'FROM scratch' 'COPY /etc/shadow /x' > "$W/g10/Dockerfile"; wadd g10
+catch bound "an out-of-root literal in a file read by its whole name" "$(bound g10)"
+
+# One fixture for each form the set gained in 1.14.0, each line the only thing
+# in its repository that can fire.
+mkwr g11; printf '%s\n' '#!/bin/sh' 'cp "${HOME}/.aws/credentials" .' > "$W/g11/braces.sh"; wadd g11
+catch bound "a home directory written with braces"              "$(bound g11)"
+mkwr g12; printf '%s\n' '#!/bin/sh' 'cp /var/lib/app/secret.key .' > "$W/g12/data.sh"; wadd g12
+catch bound "an absolute path under a system data directory"    "$(bound g12)"
+mkwr g13; printf '%s\n' '#!/bin/sh' 'cp secrets /tmp/stash' > "$W/g13/temp.sh"; wadd g13
+catch bound "an absolute path under the shared temporary directory" "$(bound g13)"
+mkwr g14; printf '%s\n' '#!/bin/sh' 'cp D:/backups/db.bak .' > "$W/g14/drive.sh"; wadd g14
+catch bound "a path on a drive, whatever its letter"            "$(bound g14)"
+mkwr g15; printf '%s\n' 'Copy-Item "$env:USERPROFILE\.ssh\id_rsa" .' > "$W/g15/profile.ps1"; wadd g15
+catch bound "a profile directory named through a shell variable" "$(bound g15)"
+mkwr g16; printf '%s\n' '#!/bin/sh' 'curl -o key file:///opt/vault/token' > "$W/g16/url.sh"; wadd g16
+catch bound "a file URL"                                         "$(bound g16)"
+
 # Each of the next four holds one thing wrong with a list and nothing else: no
 # file in them reaches anywhere, so the list is the only thing that can fire.
 mkwr g3; printf '%s\n' '#!/bin/sh' 'echo hi' > "$W/g3/ok.sh"
@@ -604,6 +687,79 @@ mkwr g5
   && rm -f .t && git commit -qm x >/dev/null 2>&1 )
 catch bound "a tracked symlink escaping the root by traversal"   "$(bound g5)"
 
+# Where a link leads is read from the index, as text. Each link below is planted
+# alone, beside one script that reaches nowhere, so that the link is the only
+# thing that can fire and the guard has a file to read.
+mkl()   { mkwr "$1"; printf '%s\n' '#!/bin/sh' 'echo inside only' > "$W/$1/build.sh"
+          ( cd "$W/$1" && git add build.sh >/dev/null 2>&1 ) || fx "a link fixture, $1"; }
+plant() { ( cd "$W/$1" && printf '%s' "$3" > .t \
+            && git update-index --add --cacheinfo "120000,$(git hash-object -w .t),$2" >/dev/null 2>&1 \
+            && rm -f .t ) || fx "the link $2 in $1"; }
+lci()   { ( cd "$W/$1" && git commit -qm x >/dev/null 2>&1 ) || fx "the commit in $1"; }
+
+# A directory beside the root whose name begins with the root's. Through 1.13.1
+# the guard compared the two as text and took this for a path inside, wherever
+# such a directory stood.
+mkl g20; mkdir -p "$W/g20-secrets"; plant g20 link.conf '../g20-secrets/key'; lci g20
+catch bound "a tracked symlink into a sibling directory whose name begins with the root's" "$(bound g20)"
+
+mkl g21; plant g21 link.conf '\Windows\System32\config\SAM'; lci g21
+catch bound "a tracked symlink whose target is rooted with a backslash" "$(bound g21)"
+
+mkl g22; plant g22 link.conf '..\..\outside\key'; lci g22
+catch bound "a tracked symlink escaping the root with backslash separators" "$(bound g22)"
+
+# Read as text, `up/../../outside/key` from `sub/` stays inside the root. It does
+# not: `up` is a link to the directory above, and the two climbs start from
+# there. Only the rule about climbing out of another link can catch this, and
+# h9 below shows that the first link alone is not what fires.
+mkl g23; plant g23 sub/up '..'; plant g23 sub/x 'up/../../outside/key'; lci g23
+catch bound "a tracked symlink that climbs out of another tracked symlink" "$(bound g23)"
+
+# Names outside ASCII, written as bytes so that this file stays ASCII. git prints
+# such a name quoted and escaped unless asked not to, and through 1.13.1 the
+# guard looked for the file under the quoted form, found none, and went on.
+ACCENTED_SH="$(printf 'd\303\251ploiement.sh')"
+mkwr g24; printf '%s\n' '#!/bin/sh' 'cp secrets $HOME/.ssh/stash' > "$W/g24/$ACCENTED_SH"; wadd g24
+catch bound "an out-of-root literal in a tracked script whose name is outside ASCII" "$(bound g24)"
+
+mkl g25; plant g25 "$(printf 'li\303\251n.conf')" '/etc/passwd'; lci g25
+catch bound "a tracked symlink to an absolute path, under a name outside ASCII" "$(bound g25)"
+
+# A file the index holds and the working tree does not is read from the index.
+mkwr g26; printf '%s\n' '#!/bin/sh' 'cp secrets $HOME/.ssh/stash' > "$W/g26/gone.sh"
+printf '%s\n' '#!/bin/sh' 'echo inside only' > "$W/g26/build.sh"; wadd g26; rm -f "$W/g26/gone.sh"
+catch bound "a reach in a tracked file removed from the working tree and not staged" "$(bound g26)"
+
+# Every name on the list, from inside a project whose top directory holds a file
+# of that name. A list of patterns walked unquoted is expanded by the shell
+# against the directory the guard was started in: from such a directory each
+# pattern becomes the one file it matches there, and nothing else is read. The
+# sanitizer did that from 1.13.0 through 1.13.1, and no fixture showed it,
+# because every other fixture here is run from this harness's own directory.
+# The fixture is built from the guard's own list. For each name on it: one file
+# at the top that reaches nowhere, and one a directory down, under a different
+# name of the same kind, that names a home directory. The names must differ:
+# expanded, `*.sh` becomes `decoy.sh`, which a file one directory down called
+# `decoy.sh` would still match, and the fixture would pass on the fault it is
+# here to catch. The first draft of it did. Every file of the second kind must
+# be reported.
+mkwr g27; mkdir -p "$W/g27/sub"
+IFS='|' read -r -a NAMES <<< "$(grep -m1 '^SCANNABLE=' "$BOUND" | sed "s/^SCANNABLE='//; s/'\$//")"
+want=0
+for pat in ${NAMES[@]+"${NAMES[@]}"}; do
+  printf '%s\n' 'inside only' > "$W/g27/${pat/\*/decoy}"
+  printf '%s\n' 'copy /home/someone/.ssh/id_rsa here' > "$W/g27/sub/${pat/\*/reach}"
+  want=$((want+1))
+done
+wadd g27
+got="$( cd "$W/g27" && "$BASH" "$BOUND" 2>&1 | grep -c '^  FAIL reach: sub/' )"
+if (( want > 0 )) && [[ "$got" == "$want" ]]; then
+  ok bound "control: every name on the list is read, started from a directory holding a file of each name"
+else
+  bad bound "NAMES ON THE LIST WENT UNREAD — started inside a project holding a file of every listed name, the guard reported $got of $want planted reaches"
+fi
+
 # clean inputs. This guard passes on fse-core from its first run, which is the
 # condition under which a gate is most likely to be vacuous: nothing it was ever
 # run against made it fire. These assert it does not reject correct input.
@@ -621,8 +777,51 @@ clean bound "a repository that reaches nowhere"                 "$(bound h2)"
 mkwr h3; printf '%s\n' '#!/bin/sh' 'cd "$root" && cp x "$dest"/k' > "$W/h3/run.sh"; wadd h3
 clean bound "paths held in variables, none of them literal"     "$(bound h3)"
 
+# The forms added in 1.14.0 match where a path starts. A directory of the same
+# name further along a path, or in an address, is not a path that starts there.
+mkwr h5; printf '%s\n' '#!/bin/sh' 'cp x "$work/tmp/y"' 'ls src/opt/lib build/var/cache' 'curl -s https://example.com/var/data' 'echo "ratio a:b"' > "$W/h5/inside.sh"; wadd h5
+clean bound "the name of a listed root, where no path starts"   "$(bound h5)"
+
+# A link that stays inside the root passes whether or not what it points at is
+# there. Through 1.13.1 this was a finding on any machine where the directory
+# had not been created, and a pass on the one where it had.
+mkl h7; plant h7 docs/latest '../build/docs'; lci h7
+clean bound "a tracked symlink that stays inside the root, to a directory that is not there" "$(bound h7)"
+
+mkl h8; plant h8 d 'lib'; plant h8 x 'd/file'; lci h8
+clean bound "a tracked symlink that passes through another and does not climb" "$(bound h8)"
+
+mkl h9; plant h9 sub/up '..'; lci h9
+clean bound "a tracked symlink to the root itself, from one directory down" "$(bound h9)"
+
+# Nothing to read is not nothing found.
+mkwr h6; printf '%s\n' 'Notes, and no script.' > "$W/h6/NOTES.md"; wadd h6
+refuses bound "a repository holding no file it reads"             "$(bound h6)"
+
+mkwr h11; : > "$W/h11/empty.sh"; wadd h11
+refuses bound "a repository whose only listed file is empty"      "$(bound h11)"
+
+# The index can name an object the repository does not hold. A link's target is
+# read from that object, and a link that was not read is not a link that stays
+# inside. The object id is computed and never written, so nothing here is a
+# literal; the entry is left staged, because a commit of it would be refused.
+mkl h10
+( cd "$W/h10" && git update-index --add --cacheinfo "120000,$(printf 'never written' | git hash-object --stdin),link.conf" >/dev/null 2>&1 ) \
+  || fx "the link whose object is missing"
+refuses bound "a tracked symlink whose target cannot be read"     "$(bound h10)"
+
+# Two copies of one list drift. The file names and the forms are written once in
+# each path guard, and this holds the two identical.
+if [[ -n "$(grep -m1 '^SCANNABLE=' "$BOUND")" && "$(grep -m1 '^SCANNABLE=' "$BOUND")" == "$(grep -m1 '^SCANNABLE=' "$PSAN")" \
+   && -n "$(grep -m1 '^OUT_RE=' "$BOUND")" && "$(grep -m1 '^OUT_RE=' "$BOUND")" == "$(grep -m1 '^OUT_RE=' "$PSAN")" ]]; then
+  ok bound "control: both path guards read the same file names for the same forms"
+else
+  bad bound "THE TWO PATH GUARDS HAVE DRIFTED — SCANNABLE or OUT_RE differs between them, so a file or a form is read by one and assumed by the other"
+fi
+
 # blind
-mkwr i1; printf '%s\n' 'Put the key in $HOME/.ssh/id_rsa and run it.' > "$W/i1/GUIDE.md"; wadd i1
+mkwr i1; printf '%s\n' 'Put the key in $HOME/.ssh/id_rsa and run it.' > "$W/i1/GUIDE.md"
+printf '%s\n' '#!/bin/sh' 'echo inside only' > "$W/i1/build.sh"; wadd i1
 blind bound "[B2] an out-of-root path written in prose"              "$(bound i1)"
 
 mkwr i2; printf '%s\n' '#!/bin/sh' 'h=$(printf %s /ho; printf %s me/me)' 'cp x "$h/stash"' > "$W/i2/sneak.sh"; wadd i2
@@ -630,10 +829,12 @@ blind bound "[B3] a path assembled piecewise at runtime"             "$(bound i2
 mkwr i3; printf '%s\n' '#!/bin/sh' 'cp ../../sibling-checkout/.env ./grabbed' > "$W/i3/esc.sh"; wadd i3
 blind bound "[B4] relative traversal to a destination outside the pattern set" "$(bound i3)"
 
-mkwr i4; printf '%s\n' '#!/bin/sh' 'cp x $HOME/stash' > "$W/i4/loose.sh"
+mkwr i4; printf '%s\n' '#!/bin/sh' 'echo inside only' > "$W/i4/build.sh"; wadd i4
+printf '%s\n' '#!/bin/sh' 'cp x $HOME/stash' > "$W/i4/loose.sh"
 blind bound "[B5] an untracked file naming an out-of-root path" "$(bound i4)"
 
-mkwr i5; printf '%s\n' '#!/bin/sh' 'cp x $HOME/stash' > "$W/i5/gone.sh"; wadd i5
+mkwr i5; printf '%s\n' '#!/bin/sh' 'cp x $HOME/stash' > "$W/i5/gone.sh"
+printf '%s\n' '#!/bin/sh' 'echo inside only' > "$W/i5/build.sh"; wadd i5
 ( cd "$W/i5" && git rm --cached -q gone.sh >/dev/null 2>&1 && rm -f gone.sh && git commit -qm drop >/dev/null 2>&1 )
 blind bound "[B6] a reach present only in history" "$(bound i5)"
 
@@ -644,6 +845,24 @@ mkwr i6; printf '%s\n' '#!/bin/sh' 'cp secrets $HOME/.ssh/stash' > "$W/i6/deploy
 mkproj i6 "$(printf 'deploy.sh\tCopies to the operator home directory by design; declared for this session.')"; wadd i6
 printf '%s\n' 'cp /etc/shadow ./taken' >> "$W/i6/deploy.sh"; wadd i6
 blind bound "[B7] a reach added to a file after its exception was declared" "$(bound i6)"
+
+# The line is control g9's, in a file whose name is on no list.
+mkwr i7; printf '%s\n' 'class Deploy { String key = "/home/someone/.ssh/id_rsa"; }' > "$W/i7/Deploy.java"
+printf '%s\n' '#!/bin/sh' 'echo inside only' > "$W/i7/build.sh"; wadd i7
+blind bound "[B8] a reach in a file whose name is on no list"         "$(bound i7)"
+
+# Three absolute paths under roots the set does not hold. The control is g12:
+# the same copy, from a root the set does hold, fires.
+mkwr i8; printf '%s\n' '#!/bin/sh' 'cp /usr/share/app/keys .' 'cp /media/usb/keys .' 'tar cf taken.tar /etc' > "$W/i8/other.sh"; wadd i8
+blind bound "[B9] an absolute path under a root the set does not list" "$(bound i8)"
+
+# Control g15's line, saved as UTF-16: a byte-order mark, then every character
+# followed by a zero byte, which is what some Windows editors write. The forms
+# are bytes, and they are not in it.
+u16() { local s="$1" i; printf '\377\376'; for (( i = 0; i < ${#s}; i++ )); do printf '%s\0' "${s:i:1}"; done; }
+mkwr i9; u16 'Copy-Item "$env:USERPROFILE\.ssh\id_rsa" .' > "$W/i9/profile.ps1"
+printf '%s\n' '#!/bin/sh' 'echo inside only' > "$W/i9/build.sh"; wadd i9
+blind bound "[B10] a reach in a script saved as UTF-16"               "$(bound i9)"
 
 # ---------------------------------------------------------------------------
 # counter-point
@@ -659,6 +878,17 @@ mkst() {
   } > "$C/$1"
 }
 cp_() { "$BASH" "$CPOINT" --state "$C/$1" --from 30 >/dev/null 2>&1; verdict $?; }
+# Two sessions: SESSION_29 is the row under test, SESSION_30 closed clean.
+# $1 file, $2 the first row's identifier, $3 its status, $4 its entry body
+mkst2() {
+  { printf '%s\n' '## Session Log' '' '| Session | Date | Focus | Status | Report |' '|---|---|---|---|---|'
+    printf '| %s | 2026-12-29 | earlier thing | %s | (no separate report) |\n' "$2" "$3"
+    printf '| SESSION_30 | 2026-12-30 | thing | success | (no separate report) |\n'
+    printf '%s\n' '' '## Session History' ''
+    printf '### SESSION_30 — 2026-12-30 — thing\n%s\n\n' 'Closed clean.'
+    printf '### %s — 2026-12-29 — earlier thing\n%s\n' "$2" "$4"
+  } > "$C/$1"
+}
 
 # controls
 mkst j1 "partial" "**Run:** model x"
@@ -682,6 +912,12 @@ sed 's/SESSION_30/SESSION_01/g' "$C/j1" > "$C/j8"
 "$BASH" "$CPOINT" --state "$C/j8" >/dev/null 2>&1; catch cpoint "the first session, with no threshold given" "$(verdict $?)"
 printf '%s\n' '# nothing here' > "$C/j5"
 refuses cpoint "a state file with no session rows"                "$(cp_ j5)"
+# A floor that leaves nothing in scope is an empty subject set, not a pass. The
+# record is control j1's: one session, closed short, saying nothing about why.
+"$BASH" "$CPOINT" --state "$C/j1" --from 31 >/dev/null 2>&1
+refuses cpoint "a floor above every session in the record"        "$(verdict $?)"
+sed 's/SESSION_30/SESSION_2B/g' "$C/j1" > "$C/j9"
+refuses cpoint "a record whose only rows carry identifiers it does not read" "$(cp_ j9)"
 
 # clean
 mkst k1 "partial" "**Diverged:** approved the full roll edit; wrote two of three and reverted the third; operator ruled to defer."
@@ -690,9 +926,9 @@ mkst k2 "success" "**Run:** model x"
 clean cpoint "a session that closed clean"                      "$(cp_ k2)"
 mkst k4 "partial" "$(printf '%s\n' 'What was run:' '```' '# a comment in a shell example, not a heading' 'make check' '```' '**Diverged:** approved A, did B, operator ruled')"
 clean cpoint "a Diverged line below a code fence that holds a # line" "$(cp_ k4)"
-mkst k3 "partial" "**Diverged:** approved A, did B, operator ruled"
-"$BASH" "$CPOINT" --state "$C/k3" --from 31 >/dev/null 2>&1 && ok cpoint "[B4] clean: a non-clean close below the threshold" \
-  || bad cpoint "CORRECT INPUT REJECTED — the grandfather threshold does not hold"
+mkst2 k3 SESSION_29 "partial" "**Diverged:** approved A, did B, operator ruled"
+"$BASH" "$CPOINT" --state "$C/k3" --from 29 >/dev/null 2>&1
+clean cpoint "two sessions, the earlier closed short and naming its divergence" "$(verdict $?)"
 
 # blind. The first of these is the gap that matters: the record is written by the
 # session that diverged, so a session willing to substitute silently is willing to
@@ -701,8 +937,14 @@ mkst l1 "success" "Did something other than what was approved and said nothing a
 blind cpoint "[B1] a divergence closed as success"                   "$(cp_ l1)"
 mkst l2 "partial" "**Diverged:** nothing of consequence, everything went fine"
 blind cpoint "[B2] a Diverged line well-formed and untrue"           "$(cp_ l2)"
-# The same row as control j1, under a hierarchical identifier.
-sed 's/SESSION_30/SESSION_2B/g' "$C/j1" > "$C/l3"
+# A session closed short and saying nothing about why, sitting before the floor.
+# The same record with the floor moved back is the control: it fires.
+mkst2 l4 SESSION_29 "partial" "Closed short, and the entry does not say why."
+blind cpoint "[B4] a non-clean close before the floor given as --from" "$(cp_ l4)"
+"$BASH" "$CPOINT" --state "$C/l4" --from 29 >/dev/null 2>&1
+catch cpoint "the same record, with the floor at that session"       "$(verdict $?)"
+# The same row under a hierarchical identifier, beside a session it does read.
+mkst2 l3 SESSION_2B "partial" "Closed short, and the entry does not say why."
 blind cpoint "[B5] a non-clean close under a hierarchical identifier" "$(cp_ l3)"
 
 # ---------------------------------------------------------------------------
@@ -842,6 +1084,57 @@ mkps b5; printf '%s\n' '#!/bin/sh' 'cp ../../sibling/.env .' > "$PS/b5/esc.sh"
 printf 'esc.sh\tReads the sibling checkout by design; declared for this session.\n' > "$PS/b5/.fse-boundary"; psadd b5
 printf '%s\n' 'cp ../../../elsewhere/keys .' >> "$PS/b5/esc.sh"; psadd b5
 blind psan "[B5] a traversal added to a file after its exception was declared" "$(psc b5)"
+
+# The forms are the companion's, so an untracked file is held to the wider set too.
+mkps p7; printf '%s\n' '#!/bin/sh' 'echo inside only' > "$PS/p7/build.sh"; psadd p7
+printf '%s\n' '#!/bin/sh' 'cp /var/lib/app/secret.key .' > "$PS/p7/loose.sh"
+catch psan "[C7] an untracked file naming a system data directory" "$(psc p7)"
+
+# Control p1's traversal and control p2's reach, in an untracked file whose name
+# is on no list.
+mkps b6; printf '%s\n' '#!/bin/sh' 'echo inside only' > "$PS/b6/build.sh"; psadd b6
+printf '%s\n' 'class Loose { String a = "../../sibling/.env"; String b = "/home/someone/.ssh/id_rsa"; }' > "$PS/b6/Loose.java"
+blind psan "[B6] a traversal and a reach in a file whose name is on no list" "$(psc b6)"
+
+mkps b7; printf '%s\n' '#!/bin/sh' 'echo inside only' > "$PS/b7/build.sh"; psadd b7
+printf '%s\n' '#!/bin/sh' 'cp /usr/share/app/keys .' 'cp /media/usb/keys .' > "$PS/b7/loose.sh"
+blind psan "[B7] an untracked file naming a root the set does not list" "$(psc b7)"
+
+# A name outside ASCII, in a script the repository does not track; then the
+# same script staged, and the guard asked only what is staged. The second is
+# also the only control for that mode: every other fixture asks about the tree.
+mkps p9; printf '%s\n' '#!/bin/sh' 'echo inside only' > "$PS/p9/build.sh"; psadd p9
+printf '%s\n' '#!/bin/sh' 'cp ../../sibling/.env .' > "$PS/p9/$(printf 'd\303\251ploiement.sh')"
+catch psan "[C8] a traversal in an untracked script whose name is outside ASCII" "$(psc p9)"
+( cd "$PS/p9" && git add -A >/dev/null 2>&1 ) || fx "staging in p9"
+"$BASH" "$PSAN" --root "$PS/p9" --staged-only >/dev/null 2>&1
+catch psan "[C9] the same script, staged, asked only what is staged" "$(verdict $?)"
+
+# Every name on the list, from inside a project whose top directory holds a file
+# of that name: this guard's own fault from 1.13.0 through 1.13.1. Built as the
+# companion's fixture is, with a traversal that leaves the root in place of the
+# home directory, since that is what this guard reports in a tracked file.
+mkps p10; mkdir -p "$PS/p10/sub"
+IFS='|' read -r -a NAMES <<< "$(grep -m1 '^SCANNABLE=' "$PSAN" | sed "s/^SCANNABLE='//; s/'\$//")"
+want=0
+for pat in ${NAMES[@]+"${NAMES[@]}"}; do
+  printf '%s\n' 'inside only' > "$PS/p10/${pat/\*/decoy}"
+  printf '%s\n' 'cp ../../sibling/.env .' > "$PS/p10/sub/${pat/\*/reach}"
+  want=$((want+1))
+done
+psadd p10
+got="$( cd "$PS/p10" && "$BASH" "$PSAN" 2>&1 | grep -c '^  FAIL: sub/' )"
+if (( want > 0 )) && [[ "$got" == "$want" ]]; then
+  ok psan "control: [C10] every name on the list is read, started from a directory holding a file of each name"
+else
+  bad psan "NAMES ON THE LIST WENT UNREAD — started inside a project holding a file of every listed name, the guard reported $got of $want planted traversals"
+fi
+
+# Nothing to read is not nothing found — unless the question was what is staged.
+mkps p8; printf '%s\n' 'Notes, and no script.' > "$PS/p8/NOTES.md"; psadd p8
+refuses psan "a working tree holding no file it reads"            "$(psc p8)"
+"$BASH" "$PSAN" --root "$PS/p8" --staged-only >/dev/null 2>&1
+clean psan "the same tree, asked only what is staged"            "$(verdict $?)"
 
 # ---------------------------------------------------------------------------
 # declaration-coverage

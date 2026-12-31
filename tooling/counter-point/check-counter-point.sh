@@ -33,13 +33,20 @@
 #     a commit message rather than the entry — and found to FIRE when tested in
 #     SESSION_25. It is a loud direction, not a blindness: the check demands the
 #     marker where it looks, and not finding it there is the finding.)
-#   - [B4] any session before the threshold given as --from;
+#   - [B4] any session before the threshold given as --from. The closing line
+#     says how many rows that was;
 #   - [B5] a row whose identifier is not SESSION_ and a plain number. The
-#     methodology permits hierarchical identifiers; this reads the flat ones, and
-#     a hierarchical row is passed over without a word.
+#     methodology permits hierarchical identifiers; this reads the flat ones. A
+#     hierarchical row is counted in the closing line and is not checked.
 # A non-clean close with no marker, and a marker with nothing after it, are NOT
 # blind spots: they are the findings, and they exit 1. Each blind form above is
 # planted and run by tooling/blind-spot-proofs/prove.sh.
+#
+# A floor that leaves no row in scope is not a pass. Through 1.13.1 this guard
+# counted every row in the file, reported that number as rows checked at or
+# after the floor, and exited 0 on a floor above every session. It refuses now,
+# exit 2, as it does when the only rows present carry identifiers it does not
+# read: a check whose subject set is empty has checked nothing.
 #
 # The outcome words are the methodology's own, from Session End: success,
 # partial, reverted, stood down — and "in progress" for a claim still open. A row
@@ -92,7 +99,7 @@ status_of() {                      # $1 = table row
   return 1
 }
 
-rows=0; checked=0; findings=()
+rows=0; inscope=0; below=0; unread=0; checked=0; findings=()
 
 while IFS= read -r line; do
   line="${line%$'\r'}"
@@ -101,8 +108,9 @@ while IFS= read -r line; do
 
   id="$(printf '%s' "$line" | awk -F'|' '{gsub(/ /,"",$2); print $2}')"
   num="${id#SESSION_}"
-  [[ "$num" =~ ^[0-9]+$ ]] || continue
-  (( 10#$num >= 10#$FROM )) || continue
+  [[ "$num" =~ ^[0-9]+$ ]] || { unread=$((unread+1)); continue; }
+  (( 10#$num >= 10#$FROM )) || { below=$((below+1)); continue; }
+  inscope=$((inscope+1))
 
   status="$(status_of "$line")" || {
     findings+=("$id carries no recognized outcome — the row says none of: success, partial, reverted, stood down, in progress")
@@ -142,6 +150,12 @@ if (( rows == 0 )); then
   echo "counter-point: no session rows found in $STATE — refusing to report green" >&2
   exit 2
 fi
+if (( inscope == 0 )); then
+  echo "counter-point: $rows session row(s) in $STATE and none in scope — refusing to report green" >&2
+  (( below ))  && echo "               $below before SESSION_$FROM, the floor given as --from" >&2
+  (( unread )) && echo "               $unread under an identifier this guard does not read (it reads SESSION_ and a plain number)" >&2
+  exit 2
+fi
 
 if ((${#findings[@]})); then
   echo "counter-point: ${#findings[@]} session(s) closed without naming the divergence" >&2
@@ -153,9 +167,15 @@ if ((${#findings[@]})); then
   exit 1
 fi
 
+scope="$inscope row(s) in scope"
+(( 10#$FROM > 1 )) && scope="$scope from SESSION_$FROM"
+notread=""
+(( below ))  && notread="$below before the floor"
+(( unread )) && notread="${notread:+$notread, }$unread under an identifier this guard does not read"
+[[ -n "$notread" ]] && notread=" (not read: $notread)"
 if (( checked == 0 )); then
-  echo "counter-point: $rows row(s) checked at or after SESSION_$FROM, none closed outside clean — nothing to name"
+  echo "counter-point: $scope, none closed outside clean — nothing to name$notread"
 else
-  echo "counter-point: $rows row(s) checked, $checked non-clean close(s) at or after SESSION_$FROM, each naming its divergence"
+  echo "counter-point: $scope, $checked closed outside clean and each names its divergence$notread"
 fi
 exit 0

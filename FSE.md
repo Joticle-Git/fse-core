@@ -328,8 +328,9 @@ or in the session that approved the change — except these, opened in SESSION_2
 2. Gates — everything on the roster and in that section beyond what the
    approved plan carried: the doc-paths, version-event and adoption-rehearsal
    gates and their arguments, the published-roster check, the base commit the
-   two history gates read from, the two session floors, and the division of
-   boundary exceptions between the guards' own list and `.fse-boundary`.
+   two history gates read from, the two session floors, the settings file named
+   to the connector audit, and the division of boundary exceptions between the
+   guards' own list and `.fse-boundary`.
    Written under a standing instruction to proceed without the operator, and
    listed one by one in `FSE_STATE.md` under *Inferred elements awaiting
    confirmation*. Not yet confirmed.
@@ -427,6 +428,7 @@ How Universal Standing Order 20 binds in this repository.
 - **The floors.** `counter-point` reads from session 24 and `run-provenance` from session 20, the sessions that introduced each rule. Both guards default to the first session; the floors are written on their roster lines so that the exemption is one somebody can see.
 - **The rehearsal.** `tooling/adoption-rehearsal` builds a project from `templates/` and `tooling/` as they stand, clones it the way a colleague on a default Windows installation receives it, and runs that project's roster on both sides. It is on this roster because every other check here reads this repository, and what this repository publishes is used somewhere else.
 - **Carried and owned.** The list beside the boundary guard declares the guards' own files and travels with them. This repository's own exception is in `.fse-boundary`, which is where an adopter writes theirs.
+- **The connector audit.** This repository tracks no client configuration of its own; what it holds of that kind is the settings file it publishes. The audit is given that file by name, so that there is something for the gate to read in every clone. Without the name it passed in the one clone that held a local, untracked settings file, and refuses in a fresh clone, which is what the enforcement point checks out — found in SESSION_26 by running this roster from a fresh clone, which nothing had done before. A local settings file is still read where there is one, and the audit's closing line says so.
 - **What this does not do.** A change that weakens a guard is run through the weakened guard, and a change that removes a guard together with its roster line is held against the roster it leaves behind. Independent execution does not protect the definition of a control.
 
 ```gates
@@ -445,7 +447,7 @@ gate all     tooling/stale-claim/check-stale-claim.sh
 gate all     tooling/workspace-boundary/check-workspace-boundary.sh
 gate all     tooling/path-sanitizer/check-path-sanitizer.sh
 gate all     tooling/context-fence/check-context-fence.sh
-gate all     tooling/mcp-audit/check-mcp-audit.sh
+gate all     tooling/mcp-audit/check-mcp-audit.sh --client-config templates/.claude/settings.json
 gate all     tooling/secret-scan/pre-push.sh --tracked
 gate all     tooling/secret-scan/pre-push.sh --history 38b18d5de7daa91ff710754af0f18a0653fad72a
 gate all     tooling/declaration-coverage/check-declaration-coverage.sh

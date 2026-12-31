@@ -33,6 +33,18 @@ and is a finding. `tooling/stale-claim` reads the same row with the same words.
 An entry is its heading and everything down to the next heading of level three
 or above. A marker under a later heading belongs to whatever that heading is.
 
+A floor that leaves no row in scope is exit 2, not a pass, and so is a record
+whose only rows carry identifiers this guard does not read. The closing line
+says how many rows were in scope, and how many were not read and why:
+
+```
+counter-point: 3 row(s) in scope from SESSION_24, none closed outside clean — nothing to name (not read: 23 before the floor)
+```
+
+Through 1.13.1 the closing line counted every row in the file and reported that
+number as rows checked at or after the floor. Given a floor above every session
+it read nothing, reported them all checked, and exited 0.
+
 ## What this does not claim
 
 It cannot detect an **undeclared** divergence, and no check reading this record
@@ -56,10 +68,11 @@ Per Universal Standing Order 14, clause 4. Each form is planted and run by
   the one above.
 - **A `**Diverged:**` line that is present, well-formed and false.** The check
   reads for the marker and for content after it. It cannot read for truth.
-- **Any session before the threshold given as `--from`.**
+- **Any session before the threshold given as `--from`.** The closing line says
+  how many rows that was.
 - **A row whose identifier is not `SESSION_` and a plain number.** The
-  methodology permits hierarchical identifiers; this reads the flat ones, and a
-  hierarchical row is passed over without a word.
+  methodology permits hierarchical identifiers; this reads the flat ones. A
+  hierarchical row is counted in the closing line and is not checked.
 
 A non-clean close with no marker, a marker with nothing after it, a non-clean
 close with no history entry, and a row carrying no recognized outcome are **not**

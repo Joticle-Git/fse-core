@@ -5,6 +5,11 @@ bash tooling/path-sanitizer/check-path-sanitizer.sh [--root PATH] [--staged-only
 # 0 = nothing in the change reaches out | 1 = finding | 2 = cannot run
 ```
 
+Its closing line says how many files it read, and how many it did not and why:
+holding a declared exception, or binary, empty or over the scan ceiling. A
+working tree holding no file it reads is exit 2. With `--staged-only`, a change
+that stages no such file is a pass, and the line says that nothing was read.
+
 ## Why a second path guard is not a second copy
 
 | | reads | when | catches |
@@ -22,6 +27,35 @@ matched, not the `..`. Closing those two is most of why this exists.
 Where the guards overlap, this one does not re-report: an absolute out-of-root
 form in a tracked file is the companion's finding and stays there. Two outputs
 naming the same defect teaches people to read one of them.
+
+That division holds only if both guards read the same files, and through 1.13.1
+they did not. This guard read source code; the companion read scripts and
+configuration. An absolute path in a tracked source file was therefore this
+guard's to leave and the companion's never to see. Both now read one list of
+file names for one set of forms — the `SCANNABLE` and `OUT_RE` lines, written
+identically in the two scripts and held identical by the proofs. The list and
+the set are described in the companion's README.
+
+## It read two files of twenty-seven
+
+From 1.13.0 through 1.13.1 this guard walked its list of file names in a way
+that had the shell expand each pattern against the directory the guard was
+started in. From a project's top directory holding `run.sh`, the pattern for
+shell scripts became `run.sh`, and no other script was read. Started from an
+empty directory against the same project, it read them all.
+
+The proof for it is built from the list. A project is given one file of every
+listed name in its top directory, and one a directory down, under a different
+name of the same kind, holding a traversal that leaves the root. Started inside
+that project, the guard as released reported two of the twenty-seven — the two
+names on the list that are not patterns. Started from elsewhere against the same
+project it reported twenty-six, its list being one name shorter than today's.
+It now reports every one from either place, and the proof fails if it does not.
+Counted by SESSION_26, by running each.
+
+No proof showed the fault for two releases, because every fixture was run from
+the proof harness's own directory, and this repository's top directory holds no
+file on the list. Most projects' top directories do.
 
 ## Traversal is resolved, not matched
 
@@ -69,6 +103,12 @@ Tagged for `tooling/declaration-coverage`; each is planted in
 - **[B5]** a reach in a file that holds a standing exception. The exception is
   for the file, so a traversal added to it later is excused by a purpose written
   before the traversal existed.
+- **[B6]** a file named otherwise. Files are read by name, on the list the
+  companion reads; a traversal in a `.java` or a `.tf` file, in a `Jenkinsfile`,
+  in SQL, is read by neither guard.
+- **[B7]** in an untracked file, an absolute path under a root the shared set of
+  forms does not list — a program location, a network share. The companion
+  declares the same form for tracked files.
 
 **Known loud direction, not a blindness:** a traversal inside a comment or an
 unexecuted string **is** reported. It was declared blind in the first draft and

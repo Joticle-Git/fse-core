@@ -40,6 +40,13 @@
 # finding, and it exits 1. Each blind form above is planted and run by
 # tooling/blind-spot-proofs/prove.sh.
 #
+# What it reads is the working tree, so its verdict is this working tree's. A
+# configuration file that git does not track - a client's local settings file
+# is the usual one - is read here and is in no other clone. The closing line
+# says how many of the files read are of that kind. A pass that rests on them
+# alone is a refusal in a fresh clone, which is what an enforcement point
+# checks out, and the line says that too.
+#
 # Usage:  check-mcp-audit.sh [--client-config PATH] [--registry PATH] [--root PATH]
 # Exit:   0 configuration matches the registry | 1 disagreement | 2 cannot run
 # ============================================================================
@@ -64,19 +71,49 @@ fi
 [[ -z "$REGISTRY" ]] && REGISTRY="$ROOT/FSE_MCP.md"
 
 # -- configuration surface ---------------------------------------------------
-CONFIGS=()
+# For each file read, whether git tracks it is recorded beside it. `tracked`
+# answers for a path relative to the root; a root that is not a git work tree
+# has no answer, and the closing line then says nothing on the point.
+IN_GIT=0
+git -C "$ROOT" rev-parse --is-inside-work-tree >/dev/null 2>&1 && IN_GIT=1
+ROOT_P="$(cd "$ROOT" 2>/dev/null && pwd -P)"
+tracked() { git -C "$ROOT" ls-files --error-unmatch -- "$1" >/dev/null 2>&1; }
+
+CONFIGS=(); local_n=0
 for rel in .mcp.json .claude/settings.json .claude/settings.local.json .cursor/mcp.json .vscode/mcp.json; do
-  [[ -f "$ROOT/$rel" ]] && CONFIGS+=("$ROOT/$rel")
+  [[ -f "$ROOT/$rel" ]] || continue
+  CONFIGS+=("$ROOT/$rel")
+  tracked "$rel" || local_n=$((local_n+1))
 done
 for e in "${EXTRA[@]:-}"; do
   [[ -z "$e" ]] && continue
   [[ -r "$e" ]] || { echo "mcp-audit: --client-config not readable: $e" >&2; exit 2; }
   CONFIGS+=("$e")
+  # A named file is tracked only if it lies under the root and git says so.
+  # Both directories are taken in physical form from the same shell, and
+  # compared with a trailing separator so that a sibling whose name begins
+  # with the root's is not taken for the root.
+  e_dir="$(cd "$(dirname "$e")" 2>/dev/null && pwd -P)"
+  e_rel=""
+  if [[ -n "$e_dir" && -n "$ROOT_P" && "$e_dir/" == "$ROOT_P/"* ]]; then
+    e_rel="${e_dir#"$ROOT_P"}/$(basename "$e")"; e_rel="${e_rel#/}"
+  fi
+  if [[ -z "$e_rel" ]] || ! tracked "$e_rel"; then local_n=$((local_n+1)); fi
 done
 if [[ ${#CONFIGS[@]} -eq 0 ]]; then
   echo "mcp-audit: no AI-client configuration found under $ROOT" >&2
   echo "           nothing to read — refusing to report green. Name one with --client-config." >&2
   exit 2
+fi
+
+# What the closing line says of the files read, beyond their number.
+SCOPE=""
+if (( IN_GIT )) && (( local_n > 0 )); then
+  if (( local_n == ${#CONFIGS[@]} )); then
+    SCOPE="; none of them is tracked by git, so a fresh clone holds nothing for this guard to read"
+  else
+    SCOPE="; $local_n of them not tracked by git, so a fresh clone does not hold all of them"
+  fi
 fi
 
 # server keys declared one level inside an "mcpServers" object
@@ -114,7 +151,7 @@ CONFIGURED="$(printf '%s' "$CONFIGURED" | sed '/^$/d' | sort -u)"
 # single entry has zero newlines and wc -l would report it as none.
 count_cfg=$(printf '%s\n' "$CONFIGURED" | grep -c . || true)
 if [[ "$count_cfg" -eq 0 ]]; then
-  echo "mcp-audit: ${#CONFIGS[@]} configuration file(s) read, 0 connectors declared — nothing enabled"
+  echo "mcp-audit: ${#CONFIGS[@]} configuration file(s) read, and none declares a connector$SCOPE"
   exit 0
 fi
 
@@ -163,5 +200,5 @@ if ((${#fails[@]})); then
   exit 1
 fi
 
-echo "mcp-audit: $count_cfg connector(s) enabled, each registered and pinned in $(basename "$REGISTRY")"
+echo "mcp-audit: ${#CONFIGS[@]} configuration file(s) read, $count_cfg connector(s) declared, each registered and pinned in $(basename "$REGISTRY")$SCOPE"
 exit 0

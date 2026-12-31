@@ -64,7 +64,10 @@ files (build output and vendor trees are never scanned):
 | bindings | `reference_seed_home` should resolve (**WARN** — a holding may have no standing seeds yet) | Keyed to directory existence. Blind to an empty or abandoned seed home |
 
 The subject set is `git ls-files` minus build and vendor paths, so every layer above is
-blind to untracked files by construction.
+blind to untracked files by construction. Names are taken exactly as git holds them.
+Through 1.13.1 they were taken as git prints them, and it prints a name holding a
+character outside ASCII quoted and escaped: a file so named was looked for under the
+escaped name, not found, and skipped without a word.
 
 Blind spots are stated because USO 14 requires it: a guard that must key on a name, a
 spelling, or source text states the form it cannot see, and ships with a known violation

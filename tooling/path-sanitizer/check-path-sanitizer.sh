@@ -40,11 +40,19 @@
 #     as source text; a traversal built from variables is not seen;
 #   - [B3] absolute out-of-root forms in TRACKED files. Deliberately not re-reported:
 #     those are workspace-boundary's finding and duplicating them would teach
-#     people to read one of the two outputs;
+#     people to read one of the two outputs. That is true only because both
+#     guards read the same files: the list of names below is the companion's,
+#     written identically in both and held identical by the proofs;
 #   - [B4] binary files, and any file over the scan ceiling;
 #   - [B5] a reach in a file that holds a standing exception. The exception is for
 #     the file, as in the companion check, so a traversal added to it later is
-#     excused by a purpose written before the traversal existed.
+#     excused by a purpose written before the traversal existed;
+#   - [B6] a file named otherwise. Files are read by name, on the list the
+#     companion reads. A traversal in a `.java` or a `.tf` file, in a
+#     `Jenkinsfile`, in SQL, is read by neither guard;
+#   - [B7] in an untracked file, an absolute path under a root the shared set of
+#     forms does not list — a program location, a network share. The companion
+#     declares the same form for tracked files.
 # Known loud direction, NOT a blind spot: a traversal inside a comment or an
 # unexecuted string is REPORTED. Declared blind in the first draft and found to
 # fire when tested in SESSION_25 — the matcher reads text, not reachability, so it
@@ -53,6 +61,10 @@
 # An unresolved traversal escaping the root, and an untracked file naming an
 # out-of-root path, are NOT blind spots: they are the findings, and they exit 1.
 # Each blind form above is planted and run by tooling/blind-spot-proofs/prove.sh.
+#
+# With no --staged-only, a working tree holding no file this guard reads is
+# exit 2: nothing read is not nothing found. With it, a change that stages no
+# such file is a pass, and the closing line says so.
 #
 # Usage:  check-path-sanitizer.sh [--root PATH] [--staged-only]
 # Exit:   0 nothing in the change reaches out | 1 finding | 2 cannot run
@@ -76,29 +88,54 @@ fi
 ( cd "$ROOT" && git rev-parse --git-dir >/dev/null 2>&1 ) || {
   echo "path-sanitizer: $ROOT is not a git repository" >&2; exit 2; }
 
-SCANNABLE='*.sh|*.bash|*.ps1|*.bat|*.cmd|*.json|*.yml|*.yaml|*.toml|*.ini|*.config|*.py|*.js|*.ts|*.mjs|*.cjs|*.cs|*.rb|*.go|*.rs|*.php|*.pl|*.lua|*.mk|Makefile|Dockerfile'
-MAXBYTES=1048576
-OUT_RE='(C:[\\/]+(Users|Windows)|/home/|/Users/|/etc/|/root/|\$HOME|%APPDATA%|%LOCALAPPDATA%|%USERPROFILE%|(^|[^A-Za-z0-9_])~/)'
+# --- what both path guards read, and what they read for ----------------------
+# The two assignments below are written identically in check-workspace-boundary.sh
+# and check-path-sanitizer.sh, and tooling/blind-spot-proofs/prove.sh fails when
+# they differ. Through 1.13.1 each guard kept its own list of file names: the
+# boundary guard read scripts and configuration; the sanitizer read source code
+# as well, and left an absolute path in a tracked file to the boundary guard. A
+# tracked source file naming a home directory was read by neither, and each
+# guard's text said the other read it.
+#
+# SCANNABLE is a list of file names, matched against the last component of the
+# path. OUT_RE is the set of forms that name a place outside any project: a
+# home directory however it is spelled, the system's configuration, data and
+# temporary directories, a drive letter, a file URL. The forms these guards
+# shipped with match anywhere in a line, as they always have. The forms added
+# in 1.14.0 match only where a path starts, so that `$work/tmp/x` and
+# `https://host/var/x` are not findings.
+SCANNABLE='*.sh|*.bash|*.ps1|*.bat|*.cmd|*.json|*.yml|*.yaml|*.toml|*.ini|*.config|*.env.example|*.py|*.js|*.ts|*.mjs|*.cjs|*.cs|*.rb|*.go|*.rs|*.php|*.pl|*.lua|*.mk|Makefile|Dockerfile'
+OUT_RE='(C:[\\/]+(Users|Windows)|/home/|/Users/|/etc/|/root/|\$HOME|%APPDATA%|%LOCALAPPDATA%|%USERPROFILE%|(^|[^A-Za-z0-9_])~/|\$\{HOME\}|\$\{?(USERPROFILE|APPDATA|LOCALAPPDATA|TMPDIR|XDG_[A-Z_]+)\}?|\$[Ee]nv:(USERPROFILE|APPDATA|LOCALAPPDATA|HOMEPATH|TEMP|TMP|ProgramData)|%(HOMEPATH|TEMP|TMP|ProgramData)%|file:///|(^|[^A-Za-z0-9_.}/-])(/(var|opt|mnt|srv|tmp|proc|Volumes|Library)/|/run/secrets/|/private/(var|tmp|etc)/|[A-Za-z]:[\\/]))'
+
+# The list is split here, once, by `read -a`, which splits and does nothing
+# else. Walking the unquoted variable in a `for` loop also has the shell expand
+# each pattern against the directory the guard was started in: from a project
+# root holding `run.sh`, `*.sh` became `run.sh`, and no other script was read.
+# path-sanitizer did that from 1.13.0 through 1.13.1.
+IFS='|' read -r -a SCAN_PATS <<< "$SCANNABLE"
 
 scannable() {                        # $1 = repo-relative path
-  local b; b="$(basename "$1")"
-  local IFS='|'; local pat
-  for pat in $SCANNABLE; do
+  local b="${1##*/}" pat
+  for pat in "${SCAN_PATS[@]}"; do
     # shellcheck disable=SC2053
     [[ "$b" == $pat ]] && return 0
   done
   return 1
 }
 
+MAXBYTES=1048576
+
 # Normalise a traversal against the directory of the file holding it. Returns 0
 # when the result escapes the repository root.
 escapes() {                          # $1 = dir of holder (repo-relative), $2 = raw path
-  local dir="$1" raw="$2" seg out=()
+  local dir="$1" raw="$2" seg
+  local -a out segs
+  out=(); segs=()
   case "$raw" in /*|[A-Za-z]:*) return 1 ;; esac   # absolute: not this check's job
   [[ "$dir" == "." ]] && dir=""
   local combined="${dir:+$dir/}$raw"
-  local IFS='/'
-  for seg in $combined; do
+  IFS='/' read -r -a segs <<< "$combined"        # split, and not expanded against anything
+  for seg in ${segs[@]+"${segs[@]}"}; do
     case "$seg" in
       ''|'.') ;;
       '..')   if ((${#out[@]})); then unset "out[$(( ${#out[@]} - 1 ))]"; else return 0; fi ;;
@@ -122,7 +159,11 @@ escapes() {                          # $1 = dir of holder (repo-relative), $2 = 
 # reach it was meant to cover is reported.
 SHIPPED="tooling/workspace-boundary/EXCEPTIONS"
 PROJECT=".fse-boundary"
-TRACKED="$( cd "$ROOT" && git -c core.quotepath=false ls-files 2>/dev/null )"
+# Names are taken from git NUL-terminated, here and in every loop below. In its
+# default form git prints a name holding a character outside ASCII quoted and
+# escaped; a guard that looks for a file under the quoted form finds none and
+# moves on, and through 1.13.1 that is what these guards did.
+TRACKED="$( cd "$ROOT" && git ls-files -z 2>/dev/null | tr '\0' '\n' )"
 EXC_PATHS=""
 read_list() {                        # $1 = list, relative to the root   $2 = shipped|project
   local list="$1" kind="$2" line path purpose
@@ -148,25 +189,25 @@ excepted() {
   return 1
 }
 
-findings=(); scanned=0
+findings=(); scanned=0; held=0; skipped=0
 
-collect() {                          # emits repo-relative paths, NUL-free
+collect() {                          # emits repo-relative paths, NUL-terminated
   if (( STAGED_ONLY )); then
-    ( cd "$ROOT" && git diff --cached --name-only --diff-filter=ACMR 2>/dev/null )
+    ( cd "$ROOT" && git diff --cached --name-only -z --diff-filter=ACMR 2>/dev/null )
   else
-    ( cd "$ROOT" && git ls-files --cached --others --exclude-standard 2>/dev/null )
+    ( cd "$ROOT" && git ls-files -z --cached --others --exclude-standard 2>/dev/null )
   fi
 }
 
-while IFS= read -r rel; do
+while IFS= read -r -d '' rel; do
   [[ -z "$rel" ]] && continue
   f="$ROOT/$rel"
   [[ -f "$f" ]] || continue
   scannable "$rel" || continue
-  excepted "$rel" && continue
+  if excepted "$rel"; then held=$((held+1)); continue; fi
   sz=$(wc -c < "$f" 2>/dev/null || echo 0)
-  (( sz > MAXBYTES )) && continue
-  grep -qI . "$f" 2>/dev/null || continue        # skip binary
+  if (( sz > MAXBYTES )); then skipped=$((skipped+1)); continue; fi
+  if ! grep -qI . "$f" 2>/dev/null; then skipped=$((skipped+1)); continue; fi   # binary, or empty
   scanned=$((scanned+1))
 
   untracked=0
@@ -201,5 +242,18 @@ if ((${#findings[@]})); then
   exit 1
 fi
 
-echo "path-sanitizer: $scanned scannable file(s) in the working tree, 0 reaches beyond the root"
+notread=""
+(( held ))    && notread="$held holding a declared exception"
+(( skipped )) && notread="${notread:+$notread, }$skipped binary, empty or over the scan ceiling"
+[[ -n "$notread" ]] && notread=" (not read: $notread)"
+if (( STAGED_ONLY )); then
+  echo "path-sanitizer: $scanned staged file(s) read by name, 0 reaches beyond the root$notread"
+  exit 0
+fi
+if (( scanned == 0 && held == 0 && skipped == 0 )); then
+  echo "path-sanitizer: no file in the working tree under $ROOT has a name this guard reads" >&2
+  echo "               nothing read is not nothing found — refusing to report green" >&2
+  exit 2
+fi
+echo "path-sanitizer: $scanned file(s) in the working tree read by name, 0 reaches beyond the root$notread"
 exit 0
