@@ -529,6 +529,7 @@ expected to be closed; none is scheduled until the operator says so.
 | SESSION_29 | 2027-01-01 | Enterprise Assurance arc 1, after its first enforcement run — what the run found on macOS: a cost in two guards, and a stray line — v1.14.0, not yet released | partial | (no separate report — recorded inline under Session History) |
 | SESSION_30 | 2027-01-01 | The second enforcement run, against the commit that carries the correction: green on three systems. The SESSION_29 entry moved to where entries go — v1.14.0, not yet released; the record only | success | (no separate report — recorded inline under Session History) |
 | SESSION_31 | 2027-01-01 | Enterprise Assurance arc 2, first part — the first branch's correction, and its two sessions, merged into this one — v1.15.0, not yet released | partial | (no separate report — recorded inline under Session History) |
+| SESSION_32 | 2027-01-01 | Enterprise Assurance arc 2, first part — this branch's first enforcement run: the ratchet refuses on macOS, where the last release cannot run, and no change could clear it; a waiver may be written for one system — v1.15.0, not yet released | in progress | (no separate report — recorded inline under Session History) |
 
 ## Session History
 
