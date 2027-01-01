@@ -78,12 +78,32 @@
 # since a release cannot be edited: without a way to say so the gate would
 # stay shut until it was switched off.
 #
+# <what> may be "* on <system>", which is a whole waiver written for one
+# system. Those two refusals are about the release and the system, not about
+# the change, and an enforcement point runs on several systems: a release one
+# of them cannot run is refused there, and a plain * written to answer that is
+# a finding on every system that can. <system> is what uname -s prints, up to
+# its first hyphen: Darwin, Linux, MINGW64_NT.
+#   - It is honoured only on the system it names, and only for those two: a
+#     released proof script that does not pass against its own release, and a
+#     released roster that does not validate against its own tree. It waives
+#     nothing a change can cause, on any system.
+#   - On the system it names and not needed there, it is a finding, as a * is.
+#   - On any other system it is not read and is not a finding: what it names
+#     is held there in full. The run counts such waivers and names the
+#     systems they are for.
+#   - Naming no proof script the release holds, or the roster of a release
+#     that holds none, it is a finding on every system.
+#   - Beside a * for the same script, or the same roster, it is a finding on
+#     every system: the * already covers the system it names.
+#
 # Refuses, exit 2, when it cannot hold anything: no commit, a shallow clone, no
 # release in the history, a release holding neither a proof script nor a
 # roster, a branch named with --release-on that this clone does not hold,
 # released proofs or a released roster that do not pass against their own
 # release on this system and are not waived whole, a roster in this tree that
-# neither reader can read.
+# neither reader can read, a waiver written for one system where uname cannot
+# say which system this is.
 #
 # And when it cannot ask. Every question put to git has its exit read: where
 # git fails, the guard refuses and names the question. "No release" is taken
@@ -135,6 +155,9 @@
 #   - [B8] the entry point is not read by the release's code. A run-gates.sh
 #     changed to pass over a gate the roster still lists is held only by
 #     whatever the released proofs exercise of it.
+#   - [B9] the system is named by uname, as found on the path this guard was
+#     given. A uname that gives another system's name is believed, and two
+#     systems that print one name are one system to this guard.
 #
 # Usage:  check-control-ratchet.sh [--root DIR] [--base REF] [--release-prefix TEXT]
 #                                  [--release-on BRANCH] [--until-first-release] [--keep]
@@ -214,6 +237,7 @@ PATH_RE='^[A-Za-z0-9._/-]+$'
 PROOF_RE='^tooling/[^/]+/prove[.]sh$'
 STRICTER_RE='^[^ ]+ (\[[A-Za-z0-9]+\] )?(blind|clean): '
 MIN_REASON=15
+SCOPED_RE='^[*] on ([A-Za-z0-9_.]+)$'
 TAB="$(printf '\t')"
 CR="$(printf '\r')"
 WAIVERS=".fse-ratchet"
@@ -228,7 +252,7 @@ finding() { findings+=("$1"); }
 # The waivers. Read first, because a file of them is checked whether or not
 # there turns out to be a release to waive against.
 # ---------------------------------------------------------------------------
-W_WHERE=(); W_WHAT=(); W_USED=(); W_LINE=()
+W_WHERE=(); W_WHAT=(); W_USED=(); W_LINE=(); W_SYS=()
 if [[ -e "$ROOT/$WAIVERS" ]]; then
   [[ -f "$ROOT/$WAIVERS" && -r "$ROOT/$WAIVERS" ]] || cannot "cannot read $WAIVERS"
   ign=0; git -C "$ROOT" check-ignore -q -- "$WAIVERS" 2> "$WORK/q.err" || ign=$?
@@ -254,14 +278,49 @@ if [[ -e "$ROOT/$WAIVERS" ]]; then
     if (( ${#w_why} < MIN_REASON )); then
       finding "$WAIVERS line $n gives no reason: a waiver says why the release's proof or line no longer applies, in a sentence"; continue
     fi
+    # A whole waiver written for one system. What begins as one and is not
+    # one is a finding, and is not taken for a declaration of that name.
+    w_sys=""
+    if [[ "$w_what" == "* on" || "$w_what" == "* on "* ]]; then
+      if [[ "$w_what" =~ $SCOPED_RE ]]; then w_sys="${BASH_REMATCH[1]}"
+      else
+        finding "$WAIVERS line $n is neither a whole waiver nor one for a system: write * for every system, or * on <system> for one, where <system> is what uname -s prints there up to its first hyphen"; continue
+      fi
+    fi
     dup=0
     for (( i = 0; i < ${#W_WHERE[@]}; i++ )); do
       [[ "${W_WHERE[$i]}" == "$w_where" && "${W_WHAT[$i]}" == "$w_what" ]] && dup=1
     done
     if (( dup )); then finding "$WAIVERS line $n repeats a waiver already made above it"; continue; fi
-    W_WHERE+=("$w_where"); W_WHAT+=("$w_what"); W_USED+=(0); W_LINE+=("$n")
+    # One thing waived whole on every system and again for one system: the
+    # second says nothing the first has not, and which of them the run would
+    # honour is not a question to leave to the order they are written in.
+    both=""
+    if [[ -n "$w_sys" || "$w_what" == "*" ]]; then
+      for (( i = 0; i < ${#W_WHERE[@]}; i++ )); do
+        [[ "${W_WHERE[$i]}" == "$w_where" ]] || continue
+        if [[ -n "$w_sys" && "${W_WHAT[$i]}" == "*" ]] || [[ "$w_what" == "*" && -n "${W_SYS[$i]}" ]]; then both="${W_LINE[$i]}"; break; fi
+      done
+    fi
+    if [[ -n "$both" ]]; then
+      finding "$WAIVERS line $n and line $both waive $w_where whole, one on every system and one on a system by name: a waiver for every system covers each of them, so one of the two lines says nothing"; continue
+    fi
+    W_WHERE+=("$w_where"); W_WHAT+=("$w_what"); W_USED+=(0); W_LINE+=("$n"); W_SYS+=("$w_sys")
   done < "$ROOT/$WAIVERS"
 fi
+# Which system this is. Asked once, and only when a waiver names a system:
+# where uname cannot say, that waiver can be neither honoured nor passed
+# over, and the guard refuses.
+SYSTEM=""; SYSTEM_ASKED=0
+this_system() {
+  (( SYSTEM_ASKED )) && return 0
+  SYSTEM_ASKED=1
+  SYSTEM="$(uname -s 2> "$WORK/q.err")" \
+    || cannot "uname could not say which system this is, and $WAIVERS holds a waiver written for one — refusing to report green on a question that was not answered: $(head -1 "$WORK/q.err" 2>/dev/null | cut -c1-200)"
+  SYSTEM="${SYSTEM%%-*}"
+  [[ -n "$SYSTEM" ]] \
+    || cannot "uname named no system, and $WAIVERS holds a waiver written for one — refusing to report green on a question that was not answered"
+}
 # waived WHERE WHAT — true, and spent, when a waiver names exactly this
 waived() {
   local i
@@ -270,10 +329,52 @@ waived() {
   done
   return 1
 }
+# waived_here WHERE — true, and spent, when a waiver written for this system
+# names WHERE whole. Asked only where the release does not pass against itself.
+waived_here() {
+  local i
+  for (( i = 0; i < ${#W_WHERE[@]}; i++ )); do
+    [[ -n "${W_SYS[$i]}" && "${W_WHERE[$i]}" == "$1" ]] || continue
+    this_system
+    if [[ "${W_SYS[$i]}" == "$SYSTEM" ]]; then W_USED[$i]=1; return 0; fi
+  done
+  return 1
+}
+# for_others WHERE — the systems other than this one that a waiver names for WHERE
+for_others() {
+  local i names=""
+  for (( i = 0; i < ${#W_WHERE[@]}; i++ )); do
+    [[ -n "${W_SYS[$i]}" && "${W_WHERE[$i]}" == "$1" ]] && names="$names ${W_SYS[$i]}"
+  done
+  printf '%s' "${names# }"
+}
+OTHER_N=0; OTHER=()
 dead_waivers() {      # $1 = why none of them can be in force; $2 = held, once a release was held
   local i held whole
   for (( i = 0; i < ${#W_WHERE[@]}; i++ )); do
     (( ${W_USED[$i]} )) && continue
+    if [[ "${2:-}" == "held" && -n "${W_SYS[$i]}" ]]; then
+      # A waiver for one system. It names something the release holds, on
+      # every system; past that it is this system's to judge or it is not.
+      whole=0
+      if [[ "${W_WHERE[$i]}" == "roster" ]]; then (( HAS_ROSTER )) && whole=1
+      else for held in ${PROOFS[@]+"${PROOFS[@]}"}; do [[ "$held" == "${W_WHERE[$i]}" ]] && whole=1; done; fi
+      if (( ! whole )); then
+        finding "$WAIVERS line ${W_LINE[$i]} waives ${W_WHERE[$i]} on ${W_SYS[$i]}, and the release holds nothing by that name: a waiver for a system names a proof script the release holds, or the word roster where the release holds one"
+        continue
+      fi
+      this_system
+      if [[ "${W_SYS[$i]}" == "$SYSTEM" ]]; then
+        if [[ "${W_WHERE[$i]}" == "roster" ]]; then
+          finding "$WAIVERS line ${W_LINE[$i]} waives the released roster on ${W_SYS[$i]}, which is this system, and the released roster validates against its own tree here: a waiver for a system is removed once that system can read the release again"
+        else
+          finding "$WAIVERS line ${W_LINE[$i]} waives ${W_WHERE[$i]} on ${W_SYS[$i]}, which is this system, and it passes against its own release here: a waiver for a system is removed once that system can run the release's proofs again"
+        fi
+        continue
+      fi
+      OTHER_N=$((OTHER_N + 1)); OTHER+=("line ${W_LINE[$i]}: ${W_WHERE[$i]}, for ${W_SYS[$i]}")
+      continue
+    fi
     if [[ "${2:-}" == "held" && "${W_WHAT[$i]}" == "*" ]]; then
       # A whole waiver is honoured only for what this run observed.
       if [[ "${W_WHERE[$i]}" == "roster" ]] && (( HAS_ROSTER )); then
@@ -578,10 +679,18 @@ if (( ${#PROOFS[@]} > 0 )); then
         whole_n=$((whole_n + 1)); WHOLE+=("$p: does not pass against its own release on this system (exit ${rc_a:-none})")
         continue
       fi
+      if waived_here "$p"; then
+        whole_n=$((whole_n + 1)); WHOLE+=("$p: does not pass against its own release on this system (exit ${rc_a:-none}) — waived for $SYSTEM and for no other system")
+        continue
+      fi
+      sys_here="$(uname -s 2>/dev/null)"; sys_here="${sys_here%%-*}"
       echo "control-ratchet: the proofs released at $BASE_NAME do not pass against the guards released with them, on this system, now" >&2
       echo "                 $p exits ${rc_a:-with nothing} there: $(first_words "$WORK/a.$i.err" "$WORK/a.$i.out")" >&2
       echo "                 They can show nothing about this change — refusing to report green." >&2
-      echo "                 If this system can no longer run them, say so in $WAIVERS: $p<TAB>*<TAB>why. Nothing they held is then held." >&2
+      echo "                 If no system can run them any longer, say so in $WAIVERS: $p<TAB>*<TAB>why. Nothing they held is then held." >&2
+      echo "                 If this system cannot and others can, say it for this one: $p<TAB>* on ${sys_here:-<what uname -s prints here>}<TAB>why. Nothing they held is then held here." >&2
+      others="$(for_others "$p")"
+      [[ -n "$others" ]] && echo "                 $WAIVERS holds a waiver of them for another system ($others). It is not read on this one${sys_here:+, which is $sys_here}." >&2
       exit 2
     fi
     if (( n_a == 0 )); then
@@ -643,16 +752,22 @@ fi
 # ---------------------------------------------------------------------------
 # The released roster, read by the release's own check-gates.sh.
 # ---------------------------------------------------------------------------
-r_total=0; r_changed=0; r_waived=0; ROSTER_WHOLE=0; OWN_READER=0
+r_total=0; r_changed=0; r_waived=0; ROSTER_WHOLE=0; ROSTER_HERE=0; OWN_READER=0
 if (( HAS_ROSTER )); then
   if ! ( cd "$A" && iso "$WORK/home-a" "$BASH" tooling/gates/check-gates.sh --emit ) > "$WORK/base.roster" 2> "$WORK/base.roster.err" < /dev/null; then
     # As with released proofs that do not pass: no change can clear this.
     if waived roster "*"; then
       ROSTER_WHOLE=1
+    elif waived_here roster; then
+      ROSTER_WHOLE=1; ROSTER_HERE=1
     else
+      sys_here="$(uname -s 2>/dev/null)"; sys_here="${sys_here%%-*}"
       echo "control-ratchet: the roster released at $BASE_NAME does not validate against its own tree here: $(first_words "$WORK/base.roster.err")" >&2
       echo "                 It cannot be held against this change — refusing to report green." >&2
-      echo "                 If it cannot be read on this system, say so in $WAIVERS: roster<TAB>*<TAB>why. Nothing it listed is then held." >&2
+      echo "                 If no system can read it any longer, say so in $WAIVERS: roster<TAB>*<TAB>why. Nothing it listed is then held." >&2
+      echo "                 If this system cannot and others can, say it for this one: roster<TAB>* on ${sys_here:-<what uname -s prints here>}<TAB>why. Nothing it listed is then held here." >&2
+      others="$(for_others roster)"
+      [[ -n "$others" ]] && echo "                 $WAIVERS holds a waiver of it for another system ($others). It is not read on this one${sys_here:+, which is $sys_here}." >&2
       exit 2
     fi
   fi
@@ -758,13 +873,19 @@ account() {
   else
     echo "control-ratchet: proofs — the release holds no proof script"
   fi
-  if (( ROSTER_WHOLE )); then
+  if (( ROSTER_WHOLE && ROSTER_HERE )); then
+    echo "control-ratchet: roster — the released roster does not validate against its own tree here, and is waived whole for $SYSTEM and for no other system: nothing it listed is held here"
+  elif (( ROSTER_WHOLE )); then
     echo "control-ratchet: roster — the released roster does not validate against its own tree here, and is waived whole: nothing it listed is held"
   elif (( HAS_ROSTER )); then
     reader=""; (( OWN_READER )) && reader="; this tree's roster was read by its own check-gates.sh, as waived: the release's cannot read it"
     echo "control-ratchet: roster — $r_total released line(s): $((r_total - r_changed)) run as the release ran them, $r_waived changed and waived$reader"
   else
     echo "control-ratchet: roster — the release holds none"
+  fi
+  if (( OTHER_N > 0 )); then
+    echo "control-ratchet: waivers — $OTHER_N written for another system and not read on this one, which is $SYSTEM: what they name is held here in full"
+    local o; for o in "${OTHER[@]}"; do printf '  %s\n' "$o"; done
   fi
 }
 if (( ${#STRICTER[@]} > 0 )); then

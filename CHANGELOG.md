@@ -63,6 +63,15 @@ roster, and one requirement an existing guard now makes of every other.
   with `*`, in the cases where the run itself observed that it cannot be held line by
   line, and in no other: the guard's README lists the six. What was waived whole is
   listed, with what was observed.
+- **A waiver may be written for one system.** An enforcement point runs on several, and
+  a release one of them cannot run is refused there while the others hold it: a `*`
+  written to answer the one is a finding on the rest, and no change clears both. So
+  `* on <system>` waives a released proof script, or the released roster, on the system
+  it names and on no other, and only where the run observes that the release does not
+  pass against itself there. On that system it is a finding once it is not needed. On
+  any other it is not read, and the run counts it and names the system it is for.
+  Nothing a change can cause is waived this way. `<system>` is what `uname -s` prints
+  there, up to its first hyphen, and the refusal prints the line to write.
 - **Proofs that print nothing are held by their exit.** A project's own test script is
   usually silent when it passes. It passes against the release, and it is to pass against
   the change.
@@ -148,6 +157,13 @@ roster, and one requirement an existing guard now makes of every other.
    release, and from your next release the ratchet runs that release's proofs twice on
    every change. The published ceiling goes from 45 minutes to 120; set yours from what
    your own runs take.
+8. If your enforcement point runs on more than one system, read the ratchet's first run
+   on each. Its first act is to run your last release's proofs against that release, on
+   the system it is on. Where one system cannot run them — a release cut before its
+   guards ran there — it refuses on that system, and prints the line to write in
+   `.fse-ratchet`: the script, `* on <system>`, and why. Nothing that release proved is
+   then held on that system until your next release, and the line is a finding there
+   from the day it is no longer needed.
 
 ### What this release does not close
 - **Who approves.** A waiver, an exception, a roster line and a change to a guard are
@@ -169,6 +185,12 @@ roster, and one requirement an existing guard now makes of every other.
   can set it or show it.
 - **Nothing shows that the guards a project runs are the guards that were published.**
   Unchanged from 1.14.0.
+- **This repository's own check is red on macOS until 1.14.0 is tagged.** The proofs
+  released with 1.13.1 do not pass against 1.13.1 under bash 3.2, so on macOS the
+  ratchet refuses every change that is held to it. The waiver for one system that
+  would answer that has not been written here: it is an exception to a control, and
+  the operator's to grant. 1.14.0 runs on macOS, and is the release this one is held
+  to once it is tagged. That the refusal then clears is expected, and not observed.
 
 ### Notes
 - **The ratchet's first finding was its author's change.** The newest release while this
@@ -221,12 +243,14 @@ roster, and one requirement an existing guard now makes of every other.
   ceiling was 45 minutes, set for the roster 1.14.0 runs. It is 120 now: a figure with
   room in it, and not a measurement of the three systems. The roster 1.14.0 runs has
   run on them since, in 40 seconds on Linux, 2 minutes on macOS and 11 minutes on
-  Windows. This release's has not, and costs more than twice that here.
+  Windows. This release's ran on them once, on 2027-01-01: 98 seconds on Linux and 16
+  minutes on Windows. On macOS the job ended in five minutes with the ratchet refusing
+  at its first step, so it ran less there than it will.
   The pre-push hook is the session side, and a push waits for it.
-- Proofs at release: `prove.sh` confirms **493 declarations** by observation,
+- Proofs at release: `prove.sh` confirms **530 declarations** by observation,
   against 365 at 1.14.0. `declaration-coverage` reads **16 guards, each with a control,
-  and 108 declared forms — 93 planted, 15 justified unprovable, 0 unaccounted.** Both
-  derived by running them in SESSION_31.
+  and 109 declared forms — 94 planted, 15 justified unprovable, 0 unaccounted.** Both
+  derived by running them in SESSION_32.
 - **This release holds 1.14.0 whole, by a merge**, and with it what 1.14.0 corrected
   after its first enforcement run: how a guard asks whether a string is blank. That
   is listed under 1.14.0 and not again here. What this release added was read for
@@ -242,20 +266,37 @@ roster, and one requirement an existing guard now makes of every other.
   tell the two apart. It reads the message now. All of this was done by hand with a
   script that is not part of the repository. It shows the proofs discriminate on the
   day they were written, and nothing repeats it.
-- Nine notifications precede this release under `docs/methodology/control-integrity/`:
-  the opening artifact and eight addenda. The second addendum was filed after the
+- **Twenty-eight more were planted in the waiver for one system**, the same way: a
+  waiver honoured on a system it does not name, one that excuses what the change broke,
+  a name compared loosely, a `uname` that fails read as an answer. The first run, of
+  twenty-four, left three alive. One was a planted defect that changed nothing, and
+  was replaced by five that do. Two were gaps in the proofs: a `uname` that answers
+  with nothing, and a system whose name begins with the one a waiver names. Proofs
+  were added, and each of the twenty-eight now turns at least one red.
+- Ten notifications precede this release under `docs/methodology/control-integrity/`:
+  the opening artifact and nine addenda. The second addendum was filed after the
   changes it describes were written in the working tree and before any was committed,
   and says so. The others were filed first. The eighth is the merge of the branch
-  1.14.0 is cut from into this one.
+  1.14.0 is cut from into this one. The ninth is the waiver for one system, filed
+  after this release's first enforcement run was read and before the guard was changed.
 - **No plan was approved for this release.** PLAN steps 5 and 7 were not satisfied in
   written form. The work was done under a standing instruction to proceed without the
   operator, recorded with its wording in the session's entry, and every element of the
   design is listed there as Inferred, for the operator to confirm or reject.
-- **What this release adds has not run on Linux, on macOS, or under bash 3.2**, and no
-  enforcement point has run it: the ratchet, the control asked of every guard, and
-  what the rehearsal gained. 1.14.0 has run green on all three, and this release
-  holds the guards the two share exactly as 1.14.0 does. That is evidence about
-  those guards and about nothing else here.
+- **The first enforcement run of this release was red, on macOS.** Run `53167319322`,
+  against `9200260`, on 2027-01-01. On Linux and on Windows every gate passed, 19 on
+  the enforcement side, with 493 declarations, and the ratchet held the change to
+  1.13.1 as it does here: 94 declarations, 88 confirmed, six stricter. On macOS the
+  other 18 gates passed, with the same 493 declarations under bash 3.2, and the ratchet
+  refused: the proofs released with 1.13.1 do not pass against 1.13.1 there. Two of
+  their controls do not fire. The conformance checker released with 1.13.1 lists the
+  tracked files with a builtin bash 3.2 lacks: that is read in its text, and what it
+  then does there was not watched further. The refusal was right. The ratchet's own
+  answer to it, a `*`, is a finding on the two systems where those proofs pass, and
+  the waiver for one system is the result.
+- **What was added after that run has executed on one Windows machine and nowhere
+  else.** And on macOS the ratchet has not yet compared a real release with a change:
+  only the releases the harness builds, which it compares there as everywhere.
 
 ## [1.14.0] — 2027-01-01
 
