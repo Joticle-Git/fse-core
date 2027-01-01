@@ -21,9 +21,12 @@
 #      projects that adopt have releases already;
 #   2. the guards carried in whole, and the templates installed where the
 #      onboarding prompt says they go;
-#   3. the slots filled that onboarding fills — the enforcement definition, the
-#      commit the project adopted at, the pin, the first session's row — and
-#      the one boundary exception an adopter declares for the permission floor;
+#   3. the carried doctor asked about the conformance file as published,
+#      before any slot in it is filled; then the slots filled that onboarding
+#      fills — the enforcement definition, the commit the project adopted at,
+#      the holding, the pin, the two dates and the four bindings, the state
+#      file's version, the first session's row — and the one boundary
+#      exception an adopter declares for the permission floor;
 #      then a check of the project's own, made the way the roster's text says
 #      to make one: a directory of its own under tooling/, a script that
 #      declares one form it cannot see, its proofs in a prove.sh beside it, and
@@ -39,6 +42,26 @@
 #
 # Fails when:
 #   - the rehearsed project's roster does not pass, on either side
+#   - the conformance file as published passes the carried doctor, or states
+#     a value the doctor does not refuse by the name of its field. The fields
+#     are read from the file, not from a list kept here: every field of the
+#     block that holds a value is a statement about the project, and nobody
+#     has made one yet. A file that passes before anybody has opened it
+#     asserts a holding, a pin, two dates and four choices that nobody made.
+#     Through 1.13.0 the published file passed whole, and through 1.15.0 it
+#     passed once the pin and the two dates were written: the holding was an
+#     example name and each binding an example choice. Nothing ran this, so
+#     each release shipped it. Three fields state no decision and are held to
+#     that: the file's own format version, and the two lists, which are
+#     published empty — no Tier 2 file present and no deviation recorded is
+#     what is true of a project that has decided nothing
+#   - the block of that file states a field twice, or holds a line that is
+#     neither a field nor a list entry. The doctor reads the first of two, and
+#     what the other says would not have been asked about
+#   - a conformance template is published and no doctor is carried, or a
+#     doctor is carried and no conformance template is published. Either half
+#     without the other is a file nothing reads, or a guard with nothing to
+#     read
 #   - the hook cannot be mounted in the clone
 #   - the ratchet passes there without saying that it holds nothing. The
 #     project's one release was cut before it held a proof or a roster, the
@@ -53,9 +76,11 @@
 #     to fail somewhere this is not run.
 #
 # Refuses (exit 2) when it cannot rehearse: no templates to adopt from, a
-# tracked file that cannot be read, a fixture step that fails, or a clone that
-# was not converted — in which case the line-ending half never ran, and a green
-# result would claim it had.
+# tracked file that cannot be read, a fixture step that fails, a published
+# conformance file the carried doctor cannot read, a version field in the
+# state template that is not the slot this fills, or a clone that was not
+# converted — in which case the line-ending half never ran, and a green result
+# would claim it had.
 #
 # Blind spot (USO 14 clause 4):
 #   - [B1] the values it fills. Each slot gets one value: the published workflow
@@ -82,6 +107,11 @@
 #     point itself. Both sides of the roster are run here, by this script.
 #     Whether a platform runs the published definition, and whether a rule
 #     requires its result, is not rehearsed.
+#   - [B7] a tree that publishes no conformance template and carries no
+#     doctor. There is no file to ask about and nothing to ask, the rehearsal
+#     passes, and its closing lines say the question was not asked. Here both
+#     are published; the ratchet holds the roster line and the proofs that
+#     would go with them.
 #
 # Usage:  check-adoption.sh [--root DIR] [--keep]
 #         --keep   leave the rehearsed project and its clone on disk, and say where
@@ -196,6 +226,101 @@ mkdir -p "$P/.claude" || cannot "the bridge file's directory"
 printf '%s\n' 'Read FSE.md, FSE_STATE.md, and FSE_DISCOVERY.md at the start of every session.' \
   'Follow the FSE protocol defined in FSE.md without exception.' > "$P/.claude/instructions.md"
 
+# -- 2b. what is published does not pass before it is filled ------------------
+# The conformance file is the one template whose every value is a statement
+# about the project: who it is, which release it follows, since when, and what
+# it chose. As published, none of that has been decided. So the carried doctor
+# is asked about the file before any slot in it is filled, and has to refuse
+# every value the block states, by the name of its field.
+# The doctor reads the files git tracks, and the project has its first commit,
+# so there is something for it to read; what was installed above is not yet
+# committed and does not need to be.
+early=(); asked=0; stated=0
+PCONF="$P/FSE_CONFORMANCE.md"; PDOC="$P/tooling/fse-doctor/fse-doctor.sh"
+NL='
+'
+if [[ -f "$PCONF" && ! -f "$PDOC" ]]; then
+  early+=("a conformance template is published and no doctor is carried to read it — nothing holds what that file states")
+elif [[ ! -f "$PCONF" && -f "$PDOC" ]]; then
+  early+=("a doctor is carried and no conformance template is published for it to read — a project that adopts has no file to fill")
+elif [[ -f "$PCONF" ]]; then
+  asked=1
+  UNFILLED="$( cd "$P" && "$BASH" tooling/fse-doctor/fse-doctor.sh --root "$P" --file "$PCONF" --no-net --quiet 2>&1 </dev/null )"; unfilled_rc=$?
+  case "$unfilled_rc" in
+    0) early+=("the conformance file as published passes the carried doctor before a single slot is filled — a project that never opens it is reported clean") ;;
+    1) ;;
+    *) cannot "the carried doctor could not read the conformance file as published (exit $unfilled_rc): $(printf '%s\n' "$UNFILLED" | head -1)" ;;
+  esac
+  # The fields the doctor refused in its schema layer, one name to a line.
+  REFUSED="$(printf '%s\n' "$UNFILLED" | sed -n 's/^FAIL:[[:space:]]*schema | \([^ ]*\) .*$/\1/p')"
+  # What the block states, read the way the doctor reads it: the first fenced
+  # yaml block, a key at the margin or a key indented under one, the value
+  # after the colon with a trailing comment taken off unless the comment holds
+  # a quotation mark, then trimmed and unquoted. One line to a field:
+  #   F <TAB> name <TAB> value      a field; a nested one is named parent.key
+  #   E <TAB> parent <TAB> -        an entry of a list
+  #   X <TAB> - <TAB> the line      a line that is neither
+  STATED="$(tr -d '\000\r' < "$PCONF" | awk '
+    function emit(name, val) {
+      sub(cre, "", val); gsub(/^[ \t]+/, "", val); gsub(/[ \t]+$/, "", val)
+      if (length(val) >= 2 && (val ~ /^".*"$/ || (substr(val, 1, 1) == q && substr(val, length(val), 1) == q)))
+        val = substr(val, 2, length(val) - 2)
+      print "F\t" name "\t" val
+    }
+    BEGIN { q = sprintf("%c", 39); cre = "[ \t]+#[^\"" q "]*$"; f = 0; sec = ""; inent = 0 }
+    /^```yaml/ && !f { f = 1; next }
+    f && /^```/ { exit }
+    !f { next }
+    /^[ \t]*$/ || /^[ \t]*#/ { next }
+    /^[A-Za-z_][A-Za-z0-9_]*:/ {
+      key = $0; sub(/:.*$/, "", key); val = $0; sub(/^[^:]*:/, "", val)
+      sec = key; inent = 0; emit(key, val); next
+    }
+    /^[ \t]*-([ \t]|$)/ { print "E\t" sec "\t-"; inent = 1; next }
+    /^[ \t]+[A-Za-z_][A-Za-z0-9_]*:/ {
+      if (sec == "deviations" && inent) next # a field of an entry: the entry is what is reported
+      key = $0; sub(/^[ \t]+/, "", key); sub(/:.*$/, "", key); val = $0; sub(/^[^:]*:/, "", val)
+      emit(sec "." key, val); next
+    }
+    { print "X\t-\t" $0 }
+  ')" || cannot "the published conformance file could not be read"
+  names=""; entry_seen=""
+  while IFS="$TAB" read -r kind name value; do
+    case "$kind" in
+      F) ;;
+      E) case "$NL$entry_seen$NL" in *"$NL$name$NL"*) continue ;; esac
+         entry_seen="$entry_seen$NL$name"
+         if [[ "$name" == "deviations" ]]; then
+           early+=("the conformance file as published records a deviation — a project that has decided nothing has none, and an example of an entry belongs beneath the block, where the doctor does not read it")
+         else
+           early+=("the conformance file as published holds a list entry under $name — a project that has decided nothing has none to list")
+         fi
+         continue ;;
+      X) early+=("the conformance file as published holds a line in its block that is neither a field nor a list entry, so what it states was not asked about: $value"); continue ;;
+      *) continue ;;
+    esac
+    case "$NL$names$NL" in
+      *"$NL$name$NL"*) early+=("the conformance file as published states $name twice — the doctor reads the first, and the second was not asked about") ;;
+    esac
+    names="$names$NL$name"
+    case "$name" in
+      conformance_schema) continue ;;        # the file's own format, which the doctor holds to the one it speaks
+      bindings.tier2_present)
+        [[ -z "$value" || "${value// /}" == "[]" ]] \
+          || early+=("the conformance file as published lists a Tier 2 file as present ($value) — a project that has decided nothing has none")
+        continue ;;
+      deviations)
+        [[ -z "$value" || "${value// /}" == "[]" ]] \
+          || early+=("the conformance file as published records a deviation ($value) — a project that has decided nothing has none")
+        continue ;;
+    esac
+    [[ -n "$value" ]] || continue            # a key with nothing after it states nothing: it opens a section, or is empty
+    stated=$((stated+1))
+    grep -qxF -- "$name" <<<"$REFUSED" \
+      || early+=("the conformance file as published is not refused for $name, which it gives as '$value' — a value is published where a decision belongs, or the doctor does not read the field")
+  done <<<"$STATED"
+fi
+
 # -- 3. the slots onboarding fills --------------------------------------------
 fill() {                       # $1 = file in the project   $2... = sed expressions
   local f="$P/$1"; shift
@@ -215,6 +340,27 @@ fi
 fill FSE_CONFORMANCE.md \
   "s|^\\(last_rebase: *\\)YYYY-MM-DD|\\1$TODAY|" \
   "s|^\\(last_doctor: *\\)YYYY-MM-DD|\\1$TODAY|"
+# The holding and the four bindings: one value each, as onboarding sets them
+# from what it found. The seed home is a directory the rehearsed project has.
+fill FSE_CONFORMANCE.md \
+  's|^\(holding: *\)"\[[^]]*\]"|\1RehearsalHolding|' \
+  's|^\(  sql_layout: *\)"\[[^]]*\]"|\1A|' \
+  's|^\(  css_prefix: *\)"\[[^]]*\]"|\1"--rh-"|' \
+  's|^\(  cross_module: *\)"\[[^]]*\]"|\1raw-sql|' \
+  's|^\(  reference_seed_home: *\)"\[[^]]*\]"|\1src/|'
+# The state file's version: the release the project pinned, which the doctor
+# holds against the pin.
+if [[ -n "$VERSION" ]]; then
+  fill FSE_STATE.md "s|^\\(- \\*\\*FSE Version:\\*\\* \\)\\[.*\\] *\$|\\1$VERSION|"
+  # The fill is held to its effect. A state template whose version field is no
+  # longer the slot this fills would be left as published; the doctor says
+  # nothing of a field that holds no number; and the rehearsed project would
+  # pass without the two copies of its version ever having been compared.
+  if [[ -f "$P/FSE_STATE.md" ]] && grep -q '^- \*\*FSE Version:\*\*' "$P/FSE_STATE.md" \
+     && ! grep -qxF -- "- **FSE Version:** $VERSION" "$P/FSE_STATE.md"; then
+    cannot "the state file's version field was not filled — what the template publishes there is not the slot this fills"
+  fi
+fi
 fill FSE_STATE.md \
   "s/^| SESSION_01 | \\[YYYY-MM-DD\\] |/| SESSION_01 | $TODAY |/" \
   '/^| SESSION_01 /s/| in progress |/| success |/' \
@@ -346,7 +492,7 @@ has_cr "$C/FSE.md" || cannot "the clone was not converted, so the line-ending ha
 # Every script under tooling/ is read: the carried ones, and the project's own
 # two. The attributes file that travels with the guards is written to cover
 # the whole directory, and a project's own check lives in it.
-findings=()
+findings=( ${early[@]+"${early[@]}"} )
 while IFS= read -r f; do
   [[ -n "$f" ]] || continue
   case "$f" in tooling/*.sh) ;; *) continue ;; esac
@@ -398,5 +544,10 @@ if ((${#findings[@]})); then
 fi
 
 echo "adoption: a project built from $installed template(s) and $carried carried file(s), given one check of its own with its proofs, committed, and cloned with line-ending conversion on"
+if (( asked )); then
+  echo "adoption: before any slot was filled, the carried doctor refused the conformance file as published — each of the $stated value(s) its block states, by the name of its field"
+else
+  echo "adoption: the conformance file was not asked about — this tree publishes no conformance template and carries no doctor"
+fi
 echo "adoption: its roster passes in the clone — session side $(count pass session) gate(s) run and $(count off session) switched off, enforcement side $(count pass ci) run and $(count off ci) switched off"
 exit 0

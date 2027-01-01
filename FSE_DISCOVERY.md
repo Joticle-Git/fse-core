@@ -65,7 +65,7 @@ Items that do not apply to a documentation repository are marked **N/A** explici
 |-----|--------|----------|-------|
 | fse-extensions content status not audited this session | DAOBoard aggregator and .NET extension state is unknown from within fse-core (separate repository) | Low | Scott Michael Wilson |
 | No platform rule requires the gate | The enforcement point's run blocks nothing. fse-core does not meet Universal Standing Order 20, which it publishes | High | Scott Michael Wilson |
-| The enforcement definition has never run | Nothing in 1.14.0 or 1.15.0 has executed on Linux, on macOS, or under bash 3.2 | High | Scott Michael Wilson — it runs when the branch is pushed |
+| The enforcement definition has never run | Nothing in 1.14.0, 1.15.0 or 1.15.1 has executed on Linux, on macOS, or under bash 3.2 | High | Scott Michael Wilson — it runs when the branch is pushed |
 | fse-core publishes a permission template and does not apply it to itself | Sessions in this repository run under whatever each clone's local settings hold | Medium | Scott Michael Wilson |
 
 Close a gap by fixing it and removing the row. Large gaps graduate to `FSE_STATE.md` as priorities.

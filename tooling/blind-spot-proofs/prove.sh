@@ -181,8 +181,8 @@ cat > "$H/FSE_CONFORMANCE.md" <<'EOF'
 conformance_schema: 1
 holding: ProofHolding
 fse_core_pin: v1.4.1
-last_rebase: 2026-01-01
-last_doctor: 2026-01-01
+last_rebase: 2026-08-01
+last_doctor: 2026-08-02
 bindings:
   sql_layout: A
   css_prefix: "--px-"
@@ -264,6 +264,971 @@ catch USO-01 "marker in a file that holds a NUL byte, reported at its line"     
 catch USO-01 "marker in a source file saved as UTF-16, reported at its line"     "$(seen c07_wide.cs:2)"
 holds USO-01 "control: marker on a line holding a byte outside UTF-8, at its line, under any locale" \
   1 "c05_octet.cs:2" "$H" "$DOCTOR" --root "$H" --file "$H/FSE_CONFORMANCE.md" --no-net --quiet
+
+# What the conformance file itself states. Asked of a second holding with
+# nothing in it to find, so that each verdict is the doctor's answer to the
+# one value a case changes. Through 1.15.0 the doctor reported the template of
+# every release from 1.3.0 to 1.13.0 clean as it shipped: each value in it is
+# valid by its form, and nothing asked whether anybody had set it.
+H2="$WORK/holding2"; D2="$WORK/conformance"
+mk "$H2"; mkdir -p "$H2/src/Seeds" "$H2/wwwroot/css" "$H2/docs" "$D2" || fx "doctor/holding2"
+printf 'class A { }\n' > "$H2/src/app.cs"
+printf 'a standing seed\n' > "$H2/src/Seeds/001.txt"
+# One module reading another's tables with a statement of its own, which is
+# what the cross-module binding is a choice about.
+mkdir -p "$H2/src/Billing" "$H2/dist" || fx "doctor/holding2"
+printf 'class Report { string q = "SELECT total FROM Orders.Invoices"; }\n' > "$H2/src/Billing/Report.cs"
+# Build output, tracked: the structural pass leaves it out, and says how much.
+printf 'bundle\n' > "$H2/dist/bundle.js"
+# One stylesheet: a token declared under the holding's prefix, and a literal
+# beside it. Declaring the token exempts the file whole, a form planted above.
+printf ':root {\n  --px-brand: #123456;\n}\n.hero { color: #ff8800; }\n' > "$H2/wwwroot/css/site.css"
+ci "$H2" "a holding with nothing to find"
+d2_good() { cat <<'CONF'
+```yaml
+conformance_schema: 1
+holding: ProofHolding
+fse_core_pin: v1.4.1
+last_rebase: 2026-08-01
+last_doctor: 2026-08-02
+bindings:
+  sql_layout: A
+  css_prefix: "--px-"
+  cross_module: raw-sql
+  reference_seed_home: src/Seeds/
+  tier2_present: []
+deviations: []
+```
+CONF
+}
+# d2_write NAME EXPRESSION... — the file above with the edits given, as NAME
+d2_write() {
+  local name="$1" args=() e; shift
+  for e in "$@"; do args+=(-e "$e"); done
+  d2_good | sed "${args[@]}" > "$D2/$name.md" || fx "doctor/$name"
+  d2_good | cmp -s - "$D2/$name.md" && fx "doctor/$name: the edit changed nothing"
+}
+# d2_entry NAME SUMMARY REASON [DATE] — the file above with one entry in its ledger
+d2_entry() {
+  d2_good | sed '/^deviations: \[\]$/,$d' > "$D2/$1.md" || fx "doctor/$1"
+  printf '%s\n' 'deviations:' '  - id: DEV-001' '    rule: USO-06' "    summary: $2" "    reason: $3" \
+    '    status: accepted' '    scope: "src/**/Example/*.cshtml"' "    date: ${4:-2026-08-01}" '```' >> "$D2/$1.md" || fx "doctor/$1"
+}
+# dx_ask ROOT NAME [TEXT...] — the doctor's verdict on NAME, at ROOT.
+# With TEXT, "fired" means it exited 1 and its findings hold every TEXT. A
+# control satisfied by some other finding has shown nothing about its own.
+dx_ask() {
+  local root="$1" name="$2" out rc t; shift 2
+  out="$("$BASH" "$DOCTOR" --root "$root" --file "$D2/$name.md" --no-net --quiet 2>&1 </dev/null)"; rc=$?
+  if (( rc == 1 )); then
+    for t in "$@"; do
+      grep '^FAIL:' <<<"$out" | grep -qF -- "$t" || { echo "fired-without-saying: $t"; return 0; }
+    done
+  fi
+  verdict "$rc"
+}
+# d2_ask NAME [TEXT...] — the same, in the second holding
+d2_ask() { dx_ask "$H2" "$@"; }
+# dy_ask ROOT NAME [+TEXT | -TEXT | =TEXT | /TEXT]... — the doctor's verdict on
+# NAME, at ROOT. A finding that holds +TEXT has to be there, one that holds -TEXT
+# has to be absent, =TEXT has to be held by one finding and no more, and /TEXT
+# has to be in no line the doctor prints, a warning included, or the verdict says
+# which was not so: an exit read alone cannot tell a scope that was applied from
+# one that was applied to the wrong entry.
+dy_ask() {
+  local root="$1" name="$2" out rc t; shift 2
+  out="$("$BASH" "$DOCTOR" --root "$root" --file "$D2/$name.md" --no-net --quiet 2>&1 </dev/null)"; rc=$?
+  for t in "$@"; do
+    case "$t" in
+      +*) grep '^FAIL:' <<<"$out" | grep -qF -- "${t#+}" || { echo "without-saying: ${t#+}"; return 0; } ;;
+      -*) grep '^FAIL:' <<<"$out" | grep -qF -- "${t#-}" && { echo "while-saying: ${t#-}"; return 0; } ;;
+      =*) [[ "$(grep '^FAIL:' <<<"$out" | grep -cF -- "${t#=}")" == 1 ]] || { echo "not-said-once: ${t#=}"; return 0; } ;;
+      /*) grep -qF -- "${t#/}" <<<"$out" && { echo "while-printing: ${t#/}"; return 0; } ;;
+      *)  fx "doctor/$name: dy_ask was given a text with no sign" ;;
+    esac
+  done
+  verdict "$rc"
+}
+# d2_prefix NAME PREFIX — the file above with its token prefix written as given, character for character
+d2_prefix() {
+  d2_good | while IFS= read -r line; do
+    case "$line" in '  css_prefix: '*) printf '  css_prefix: "%s"\n' "$2" ;; *) printf '%s\n' "$line" ;; esac
+  done > "$D2/$1.md" || fx "doctor/$1"
+  grep -qF -- "css_prefix: \"$2\"" "$D2/$1.md" || fx "doctor/$1: the prefix was not written"
+}
+d2_state() { printf '%s\n' '# State' '' '## Identity' '' "$@" > "$H2/FSE_STATE.md" || fx "doctor/state"; }
+
+d2_good > "$D2/good.md" || fx "doctor/good"
+clean doctor "a conformance file that is filled in, in a holding with nothing to find" "$(d2_ask good)"
+# A clean run says what it read: four tracked files, and one left out.
+clean doctor "a clean run says how many tracked files it read and how many it left out" \
+  "$(out="$("$BASH" "$DOCTOR" --root "$H2" --file "$D2/good.md" --no-net 2>&1 </dev/null)"; rc=$?
+     if (( rc == 0 )) && ! grep -qF -- 'clean — 4 tracked file(s) in the structural pass, 1 under build or vendor paths left out' <<<"$out"; then
+       echo "clean-without-saying-what-it-read"; else verdict "$rc"; fi)"
+
+# The file as 1.13.0 shipped it, and as every release from 1.3.0 had.
+cat > "$D2/shipped.md" <<'SHIPPED' || fx "doctor/shipped"
+```yaml
+# fse-doctor parses this block. Human reads it directly. Universal rules are not duplicated here.
+conformance_schema: 1              # format version of THIS file; lets fse-doctor parse safely as the schema evolves
+holding: ExampleHolding            # holding identifier (local, never a public value)
+fse_core_pin: v1.0.0               # exact fse-core tag fetched during VERIFY
+last_rebase: 2026-01-01            # UTC date this holding last adopted a core version
+last_doctor: 2026-01-01            # UTC date fse-doctor last ran a structural pass
+
+bindings:
+  sql_layout: A                   # A = per-module db/{Module}/ | B = flat db/migrations/ applied ledger
+  css_prefix: "--ex-"             # project CSS custom-property token prefix
+  cross_module: raw-sql           # raw-sql | contracts | both
+  reference_seed_home: src/Database/Seeds/
+  tier2_present: []               # list of Tier 2 files present, e.g. [FSE_POLICE.md, FSE_SCHEMA.md]
+
+deviations:
+  - id: DEV-001
+    rule: USO-06                  # USO id or named core rule this deviation is measured against
+    summary: one-line description of the deviation
+    reason: why the deviation exists and cannot be removed now
+    status: accepted              # accepted | remediation-planned
+    remediate_by:                 # optional UTC date; only meaningful when status is remediation-planned
+    scope: "src/**/Example/*.cshtml"   # optional glob; if present, fse-doctor suppresses matches here
+    date: 2026-01-01
+```
+SHIPPED
+catch doctor "the conformance file as 1.13.0 shipped it, never opened: the holding, the pin, both dates and the example deviation, each named" \
+  "$(d2_ask shipped 'schema | holding is ExampleHolding' 'schema | fse_core_pin is v1.0.0' 'schema | last_rebase is 2026-01-01' 'schema | last_doctor is 2026-01-01' 'summary is the template' 'reason is the template')"
+
+d2_write c-holding 's/^holding: .*/holding: ExampleHolding/'
+catch doctor "a holding left at the example name the template carried through 1.15.0" "$(d2_ask c-holding 'schema | holding is ExampleHolding')"
+d2_write c-holding-slot 's/^holding: .*/holding: "[holding identifier]"/'
+catch doctor "a holding left as the template's slot"                             "$(d2_ask c-holding-slot 'schema | holding is still')"
+
+d2_write c-pin 's/^fse_core_pin: .*/fse_core_pin: v1.0.0/'
+catch doctor "a pin on a release that holds no doctor, the template's default through 1.13.0" "$(d2_ask c-pin 'schema | fse_core_pin is v1.0.0')"
+d2_write c-pin-last 's/^fse_core_pin: .*/fse_core_pin: v1.2.1/'
+catch doctor "a pin on the last release before the first that holds a doctor"    "$(d2_ask c-pin-last 'schema | fse_core_pin is v1.2.1')"
+d2_write k-pin 's/^fse_core_pin: .*/fse_core_pin: v1.3.0/'
+clean doctor "a pin on the first release that holds a doctor"                    "$(d2_ask k-pin)"
+d2_write k-pin-major 's/^fse_core_pin: .*/fse_core_pin: v2.0.0/'
+clean doctor "a pin in a later major, whose minor number is below the floor's"   "$(d2_ask k-pin-major)"
+
+d2_write c-rebase 's/^last_rebase: .*/last_rebase: 2026-01-01/'
+catch doctor "a rebase date earlier than the first release that carried this file" "$(d2_ask c-rebase 'schema | last_rebase is 2026-01-01')"
+d2_write c-doctor 's/^last_doctor: .*/last_doctor: 2026-07-25/'
+catch doctor "a doctor date one day earlier than the first release that carried a doctor" "$(d2_ask c-doctor 'schema | last_doctor is 2026-07-25')"
+d2_write k-dates 's/^last_rebase: .*/last_rebase: 2026-07-26/' 's/^last_doctor: .*/last_doctor: 2026-07-26/'
+clean doctor "both dates on the day that release was cut"                        "$(d2_ask k-dates)"
+
+d2_entry c-summary 'one-line description of the deviation' 'the vendor bundle cannot be rethemed yet'
+catch doctor "a deviation whose summary is the template's example text"          "$(d2_ask c-summary 'summary is the template')"
+d2_entry c-reason 'legacy styles predate the tokens' 'why the deviation exists and cannot be removed now'
+catch doctor "a deviation whose reason is the template's example text"           "$(d2_ask c-reason 'reason is the template')"
+d2_entry k-entry 'legacy styles predate the tokens' 'the vendor bundle cannot be rethemed yet'
+clean doctor "the same entry with a summary and a reason of its own"             "$(d2_ask k-entry)"
+
+d2_write c-layout 's/^  sql_layout: .*/  sql_layout: "[A or B]"/'
+catch doctor "a layout left as the template's slot"                              "$(d2_ask c-layout 'schema | bindings.sql_layout is still')"
+d2_write c-prefix 's/^  css_prefix: .*/  css_prefix: "[--prefix-]"/'
+catch doctor "a token prefix left as the template's slot"                        "$(d2_ask c-prefix 'schema | bindings.css_prefix is still')"
+d2_write c-cross 's/^  cross_module: .*/  cross_module: "[raw-sql, contracts or both]"/'
+catch doctor "a cross-module choice left as the template's slot"                 "$(d2_ask c-cross 'schema | bindings.cross_module is still')"
+d2_write c-seeds 's/^  reference_seed_home: .*/  reference_seed_home: "[directory of the standing seeds]"/'
+# A slot names no directory. It is refused for what it is, once, and the doctor
+# does not go on to warn that a directory of that name is missing.
+catch doctor "a seed home left as the template's slot: refused, and not also reported as a directory that does not exist" \
+  "$(dy_ask "$H2" c-seeds '+schema | bindings.reference_seed_home is still' '/does not exist')"
+
+# The prefix is text. Written as a pattern that matches every line, it used to
+# exempt every stylesheet from the token rule, under a warning and exit 0.
+d2_write c-pattern 's/^  css_prefix: .*/  css_prefix: ".*"/'
+catch doctor "a token prefix written as a pattern that matches every line, over a stylesheet holding a hard-coded colour" "$(d2_ask c-pattern 'USO-08 | wwwroot/css/site.css')"
+# A dot would match the letter that stands where it is, and a bar would offer
+# the real prefix as its other side. Read as text, neither names the token file.
+d2_prefix c-dot '--p.-'
+catch doctor "a token prefix holding a dot, over a token file the dot would match if it were read as a pattern" "$(d2_ask c-dot 'USO-08 | wwwroot/css/site.css')"
+d2_prefix c-bar 'zz|--px-'
+catch doctor "a token prefix holding a bar, over a token file one side of it would match if it were read as a pattern" "$(d2_ask c-bar 'USO-08 | wwwroot/css/site.css')"
+# And every character the pattern language reads, in one prefix. A stylesheet
+# that declares a token under exactly those characters is the token file. Read
+# under any other prefix, the same stylesheet is two findings.
+ODD='--a.b*c+d?e(f)g[h]i{2}j|k^l$m\n-'
+H4="$WORK/holding4"; mk "$H4"; mkdir -p "$H4/src/Seeds" "$H4/wwwroot/css" || fx "doctor/holding4"
+printf 'class A { }\n' > "$H4/src/app.cs"; printf 'a standing seed\n' > "$H4/src/Seeds/001.txt"
+printf '%s\n' ':root {' "  ${ODD}brand: #123456;" '}' '.hero { color: #ff8800; }' > "$H4/wwwroot/css/site.css"
+grep -qF -- "${ODD}brand" "$H4/wwwroot/css/site.css" || fx "doctor/holding4: the token was not written as given"
+ci "$H4" "a holding whose token prefix is made of the characters a pattern reads"
+d2_prefix k-odd "$ODD"
+clean doctor "a token file declared under a prefix made of every character the pattern language reads" "$(dx_ask "$H4" k-odd)"
+catch doctor "the same stylesheet, read under a prefix it does not declare"      "$(dx_ask "$H4" good 'USO-08 | wwwroot/css/site.css')"
+
+# The state file states the version a second time. One field is read.
+d2_state '- **Project:** proof' '- **FSE Version:** 1.0.0'
+catch doctor "a state file whose version field names a release other than the pin" "$(d2_ask good 'claim | FSE_STATE.md states FSE version 1.0.0')"
+d2_state '- **Project:** proof' '- **FSE Version:** 1.4.1'
+clean doctor "a state file whose version field names the pinned release"         "$(d2_ask good)"
+d2_state '- **FSE Version:** v1.4.1 (the tag pinned in FSE_CONFORMANCE.md)'
+clean doctor "the same field written with the tag's own letter and a note after it" "$(d2_ask good)"
+# The field is the line that is one, and not the first line that holds a number.
+d2_state 'Adopted at release 1.0.0, and moved since.' '' '- **FSE Version:** 1.4.1'
+clean doctor "a state file that names an older release in its prose, above a version field that names the pinned one" "$(d2_ask good)"
+d2_state '- **FSE Version:** [the fse-core version this project follows]'
+blind doctor "a state file whose version field is still a slot and holds no number" "$(d2_ask good)"
+d2_state '- **FSE Version:** 1.4.1' '' 'This project follows FSE 1.0.0.'
+blind doctor "a stale version in the state file, written anywhere but its version field" "$(d2_ask good)"
+d2_state '- **FSE Version:** 1.0.0, moving to 1.4.1'
+blind doctor "a stale version beside the pinned one, in the same field"          "$(d2_ask good)"
+d2_state '- **FSE Version:** 1.4.1' '- **FSE Version:** 1.0.0'
+blind doctor "a second version field below the first, naming another release"    "$(d2_ask good)"
+d2_state '- **FSE Version:** 1.0.0'; mv "$H2/FSE_STATE.md" "$H2/docs/FSE_STATE.md" || fx "doctor/state elsewhere"
+blind doctor "a state file that is not at the root, naming another release"      "$(d2_ask good)"
+
+# Values that were typed, or might have been. Each is valid, and none can be
+# told from a decision.
+d2_write b-pin 's/^fse_core_pin: .*/fse_core_pin: v9.9.9/'
+blind doctor "a pin on a release that does not exist, when the network is not asked" "$(d2_ask b-pin)"
+d2_write b-date 's/^last_doctor: .*/last_doctor: 2099-01-01/'
+blind doctor "a date on or after the floor that is not the day it happened, one that has not come included" "$(d2_ask b-date)"
+d2_write b-holding 's/^holding: .*/holding: exampleholding/'
+blind doctor "the example holding name in another spelling"                      "$(d2_ask b-holding)"
+d2_entry b-entry 'One-line description of the deviation.' 'Why the deviation exists and cannot be removed now.'
+blind doctor "the example deviation with each of its two instructions changed by a letter" "$(d2_ask b-entry)"
+d2_entry b-entry-date 'legacy styles predate the tokens' 'the vendor bundle cannot be rethemed yet' 2026-01-01
+blind doctor "an entry with a summary and a reason of its own, under the date the example carried" "$(d2_ask b-entry-date)"
+d2_write b-binding 's|^  reference_seed_home: .*|  reference_seed_home: src/Database/Seeds/|'
+blind doctor "a binding left at an example an earlier release shipped, here the seed home, in a project with no such directory" "$(d2_ask b-binding)"
+# The token prefix left at the example. Where the project's token file declares
+# another prefix, that file is no longer taken for the token file and its own
+# literals are found: a wrong prefix is loud. Where there is no stylesheet,
+# nothing reads the prefix and nothing is said.
+d2_write b-prefix 's|^  css_prefix: .*|  css_prefix: "--ex-"|'
+catch doctor "the token prefix left at the example an earlier release shipped, in a project whose token file declares another" "$(d2_ask b-prefix 'USO-08 | wwwroot/css/site.css')"
+H3="$WORK/holding3"; mk "$H3"; mkdir -p "$H3/src/Seeds" || fx "doctor/holding3"
+printf 'class A { }\n' > "$H3/src/app.cs"; printf 'a standing seed\n' > "$H3/src/Seeds/001.txt"
+ci "$H3" "a holding with no stylesheet"
+blind doctor "the same prefix in a project with no stylesheet for it to be wrong about" "$(dx_ask "$H3" b-prefix)"
+# A binding held to its form and to nothing else. The tree reads another
+# module's tables with a statement of its own, and says it does not.
+d2_write b-cross 's|^  cross_module: .*|  cross_module: contracts|'
+blind doctor "a tree that reads another module's tables with raw SQL, under a binding that says contracts" "$(d2_ask b-cross)"
+
+# A subject the structural pass did not read. Each of these holds a file with
+# a marker in it, and through 1.15.0 each was reported clean.
+# d_at ROOT TEXT — the doctor's verdict at ROOT. A refusal counts when it says
+# TEXT: the doctor also refuses a file it cannot find, and that is not this.
+d_at() {
+  local out rc
+  out="$("$BASH" "$DOCTOR" --root "$1" --file "$1/FSE_CONFORMANCE.md" --no-net --quiet 2>&1 </dev/null)"; rc=$?
+  if (( rc == 2 )) && ! grep -qF -- "$2" <<<"$out"; then echo "refused-without-saying: $2"; return 0; fi
+  verdict "$rc"
+}
+d_plant() { mkdir -p "$1" && d2_good > "$1/FSE_CONFORMANCE.md" && printf 'class A { // %s: never read\n}\n' "$MARK" > "$1/unread.cs" || fx "doctor/$1"; }
+# Wherever this system keeps its temporary files, nothing above the fixture is
+# to be taken for its repository: git is told to look no higher, and asked.
+d_plant "$WORK/norepo-holding"
+( export GIT_CEILING_DIRECTORIES="$WORK"; cd "$WORK/norepo-holding" && git rev-parse --is-inside-work-tree >/dev/null 2>&1 ) \
+  && fx "doctor/norepo-holding: git finds a repository there"
+refuses doctor "a root that is not inside a git repository"                      "$(export GIT_CEILING_DIRECTORIES="$WORK"; d_at "$WORK/norepo-holding" 'is not inside a git repository')"
+mk "$WORK/untracked-holding"; d_plant "$WORK/untracked-holding"
+refuses doctor "a repository that tracks nothing"                                "$(d_at "$WORK/untracked-holding" 'git tracks no file')"
+mk "$WORK/vendored-holding"; d_plant "$WORK/vendored-holding/dist"
+( cd "$WORK/vendored-holding" && git add dist/unread.cs >/dev/null 2>&1 && git commit -q -m "a build directory, tracked" >/dev/null 2>&1 ) || fx "doctor/vendored-holding"
+cp "$WORK/vendored-holding/dist/FSE_CONFORMANCE.md" "$WORK/vendored-holding/FSE_CONFORMANCE.md" || fx "doctor/vendored-holding"
+refuses doctor "a repository whose every tracked file is under a build or vendor path" "$(d_at "$WORK/vendored-holding" 'is under a build or vendor path')"
+
+# The ledger, and how an entry of it is read. A fifth holding: two stylesheets,
+# each holding a hard-coded colour and declaring no token, so each is a finding
+# of the token rule until an entry scopes it.
+H5="$WORK/holding5"; mk "$H5"; mkdir -p "$H5/src/Seeds" "$H5/src/ui" "$H5/wwwroot/css/legacy" || fx "doctor/holding5"
+printf 'class A { }\n' > "$H5/src/app.cs"; printf 'a standing seed\n' > "$H5/src/Seeds/001.txt"
+printf '.hero { color: #ff8800; }\n' > "$H5/src/ui/site.css"
+printf '.old { color: #112233; }\n' > "$H5/wwwroot/css/legacy/old.css"
+ci "$H5" "a holding with two stylesheets, each a finding"
+# d5_ledger NAME LINE... — the filled-in file with the lines given in place of its empty ledger
+d5_ledger() {
+  local name="$1"; shift
+  d2_good | sed '/^deviations: \[\]$/,$d' > "$D2/$name.md" || fx "doctor/$name"
+  printf '%s\n' "$@" '```' >> "$D2/$name.md" || fx "doctor/$name"
+  grep -q '^deviations' "$D2/$name.md" || fx "doctor/$name: no ledger was written"
+}
+d5_ask() { dy_ask "$H5" "$@"; }
+IN_SRC='USO-08 | src/ui/site.css'; IN_LEGACY='USO-08 | wwwroot/css/legacy/old.css'
+# One entry, as the template shows one: it accepts the legacy folder against the token rule.
+LEGACY=( '  - id: DEV-001' '    rule: USO-08' '    summary: the legacy stylesheet is kept until the redesign'
+         '    reason: the redesign replaces it' '    status: accepted' '    scope: "wwwroot/css/legacy/**"' '    date: 2026-08-14' )
+
+d5_ledger l-none 'deviations: []'
+catch doctor "two stylesheets that hold a hard-coded colour, and no deviation recorded: each is a finding" \
+  "$(d5_ask l-none "+$IN_SRC" "+$IN_LEGACY")"
+d5_ledger l-one 'deviations:' "${LEGACY[@]}"
+catch doctor "one entry that accepts one folder: the stylesheet outside it is a finding, and the one inside it is not" \
+  "$(d5_ask l-one "+$IN_SRC" "-$IN_LEGACY")"
+
+# Through 1.15.0 an entry opened only at a line beginning with a list mark and
+# the word id, and every field line went to whichever entry was open. A second
+# entry written with its rule first was never opened: its scope replaced the
+# first entry's, the finding nobody had accepted was suppressed, and the one
+# that had been accepted was reported.
+d5_ledger l-second 'deviations:' "${LEGACY[@]}" \
+  '  - rule: USO-01' '    id: DEV-002' '    summary: stubs in the importer' '    reason: the importer is being replaced' \
+  '    status: accepted' '    scope: "src/**"' '    date: 2026-08-15'
+catch doctor "a second entry written with its rule first, scoped to the source tree for another rule: its scope is not given to the entry before it" \
+  "$(d5_ask l-second "+$IN_SRC" "-$IN_LEGACY" '-ledger |')"
+d5_ledger l-only 'deviations:' '  - rule: USO-08' '    id: DEV-001' '    summary: every stylesheet is kept until the redesign' \
+  '    reason: the redesign replaces them' '    status: accepted' '    scope: "**"' '    date: 2026-08-14'
+clean doctor "an only entry written with its rule first and its id beneath: it is read, and it scopes what it names" "$(d5_ask l-only)"
+d5_ledger l-lone 'deviations:' '  -' '    id: DEV-001' '    rule: USO-08' '    summary: every stylesheet is kept until the redesign' \
+  '    reason: the redesign replaces them' '    status: accepted' '    scope: "**"' '    date: 2026-08-14'
+clean doctor "an entry opened by a list mark alone on its line, its fields beneath" "$(d5_ask l-lone)"
+d5_ledger l-margin 'deviations:' '- id: DEV-001' '  rule: USO-08' '  summary: the legacy stylesheet is kept until the redesign' \
+  '  reason: the redesign replaces it' '  status: accepted' '  scope: "wwwroot/css/legacy/**"' '  date: 2026-08-14' \
+  '- id: DEV-002' '  rule: USO-08' '  summary: the product page is restyled with it' '  reason: one redesign covers both' \
+  '  status: accepted' '  scope: "src/ui/**"' '  date: 2026-08-15'
+clean doctor "two entries whose list marks stand at the margin of the block, each scoping one stylesheet" "$(d5_ask l-margin)"
+
+d5_ledger l-noid 'deviations:' '  - rule: USO-08' '    summary: every stylesheet is kept until the redesign' \
+  '    reason: the redesign replaces them' '    status: accepted' '    scope: "**"' '    date: 2026-08-14'
+catch doctor "an entry that states no id: it is a finding, and its scope covers nothing" \
+  "$(d5_ask l-noid '+ledger | an entry of the ledger states no id' "+$IN_SRC" "+$IN_LEGACY")"
+d5_ledger l-emptyid 'deviations:' '  - id:' '    rule: USO-08' '    summary: every stylesheet is kept until the redesign' \
+  '    reason: the redesign replaces them' '    status: accepted' '    scope: "**"' '    date: 2026-08-14'
+catch doctor "an entry whose id key has nothing after it" \
+  "$(d5_ask l-emptyid '+ledger | an entry of the ledger states no id' "+$IN_SRC")"
+# Nothing of an entry that was not read is carried into the one after it.
+d5_ledger l-noid-then 'deviations:' '  - rule: USO-08' '    summary: every stylesheet is kept until the redesign' \
+  '    reason: the redesign replaces them' '    status: accepted' '    scope: "**"' '    date: 2026-08-14' "${LEGACY[@]}"
+catch doctor "an entry that states no id and is scoped to every path, then an entry with one: the second is read as it is written" \
+  "$(d5_ask l-noid-then '=ledger | an entry of the ledger states no id' "+$IN_SRC" "-$IN_LEGACY" '-is written twice')"
+d5_ledger l-nomark 'deviations:' '  id: DEV-001' '  rule: USO-08' '  summary: every stylesheet is kept until the redesign' \
+  '  reason: the redesign replaces them' '  status: accepted' '  scope: "**"' '  date: 2026-08-14'
+catch doctor "the fields of an entry written with no list mark before them: said once, for the first of them, and nothing is suppressed" \
+  "$(d5_ask l-nomark '=is written in the ledger with no entry open' '+ledger | id is written in the ledger' "+$IN_SRC" "+$IN_LEGACY")"
+# What was written before an entry opened is not carried into the entry that
+# opens after it.
+d5_ledger l-stray 'deviations:' '  rule: USO-08' '  scope: "**"' '  - id: DEV-001' '    rule: USO-08' \
+  '    summary: the legacy stylesheet is kept until the redesign' '    reason: the redesign replaces it' '    status: accepted' '    date: 2026-08-14'
+catch doctor "a rule and a scope of every path written before the first list mark, then an entry that states no scope: the entry does not take them" \
+  "$(d5_ask l-stray '=is written in the ledger with no entry open' "+$IN_SRC" "+$IN_LEGACY" '-is written twice')"
+d5_ledger l-inline 'deviations: [{id: DEV-001, rule: USO-08, scope: "**"}]'
+catch doctor "a ledger written on the deviations line itself, in brackets" \
+  "$(d5_ask l-inline '+ledger | deviations is given on its own line' "+$IN_SRC")"
+
+# What is inside a field of an entry is not that entry's field. Through 1.15.0
+# a list inside an entry, whose item carried a scope of every path, widened the
+# entry to every path, and the run ended clean.
+d5_ledger l-nested 'deviations:' "${LEGACY[@]}" '    history:' '      - status: proposed' '        scope: "**"' '        date: 2026-08-01'
+catch doctor "a list inside an entry whose item carries a scope of every path: the entry keeps its own scope" \
+  "$(d5_ask l-nested "+$IN_SRC" "-$IN_LEGACY" '-ledger |')"
+# The same list in an entry that states no scope of its own. Nothing inside a
+# field is the entry's, so the entry scopes nothing.
+d5_ledger l-nested-only 'deviations:' '  - id: DEV-001' '    rule: USO-08' '    summary: the legacy stylesheet is kept until the redesign' \
+  '    reason: the redesign replaces it' '    status: accepted' '    date: 2026-08-14' \
+  '    history:' '      - status: proposed' '        scope: "**"' '        date: 2026-08-01'
+catch doctor "the same list in an entry with no scope of its own: the item's scope is not the entry's, and nothing is suppressed" \
+  "$(d5_ask l-nested-only "+$IN_SRC" "+$IN_LEGACY" '-ledger |')"
+# Not a list this time: a field of the entry that holds fields of its own, one
+# of them named scope. Through 1.15.0 it was the entry's scope, and the run
+# ended clean.
+d5_ledger l-nested-map 'deviations:' '  - id: DEV-001' '    rule: USO-08' '    summary: the legacy stylesheet is kept until the redesign' \
+  '    reason: the redesign replaces it' '    status: accepted' '    date: 2026-08-14' '    review:' '      scope: "**"'
+catch doctor "a field of an entry that holds a scope of every path among fields of its own: it is not the entry's scope" \
+  "$(d5_ask l-nested-map "+$IN_SRC" "+$IN_LEGACY" '-ledger |')"
+# A comment is not content. One standing deeper than the fields, before the
+# first of them, does not move the column the entry's fields are read at.
+d5_ledger l-comment 'deviations:' '  -' '        # accepted at the design review' '    id: DEV-001' '    rule: USO-08' \
+  '    summary: the legacy stylesheet is kept until the redesign' '    reason: the redesign replaces it' '    status: accepted' '    date: 2026-08-14' \
+  '    review:' '      scope: "**"'
+catch doctor "the same entry opened by a list mark alone, with a comment standing deeper than its fields before the first of them" \
+  "$(d5_ask l-comment "+$IN_SRC" "+$IN_LEGACY" '-ledger |')"
+# The fields of an entry stand at one column. Written deeper than the id they
+# are not fields of the entry, and each is reported missing.
+d5_ledger l-deeper 'deviations:' '  - id: DEV-001' '      rule: USO-08' '      summary: every stylesheet is kept until the redesign' \
+  '      reason: the redesign replaces them' '      status: accepted' '      scope: "**"' '      date: 2026-08-14'
+catch doctor "the fields of an entry written deeper than its id: none is read, and the entry is reported without them" \
+  "$(d5_ask l-deeper '+deviation DEV-001 | rule is missing' "+$IN_SRC" "+$IN_LEGACY")"
+d5_ledger l-globs 'deviations:' '  - id: DEV-001' '    rule: USO-08' '    summary: every stylesheet is kept until the redesign' \
+  '    reason: the redesign replaces them' '    status: accepted' '    scope:' '      - "wwwroot/css/legacy/**"' '      - "src/ui/**"' '    date: 2026-08-14'
+catch doctor "a scope written as a list of globs scopes nothing: both findings it was meant to cover are reported" \
+  "$(d5_ask l-globs "+$IN_SRC" "+$IN_LEGACY" '-ledger |')"
+
+# A field written twice. One of the two is read, and through 1.15.0 nothing was
+# said: in an entry the last was read, so a second scope line widened the first.
+d5_ledger l-scopes 'deviations:' "${LEGACY[@]}" '    scope: "**"'
+catch doctor "a scope written twice in one entry, the second naming every path: it is a finding, and the first is the one applied" \
+  "$(d5_ask l-scopes '+scope is written twice in one entry' "+$IN_SRC" "-$IN_LEGACY")"
+d2_good | sed 's/^fse_core_pin: v1\.4\.1$/&\
+fse_core_pin: v1.0.0/' > "$D2/c-twice.md" || fx "doctor/c-twice"
+[[ "$(grep -c '^fse_core_pin:' "$D2/c-twice.md")" == 2 ]] || fx "doctor/c-twice: the second pin was not written"
+catch doctor "a key written twice at the margin of the block, here the pin, the second on a release that holds no doctor: it is a finding, and the first is the one read" \
+  "$(dy_ask "$H2" c-twice '+schema | the block states fse_core_pin twice' '-schema | fse_core_pin is v1.0.0')"
+d2_good | sed 's/^  css_prefix: .*$/&\
+  css_prefix: ".*"/' > "$D2/c-twice-binding.md" || fx "doctor/c-twice-binding"
+[[ "$(grep -c '^  css_prefix:' "$D2/c-twice-binding.md")" == 2 ]] || fx "doctor/c-twice-binding: the second prefix was not written"
+catch doctor "a binding written twice, the second a pattern that matches every line: it is a finding, and the first is the one read" \
+  "$(dy_ask "$H2" c-twice-binding '+schema | the bindings state css_prefix twice' '-USO-08 | wwwroot/css/site.css')"
+
+# No deviation recorded, each way a file may say so.
+d2_write k-ledger-bare 's/^deviations: \[\]$/deviations:/'
+clean doctor "a deviations key with nothing after it and nothing beneath it"   "$(d2_ask k-ledger-bare)"
+d2_write k-ledger-null 's/^deviations: \[\]$/deviations: null/'
+clean doctor "a deviations key that says null"                                 "$(d2_ask k-ledger-null)"
+d2_write k-ledger-tilde 's/^deviations: \[\]$/deviations: ~/'
+clean doctor "a deviations key that says nothing with a tilde"                 "$(d2_ask k-ledger-tilde)"
+d2_write k-ledger-null-cap 's/^deviations: \[\]$/deviations: Null/'
+clean doctor "a deviations key that says null with a capital"                  "$(d2_ask k-ledger-null-cap)"
+d2_write k-ledger-null-caps 's/^deviations: \[\]$/deviations: NULL/'
+clean doctor "a deviations key that says null in capitals"                     "$(d2_ask k-ledger-null-caps)"
+d2_write k-ledger-spaced 's/^deviations: \[\]$/deviations: [ ]/'
+clean doctor "an empty ledger written with a space inside its brackets"        "$(d2_ask k-ledger-spaced)"
+# A word that means nothing in some other notation is not one of those.
+d2_write c-ledger-word 's/^deviations: \[\]$/deviations: none/'
+catch doctor "a deviations key followed by a word YAML does not read as no value" \
+  "$(d2_ask c-ledger-word 'ledger | deviations is given on its own line')"
+d2_write c-ledger-braces 's/^deviations: \[\]$/deviations: {}/'
+catch doctor "a deviations key followed by an empty pair of braces, which is not a list" \
+  "$(d2_ask c-ledger-braces 'ledger | deviations is given on its own line')"
+# Saved with a carriage return at the end of every line, as an editor on one
+# system leaves a file: the list mark alone on its line is still a list mark.
+d5_ledger l-returns 'deviations:' '  -' '    id: DEV-001' '    rule: USO-08' '    summary: every stylesheet is kept until the redesign' \
+  '    reason: the redesign replaces them' '    status: accepted' '    scope: "**"' '    date: 2026-08-14'
+awk '{ printf "%s\r\n", $0 }' "$D2/l-returns.md" > "$D2/l-returns.tmp" && mv "$D2/l-returns.tmp" "$D2/l-returns.md" || fx "doctor/l-returns"
+[[ "$(tr -cd '\r' < "$D2/l-returns.md" | wc -c | tr -d ' ')" == "$(wc -l < "$D2/l-returns.md" | tr -d ' ')" ]] || fx "doctor/l-returns: the carriage returns were not written"
+clean doctor "a conformance file saved with a carriage return on every line, its one entry opened by a list mark alone" "$(d5_ask l-returns)"
+# awk, sed and grep as Git for Windows ships them take the carriage return off
+# a line they read. On that system the reader never sees one, and the proof
+# above passes whether or not the reader removes it. Here each of the three is
+# made to leave it, as each does on Linux and on macOS, where this changes
+# nothing. A tool that cannot be made to is a proof that cannot be run.
+CRBIN="$WORK/crbin"; mkdir -p "$CRBIN" || fx "doctor/crbin"
+cr_kept() { [[ "$(printf 'a\r\n' | "$@" | od -An -c | tr -d ' \n')" == 'a\r\n' ]]; }
+cr_shim() {   # TOOL OPTION USE... — USE prints its input; OPTION makes TOOL leave a carriage return where it is
+  local tool="$1" opt="$2"; shift 2
+  cr_kept "$@" && return 0
+  printf '%s\n' '#!/usr/bin/env bash' "exec \"$(command -v "$tool")\" $opt \"\$@\"" > "$CRBIN/$tool" && chmod +x "$CRBIN/$tool" || fx "doctor/crbin"
+  ( PATH="$CRBIN:$PATH"; cr_kept "$@" ) || fx "doctor/crbin: $tool could not be made to leave a carriage return in place"
+}
+cr_shim awk '-v BINMODE=3' awk '{ print }'
+cr_shim sed '-b' sed -n p
+cr_shim grep '-U' grep a
+clean doctor "the same file read where awk, sed and grep leave the carriage returns in place, as they do on Linux and on macOS" "$(PATH="$CRBIN:$PATH" d5_ask l-returns)"
+d2_good | sed "s/^deviations: \\[\\]\$/deviations: []   # we haven't any/" > "$D2/k-ledger-note.md" || fx "doctor/k-ledger-note"
+grep -qF -- "# we haven't any" "$D2/k-ledger-note.md" || fx "doctor/k-ledger-note: the comment was not written"
+clean doctor "an empty ledger followed by a comment that holds an apostrophe"  "$(d2_ask k-ledger-note)"
+
+# The fields of an entry stand at one column, and a line that stands short of
+# them is nobody's. As first built in this release it was read as the entry's.
+# An entry whose id is written further right than its other fields then has
+# every other line short of its first, and so is a line written inside one of
+# them: a scope of every path, inside a field the doctor does not know, was
+# taken for the entry's own and the run ended clean. The doctor of 1.15.0
+# reports both findings on that file, because it never opened the entry.
+NOSCOPE=( '  - id: DEV-001' '    rule: USO-08' '    summary: the legacy stylesheet is kept until the redesign'
+          '    reason: the redesign replaces it' '    status: accepted' '    date: 2026-08-14' )
+SRC2=( '  - id: DEV-002' '    rule: USO-08' '    summary: the product page is restyled with it' '    reason: one redesign covers both'
+       '    status: accepted' '    scope: "src/ui/**"' '    date: 2026-08-15' )
+SHORT="a line stands short of the column this entry's fields are written at"
+TABBED='a line of the ledger is indented with a tab'
+STRAY='is written in the ledger with no entry open'
+d5_ledger l-wide 'deviations:' '  -       id: DEV-001' "${NOSCOPE[@]:1}" '    owner:' '      scope: "**"'
+catch doctor "an entry whose id stands further right than its other fields, with a scope of every path inside one of them: the entry ends at the first line short of its id, and nothing is suppressed" \
+  "$(d5_ask l-wide "=ledger | deviation DEV-001 | $SHORT" "+$IN_SRC" "+$IN_LEGACY")"
+d5_ledger l-short 'deviations:' "${NOSCOPE[@]}" '   scope: "**"'
+catch doctor "a scope written one column short of its entry's fields: it is a finding, said once and as nothing else, and it scopes nothing" \
+  "$(d5_ask l-short "=$SHORT" "-$STRAY" "+$IN_SRC" "+$IN_LEGACY")"
+# The line ends the entry. What stands beneath it, back at the column of the
+# fields, is not read into the entry it was written under.
+d5_ledger l-short-then 'deviations:' "${NOSCOPE[@]}" '  owner: design-systems' '    scope: "**"'
+catch doctor "a line short of an entry's fields, and beneath it a scope of every path at their column: the entry had ended, and the scope is nobody's" \
+  "$(d5_ask l-short-then "=$SHORT" "=ledger | scope $STRAY" "+$IN_SRC" "+$IN_LEGACY")"
+d5_ledger l-short-next 'deviations:' "${NOSCOPE[@]}" '   scope: "**"' "${SRC2[@]}"
+catch doctor "the entry after one that a short line ended: it is read as it is written, and its scope applies" \
+  "$(d5_ask l-short-next "=$SHORT" "-$STRAY" "-$IN_SRC" "+$IN_LEGACY")"
+d5_ledger l-short-each 'deviations:' "${NOSCOPE[@]}" '   scope: "**"' "${SRC2[@]}" '   remediate_by: 2027-01-31'
+catch doctor "a short line in each of two entries: each is said, under its own entry" \
+  "$(d5_ask l-short-each "=deviation DEV-001 | $SHORT" "=deviation DEV-002 | $SHORT")"
+# Neither a comment nor an empty line is a line of the entry, wherever it stands.
+d5_ledger l-short-comment 'deviations:' '  - id: DEV-001' '    rule: USO-08' '  # kept until the redesign' '' \
+  '    summary: the legacy stylesheet is kept until the redesign' '    reason: the redesign replaces it' '    status: accepted' \
+  '    scope: "wwwroot/css/legacy/**"' '    date: 2026-08-14' "${SRC2[@]}"
+clean doctor "a comment that stands short of its entry's fields, and an empty line after it: neither ends the entry" "$(d5_ask l-short-comment)"
+
+# A line is placed by counting the characters of its indentation, and a tab is
+# one character that an editor shows as several. Four of them put a line, for
+# the reader, at the column of fields indented with four spaces, and for the
+# eye inside the field above. A list mark followed by a tab was not taken for
+# one, and the fields beneath it went to the entry before.
+TAB="$(printf '\t')"
+d5_ledger l-tabs 'deviations:' "${NOSCOPE[@]}" '    owner:' "${TAB}${TAB}${TAB}${TAB}scope: \"**\""
+grep -q "^${TAB}${TAB}${TAB}${TAB}scope" "$D2/l-tabs.md" || fx "doctor/l-tabs: the tabs were not written"
+catch doctor "a scope of every path indented with tabs, so that it reads as part of the field above it: the line cannot be placed, and nothing is suppressed" \
+  "$(d5_ask l-tabs "=$TABBED" "+$IN_SRC" "+$IN_LEGACY")"
+d5_ledger l-tab-mark 'deviations:' "${NOSCOPE[@]}" "  -${TAB}id: DEV-002" '    scope: "**"'
+catch doctor "a list mark followed by a tab, and beneath it a scope of every path: the fields are not given to the entry before" \
+  "$(d5_ask l-tab-mark "=$TABBED" "-$SHORT" "+$IN_SRC" "+$IN_LEGACY" '-is written twice')"
+d5_ledger l-tab-then 'deviations:' "${NOSCOPE[@]}" "${TAB}owner: design-systems" '    scope: "**"'
+catch doctor "a line indented with a tab, and beneath it a scope of every path at the column of the entry's fields: the entry had ended" \
+  "$(d5_ask l-tab-then "=$TABBED" "=ledger | scope $STRAY" "+$IN_SRC" "+$IN_LEGACY")"
+d5_ledger l-tab-twice 'deviations:' "${NOSCOPE[@]}" "${TAB}owner: design-systems" "${SRC2[@]}" "${TAB}owner: platform"
+catch doctor "two lines indented with a tab, in two entries: said once for the ledger, and the second entry keeps what it had stated" \
+  "$(d5_ask l-tab-twice "=$TABBED" "-$IN_SRC" "+$IN_LEGACY")"
+d5_ledger l-tab-comment 'deviations:' "${LEGACY[@]}" "${TAB}# kept until the redesign" "${SRC2[@]}"
+clean doctor "a comment indented with a tab, in a ledger written with spaces" "$(d5_ask l-tab-comment)"
+
+# A block ends at the next key at the margin, however that key is written.
+# Through 1.15.0 only a key in lower-case letters and underscores ended one,
+# and a line beneath any other was read as part of the block above it: a line
+# named scope, beneath a key written with a capital after the ledger, was
+# given to the ledger's last entry, in a file a YAML reader accepts.
+d5_ledger l-key-capital 'deviations:' "${NOSCOPE[@]}" 'Owner:' '  scope: "**"'
+catch doctor "a key at the margin written with a capital, after a ledger whose one entry states no scope, holding a line named scope: it is not the entry's" \
+  "$(d5_ask l-key-capital "+$IN_SRC" "+$IN_LEGACY" '-ledger |')"
+d5_ledger l-key-spaced 'deviations:' "${NOSCOPE[@]}" 'review notes: none'
+catch doctor "a key at the margin written with a space in it, after the ledger: it ends the ledger, and is not a line of the entry above" \
+  "$(d5_ask l-key-spaced "+$IN_SRC" "+$IN_LEGACY" '-ledger |')"
+d5_ledger l-margin-text 'deviations:' "${NOSCOPE[@]}" 'see the design review' "${SRC2[@]}"
+catch doctor "text at the margin that is no key, between two entries: it does not end the ledger, it is a line that stands short, and the entry after it is read" \
+  "$(d5_ask l-margin-text "=$SHORT" "-$IN_SRC" "+$IN_LEGACY")"
+d2_good | sed -e '/^  css_prefix: /d' -e 's/^deviations: \[\]$/Extras:\
+  css_prefix: "--px-"\
+&/' > "$D2/c-binding-elsewhere.md" || fx "doctor/c-binding-elsewhere"
+[[ "$(grep -c 'css_prefix' "$D2/c-binding-elsewhere.md")" == 1 ]] && grep -q '^Extras:$' "$D2/c-binding-elsewhere.md" \
+  || fx "doctor/c-binding-elsewhere: the file was not written as meant"
+catch doctor "a binding written beneath another key at the margin, one with a capital, and nowhere among the bindings: it is missing" \
+  "$(d2_ask c-binding-elsewhere 'schema | bindings.css_prefix is missing')"
+d2_good | sed 's/^deviations: \[\]$/Extras:\
+  css_prefix: ".*"\
+&/' > "$D2/k-binding-elsewhere.md" || fx "doctor/k-binding-elsewhere"
+[[ "$(grep -c 'css_prefix' "$D2/k-binding-elsewhere.md")" == 2 ]] || fx "doctor/k-binding-elsewhere: the second line was not written"
+clean doctor "a line named for a binding beneath another key at the margin, in a file whose bindings state that binding once: it is not a second statement of it" \
+  "$(d2_ask k-binding-elsewhere)"
+
+# The line says there is none, and a ledger stands beneath it. They are the
+# brackets the template publishes, left where a first entry was written.
+d5_ledger l-brackets 'deviations: []' "${LEGACY[@]}"
+catch doctor "the empty brackets left on the deviations line above a first entry: a finding, and the entry is still read" \
+  "$(d5_ask l-brackets '=ledger | deviations says [] on its own line' "+$IN_SRC" "-$IN_LEGACY")"
+d5_ledger l-tilde 'deviations: ~' "${LEGACY[@]}"
+catch doctor "a tilde on the deviations line above an entry" \
+  "$(d5_ask l-tilde '=ledger | deviations says ~ on its own line' "+$IN_SRC" "-$IN_LEGACY")"
+d2_good | sed 's/^deviations: \[\]$/&\
+  # none yet/' > "$D2/k-ledger-commented.md" || fx "doctor/k-ledger-commented"
+grep -qF -- '  # none yet' "$D2/k-ledger-commented.md" || fx "doctor/k-ledger-commented: the comment was not written"
+clean doctor "the empty brackets on the deviations line with a comment beneath them and nothing else" "$(d2_ask k-ledger-commented)"
+
+# A value ends where YAML ends it. Through 1.15.0 a comment was taken off only
+# where no quotation mark stood after its sign, so a comment that held one
+# stayed in the value: the example holding followed by one was not the
+# example, and neither was the example's own text in an entry.
+d2_write c-holding-comment 's/^holding: .*/holding: ExampleHolding   # the "example" name/'
+catch doctor "the example holding followed by a comment that holds a quotation mark: it is still the example" \
+  "$(d2_ask c-holding-comment 'schema | holding is ExampleHolding')"
+d2_entry c-entry-comment 'one-line description of the deviation   # "to be written"' 'why the deviation exists and cannot be removed now   # "to be written"'
+catch doctor "an entry that carries the example's summary and reason, each followed by a comment that holds a quotation mark" \
+  "$(d2_ask c-entry-comment "summary is the template's example text" "reason is the template's example text")"
+# And a correct file was misread. A date or a status followed by such a
+# comment was refused. A rule or a scope followed by one was read with the
+# comment in it and matched nothing: the scope was dropped, and nothing said.
+d5_ledger l-comments 'deviations:' '  - id: DEV-001   # the "first"' '    rule: USO-08   # the "token" rule' \
+  '    summary: the legacy stylesheet is kept until the redesign' '    reason: the redesign replaces it' \
+  '    status: accepted   # was "remediation-planned"' '    scope: "wwwroot/css/legacy/**"   # the "old" folder' \
+  '    date: 2026-08-14   # the day it was "accepted"' \
+  '  - id: DEV-002' '    rule: USO-08' '    summary: the product page is restyled with it' '    reason: one redesign covers both' \
+  '    status: accepted' "    scope: src/ui/**   # it's the \"new\" one" '    date: 2026-08-15'
+clean doctor "an id, a rule, a status, a scope and a date each followed by a comment that holds a quotation mark: each is read without it" "$(d5_ask l-comments)"
+# Where a value ends inside quotation marks. A comment sign inside them is
+# part of the value, and so is a doubled single mark.
+d5_ledger l-quoted 'deviations:' '  - id: DEV-001' '    rule: USO-08' \
+  '    summary: "one-line description of the deviation # no longer"' \
+  "    reason: 'why the deviation exists and cannot be removed now # it''s no longer true'" \
+  '    status: accepted' '    scope: "**"' '    date: 2026-08-14'
+clean doctor "a double-quoted summary and a single-quoted reason, each of which would be the example's text if it ended at the comment sign inside it, the reason holding a doubled mark beyond the sign" "$(d5_ask l-quoted)"
+d5_ledger l-comment-only 'deviations:' '  - id: DEV-001' '    rule: USO-08' '    summary:   # to be written' \
+  '    reason: the redesign replaces it' '    status: accepted' '    scope: "**"' '    date: 2026-08-14'
+catch doctor "a summary that is nothing but a comment: it is empty, and the entry is reported without it" \
+  "$(d5_ask l-comment-only '+deviation DEV-001 | summary is missing')"
+d5_ledger l-hash-in-id 'deviations:' '  - id: DEV-001#b' '    rule: USO-08' '    summary: the legacy stylesheet is kept until the redesign' \
+  '    reason: the redesign replaces it' '    status: accepted' '    scope: "**"' '    date: 2026-08-14'
+catch doctor "an id that holds a comment sign with no space before it: the sign is part of the id, and the id is refused" \
+  "$(d5_ask l-hash-in-id '+deviation DEV-001#b | id must look like DEV-001')"
+
+# A value is read on one line. To a YAML parser a value that opens a quotation
+# mark, a bracket or a brace runs to the line that closes it, wherever the
+# lines between stand. To this reader each of them was a line of its own, and
+# one that reads like a field was taken for a field: a scope of every path,
+# inside a summary that ran over three lines, was the entry's, and the run
+# ended clean. Such a value is a finding. The entry it stands in is not read,
+# and nothing beneath the line is, until a list mark at the ledger's column.
+OPENS='a value opens a quotation mark, a bracket or a brace and does not close it on its line'
+d5_ledger l-wrapped 'deviations:' '  - id: DEV-001' '    rule: USO-08' '    summary: "the legacy stylesheet is kept' \
+  '    scope: **' '    until the redesign"' '    reason: the redesign replaces it' '    status: accepted' '    date: 2026-08-14'
+catch doctor "a summary that opens a quotation mark and closes it two lines down, the line between reading scope and every path: that line is no field, the entry is not read, and nothing beneath it is" \
+  "$(d5_ask l-wrapped "=ledger | deviation DEV-001 | $OPENS" "+$IN_SRC" "+$IN_LEGACY" '-is missing' "-$STRAY")"
+d5_ledger l-wrapped-single 'deviations:' '  - id: DEV-001' '    rule: USO-08' "    summary: 'the legacy stylesheet is kept''" \
+  '    scope: **' "    until the redesign'" '    reason: the redesign replaces it' '    status: accepted' '    date: 2026-08-14'
+catch doctor "the same in single marks, the first line ending in a doubled mark, which is a mark written inside the value and not its end" \
+  "$(d5_ask l-wrapped-single "=$OPENS" "+$IN_SRC" "+$IN_LEGACY")"
+d5_ledger l-wrapped-escape 'deviations:' '  - id: DEV-001' '    rule: USO-08' '    summary: "the legacy stylesheet is \"kept\"' \
+  '    scope: **' '    until the redesign"' '    reason: the redesign replaces it' '    status: accepted' '    date: 2026-08-14'
+catch doctor "the same, the first line ending in a quotation mark written after a backslash, which does not close the value" \
+  "$(d5_ask l-wrapped-escape "=$OPENS" "+$IN_SRC" "+$IN_LEGACY")"
+d5_ledger l-wrapped-inner 'deviations:' "${NOSCOPE[@]}" '    owner:   # the team' '      note: "see' '    scope: **' '    the review"'
+catch doctor "a value opened one level down, inside a field the reader does not know that states a key, a comment and no value, and closed two lines on at the column of the entry's fields" \
+  "$(d5_ask l-wrapped-inner "=$OPENS" "+$IN_SRC" "+$IN_LEGACY")"
+d5_ledger l-wrapped-item 'deviations:' "${NOSCOPE[@]}" '    owners:' '      - - "see' '    scope: **' '    the review"'
+catch doctor "a value opened as an item of a list inside a list, in a field the reader does not know" \
+  "$(d5_ask l-wrapped-item "=$OPENS" "+$IN_SRC" "+$IN_LEGACY")"
+d5_ledger l-wrapped-sibling 'deviations:' "${NOSCOPE[@]}" '    owners:' '      - name: someone' '        note: "see' '    scope: **' '    the review"'
+catch doctor "a value opened on the second line of a list item inside a field: that line stands where the item's fields do, and is not the text of the first" \
+  "$(d5_ask l-wrapped-sibling "=$OPENS" "+$IN_SRC" "+$IN_LEGACY")"
+d5_ledger l-wrapped-after 'deviations:' "${LEGACY[@]}" '  - id: "DEV-002' '    scope: **' '    and more"' '    rule: USO-08' \
+  '    summary: the product page is restyled with it' '    reason: one redesign covers both' '    status: accepted' '    date: 2026-08-15'
+catch doctor "an entry read in full, and after it one whose id is left open on the line of its list mark: the first keeps its scope, and the second is not read" \
+  "$(d5_ask l-wrapped-after "=ledger | $OPENS" "+$IN_SRC" "-$IN_LEGACY")"
+d5_ledger l-wrapped-mark 'deviations:' '  - id: "DEV-001' '    scope: **' '    and more"' '    rule: USO-08' \
+  '    summary: the legacy stylesheet is kept until the redesign' '    reason: the redesign replaces it' '    status: accepted' '    date: 2026-08-14'
+catch doctor "an id opened on the line of the list mark and closed two lines down: said for what it is, and not as an entry that states no id" \
+  "$(d5_ask l-wrapped-mark "=ledger | $OPENS" "+$IN_SRC" "+$IN_LEGACY" '-states no id')"
+d5_ledger l-wrapped-tag 'deviations:' "${NOSCOPE[@]}" '    notes: !!str "kept' '    scope: **' '    for now"'
+catch doctor "a value opened after a tag: the tag is stepped over, and the value is seen to be left open" \
+  "$(d5_ask l-wrapped-tag "=$OPENS" "+$IN_SRC" "+$IN_LEGACY")"
+d5_ledger l-wrapped-qkey 'deviations:' "${NOSCOPE[@]}" '    "notes": "kept' '    scope: **' '    for now"'
+catch doctor "a value opened after a key that is itself written in quotation marks" \
+  "$(d5_ask l-wrapped-qkey "=$OPENS" "+$IN_SRC" "+$IN_LEGACY")"
+d5_ledger l-braces 'deviations:' "${NOSCOPE[@]}" '    review: {' '    scope: "**"' '    }'
+catch doctor "a field that opens a brace and closes it two lines down, a scope of every path between them: the scope is that field's, and the entry is not read" \
+  "$(d5_ask l-braces "=$OPENS" "+$IN_SRC" "+$IN_LEGACY")"
+d5_ledger l-bracket-open 'deviations:' "${NOSCOPE[@]}" '    owners: [' '    scope: "**"' '    ]'
+catch doctor "the same with a bracket" "$(d5_ask l-bracket-open "=$OPENS" "+$IN_SRC" "+$IN_LEGACY")"
+# What closes a bracket on its line is its own closing bracket: not one inside
+# another, nor one in a comment, nor one inside a quoted item.
+d5_ledger l-braces-nested 'deviations:' "${NOSCOPE[@]}" '    review: {by: [someone],' '    scope: "**"' '    }'
+catch doctor "a brace left open on a line that opens and closes a bracket inside it" "$(d5_ask l-braces-nested "=$OPENS" "+$IN_SRC" "+$IN_LEGACY")"
+d5_ledger l-bracket-comment 'deviations:' "${NOSCOPE[@]}" '    owners: [platform,   # the first ]' '    scope: "**"' '    ]'
+catch doctor "a bracket left open on a line whose comment holds a closing one" "$(d5_ask l-bracket-comment "=$OPENS" "+$IN_SRC" "+$IN_LEGACY")"
+d5_ledger l-bracket-escape 'deviations:' "${NOSCOPE[@]}" '    owners: ["say \"] twice",' '    scope: "**"' '    ]'
+catch doctor "a bracket left open on a line whose quoted item holds a closing one, after a quotation mark written with a backslash" \
+  "$(d5_ask l-bracket-escape "=$OPENS" "+$IN_SRC" "+$IN_LEGACY")"
+d5_ledger l-bracket-doubled 'deviations:' "${NOSCOPE[@]}" "    owners: ['it''s ] here'," '    scope: "**"' '    ]'
+catch doctor "a bracket left open on a line whose single-quoted item holds a closing one, after a doubled mark" \
+  "$(d5_ask l-bracket-doubled "=$OPENS" "+$IN_SRC" "+$IN_LEGACY")"
+d5_ledger l-wrapped-next 'deviations:' '  - id: DEV-001' '    rule: USO-08' '    summary: "the legacy stylesheet is kept' \
+  '    scope: **' '    until the redesign"' '    reason: the redesign replaces it' '    status: accepted' '    date: 2026-08-14' "${SRC2[@]}"
+catch doctor "the entry beneath one whose value was left open, closed two lines down: it is not read either, and what it scoped is reported" \
+  "$(d5_ask l-wrapped-next "=$OPENS" "+$IN_SRC" "+$IN_LEGACY" "-$STRAY" '-states no id')"
+d5_ledger l-wrapped-scoped 'deviations:' "${LEGACY[@]}" '    notes: "kept' '    for now"'
+catch doctor "an entry that states its scope and then leaves a value open: the entry is not read, and its scope suppresses nothing" \
+  "$(d5_ask l-wrapped-scoped "=$OPENS" "+$IN_SRC" "+$IN_LEGACY")"
+# The list mark beneath a value left open can stand inside that value. Under
+# the eighth addendum the reader took its place again there, and an entry
+# written whole inside a summary left open had its scope applied.
+d5_ledger l-wrapped-entry 'deviations:' "${NOSCOPE[@]}" "    notes: 'kept" "${SRC2[@]}" "    for now'" \
+  '  - id: DEV-003' '    rule: USO-08' '    summary: every stylesheet is kept until the redesign' '    reason: the redesign replaces them' \
+  '    status: accepted' '    scope: "**"' '    date: 2026-08-16'
+catch doctor "an entry written whole inside a note left open, and a third beneath the line that closes the mark, scoped to every path: neither is read" \
+  "$(d5_ask l-wrapped-entry "=$OPENS" "+$IN_SRC" "+$IN_LEGACY" "-$STRAY" '-states no id')"
+d5_ledger l-wrapped-lost 'deviations:' "${NOSCOPE[@]}" '    notes: "kept' '      - id: DEV-009' "  -${TAB}id: DEV-010" '    scope: "**"' '    for now"'
+grep -q "^  -${TAB}id: DEV-010" "$D2/l-wrapped-lost.md" || fx "doctor/l-wrapped-lost: the tab was not written"
+catch doctor "beneath a value left open: a list mark deeper than the ledger's own, a list mark followed by a tab, and a scope of every path. None of them is read, and none is reported as anything else" \
+  "$(d5_ask l-wrapped-lost "=$OPENS" "+$IN_SRC" "+$IN_LEGACY" "-$STRAY" "-$TABBED")"
+d5_ledger l-wrapped-before 'deviations:' '  note: "see' "${LEGACY[@]}" '  the review"'
+catch doctor "a value left open before the first entry of the ledger: it is said with no entry open, and the entry beneath it is not read" \
+  "$(d5_ask l-wrapped-before "=ledger | $OPENS" "+$IN_SRC" "+$IN_LEGACY")"
+
+# A value begins in more places on a line than after a list mark or a key.
+# YAML writes a key out in full with a question mark and its value with a
+# colon standing alone, and either can be followed by a key, a list mark or a
+# value. A tag or an anchor can stand before any of them. As first built the
+# reader looked after a list mark, after a key and at the start of the line:
+# each of these ended clean, its scope read from inside the value.
+d5_ledger l-open-colon-key 'deviations:' "${NOSCOPE[@]}" '    ? owners' '    : note: "see' '    scope: **' '    the review"'
+catch doctor "a value left open after a colon standing alone and a key" "$(d5_ask l-open-colon-key "=$OPENS" "+$IN_SRC" "+$IN_LEGACY")"
+d5_ledger l-open-colon-mark 'deviations:' "${NOSCOPE[@]}" '    ? owners' '    : - "see' '    scope: **' '    the review"'
+catch doctor "a value left open after a colon standing alone and a list mark" "$(d5_ask l-open-colon-mark "=$OPENS" "+$IN_SRC" "+$IN_LEGACY")"
+d5_ledger l-open-qmark 'deviations:' "${NOSCOPE[@]}" '    ? "see' '    scope: **' '    the review"' '    : someone'
+catch doctor "a key left open after a question mark" "$(d5_ask l-open-qmark "=$OPENS" "+$IN_SRC" "+$IN_LEGACY")"
+d5_ledger l-open-item-qmark 'deviations:' "${NOSCOPE[@]}" '    owners:' '      - ? "see' '    scope: **' '    the review"'
+catch doctor "a key left open after a list mark and a question mark, inside a field" "$(d5_ask l-open-item-qmark "=$OPENS" "+$IN_SRC" "+$IN_LEGACY")"
+d5_ledger l-open-item-tag 'deviations:' "${NOSCOPE[@]}" '    owners:' '      - !!str "see' '    scope: **' '    the review"'
+catch doctor "an item of a list left open after a tag" "$(d5_ask l-open-item-tag "=$OPENS" "+$IN_SRC" "+$IN_LEGACY")"
+d5_ledger l-open-item-anchor 'deviations:' "${NOSCOPE[@]}" '    owners:' '      - &first "see' '    scope: **' '    the review"'
+catch doctor "an item of a list left open after an anchor" "$(d5_ask l-open-item-anchor "=$OPENS" "+$IN_SRC" "+$IN_LEGACY")"
+d5_ledger l-open-line-tag 'deviations:' "${NOSCOPE[@]}" '    owners:' '      !!str "see' '    scope: **' '    the review"'
+catch doctor "a value on the line after its key, left open after a tag" "$(d5_ask l-open-line-tag "=$OPENS" "+$IN_SRC" "+$IN_LEGACY")"
+d5_ledger l-open-flowkey 'deviations:' "${NOSCOPE[@]}" '    [design, platform]: "see' '    scope: **' '    the review"'
+catch doctor "a value left open after a key written in brackets" "$(d5_ask l-open-flowkey "=$OPENS" "+$IN_SRC" "+$IN_LEGACY")"
+d5_ledger l-open-sqkey 'deviations:' "${NOSCOPE[@]}" "    'notes': 'kept" '    scope: **' "    for now'"
+catch doctor "a value left open in single marks after a key written in single marks" "$(d5_ask l-open-sqkey "=$OPENS" "+$IN_SRC" "+$IN_LEGACY")"
+d5_ledger l-open-item-comment 'deviations:' "${NOSCOPE[@]}" '    owners:' '      - # the first of them' '          note: "see' '    scope: **' '    the review"'
+catch doctor "a value left open beneath a list mark that is followed by a comment and states nothing: the line is structure, and not the text of a value" \
+  "$(d5_ask l-open-item-comment "=$OPENS" "+$IN_SRC" "+$IN_LEGACY")"
+d5_ledger l-open-inner-item 'deviations:' "${NOSCOPE[@]}" '    owners:' '      - - the platform team' '        - "see' '    scope: **' '    the review"'
+catch doctor "the second item of a list inside a list, left open: it stands at the column of the inner mark, and is not the text of the first item" \
+  "$(d5_ask l-open-inner-item "=$OPENS" "+$IN_SRC" "+$IN_LEGACY")"
+d5_ledger l-open-after-key 'deviations:' "${NOSCOPE[@]}" '    owners: - the platform team' '        "see' '    scope: **' '    the review"'
+catch doctor "a list mark written after a key on its line, which YAML does not allow: the text of what follows is what stands deeper than that mark, and a line short of it is read" \
+  "$(d5_ask l-open-after-key "=$OPENS" "+$IN_SRC" "+$IN_LEGACY")"
+d5_ledger l-open-anchor-alone 'deviations:' "${NOSCOPE[@]}" '    owners: &team' '      note: "see' '    scope: **' '    the review"'
+catch doctor "a value left open beneath a key that is followed by an anchor and states nothing" \
+  "$(d5_ask l-open-anchor-alone "=$OPENS" "+$IN_SRC" "+$IN_LEGACY")"
+
+# An entry written as text. A list mark followed by the sign for a literal or
+# a folded block makes the entry one string, and the lines beneath the mark
+# are its text. As first built in this release they were read as its fields,
+# and the run ended clean. The doctor of 1.15.0 opened no entry at such a mark.
+d5_ledger l-entry-literal 'deviations:' '  - |' '    id: DEV-001' '    rule: USO-08' '    summary: every stylesheet is kept until the redesign' \
+  '    reason: the redesign replaces them' '    status: accepted' '    scope: "**"' '    date: 2026-08-14'
+catch doctor "an entry written as a literal block, its text shaped like the fields of an entry scoped to every path: it has no fields" \
+  "$(d5_ask l-entry-literal '=ledger | an entry of the ledger states no id' "+$IN_SRC" "+$IN_LEGACY")"
+d5_ledger l-entry-folded 'deviations:' '  - !!str >-' '    id: DEV-001' '    rule: USO-08' '    summary: every stylesheet is kept until the redesign' \
+  '    reason: the redesign replaces them' '    status: accepted' '    scope: "**"' '    date: 2026-08-14'
+catch doctor "the same as a folded block, after a tag" "$(d5_ask l-entry-folded '=ledger | an entry of the ledger states no id' "+$IN_SRC" "+$IN_LEGACY")"
+d5_ledger l-entry-words 'deviations:' '  - kept until the redesign' '    id: DEV-001' '    rule: USO-08' '    summary: every stylesheet is kept until the redesign' \
+  '    reason: the redesign replaces them' '    status: accepted' '    scope: "**"' '    date: 2026-08-14' "${SRC2[@]}"
+catch doctor "an entry that is plain words, with lines shaped like fields beneath it, and then an entry written as one: the first has no fields, and the second is read" \
+  "$(d5_ask l-entry-words '=ledger | an entry of the ledger states no id' "-$IN_SRC" "+$IN_LEGACY")"
+# An entry written in braces on its line is, to a YAML reader, an entry in
+# full. What stands inside braces is not read: the entry has no fields here,
+# and is reported as one that states no id. A finding by decision.
+d5_ledger l-entry-braces 'deviations:' \
+  '  - {id: DEV-001, rule: USO-08, summary: kept until the redesign, reason: the redesign replaces it, status: accepted, scope: "**", date: 2026-08-14}'
+catch doctor "an entry written in braces on one line, with a scope of every path inside them: it has no fields, and is reported as one that states no id" \
+  "$(d5_ask l-entry-braces '=ledger | an entry of the ledger states no id' "+$IN_SRC" "+$IN_LEGACY")"
+# The same of an entry whose keys the reader does not take: each written in
+# quotation marks, each followed by a space before its colon, or each written
+# out in full after a question mark.
+d5_ledger l-entry-quoted 'deviations:' '  - "id": "DEV-001"' '    "rule": "USO-08"' '    "summary": "kept until the redesign"' \
+  '    "reason": "the redesign replaces it"' '    "status": "accepted"' '    "scope": "**"' '    "date": "2026-08-14"'
+catch doctor "an entry whose every key is written in quotation marks: no field of it is known, and it is reported as one that states no id" \
+  "$(d5_ask l-entry-quoted '=ledger | an entry of the ledger states no id' "+$IN_SRC" "+$IN_LEGACY")"
+d5_ledger l-entry-spaced 'deviations:' '  - id : DEV-001' '    rule : USO-08' '    summary : kept until the redesign' \
+  '    reason : the redesign replaces it' '    status : accepted' '    scope : "**"' '    date : 2026-08-14'
+catch doctor "an entry whose every key is followed by a space before its colon: no field of it is known, and it is reported as one that states no id" \
+  "$(d5_ask l-entry-spaced '=ledger | an entry of the ledger states no id' "+$IN_SRC" "+$IN_LEGACY")"
+d5_ledger l-entry-full 'deviations:' '  - ? id' '    : DEV-001' '    ? rule' '    : USO-08' '    ? summary' '    : kept until the redesign' \
+  '    ? reason' '    : the redesign replaces it' '    ? status' '    : accepted' '    ? scope' '    : "**"' '    ? date' '    : 2026-08-14'
+catch doctor "an entry whose keys are each written out in full after a question mark: it is reported as one that states no id" \
+  "$(d5_ask l-entry-full '=ledger | an entry of the ledger states no id' "+$IN_SRC" "+$IN_LEGACY")"
+# An entry is a list mark and fields beneath it. Where something else stands
+# first beneath the mark — a list, or a key or a value under a mark of its
+# own — the lines that read like fields stand inside that, and are not the
+# entry's. As first built in this release a line of two marks was taken for a
+# mark alone, and a deeper list mark was passed over without being taken for
+# the entry's first line of content: each of these was read as an entry, and
+# its scope was applied, where the doctor of 1.15.0 reports both findings.
+d5_ledger l-entry-list 'deviations:' '  - -' '      id: DEV-001' '      rule: USO-08' '      summary: kept until the redesign' \
+  '      reason: the redesign replaces it' '      status: accepted' '      scope: "**"' '      date: 2026-08-14'
+catch doctor "an entry written as a list, the second list mark on the entry's own line: the lines beneath are the list's, and it is reported as one that states no id" \
+  "$(d5_ask l-entry-list '=ledger | an entry of the ledger states no id' "+$IN_SRC" "+$IN_LEGACY")"
+d5_ledger l-entry-list-below 'deviations:' '  -' '    -' '      id: DEV-001' '      rule: USO-08' '      summary: kept until the redesign' \
+  '      reason: the redesign replaces it' '      status: accepted' '      scope: "**"' '      date: 2026-08-14'
+catch doctor "the same with the second list mark alone on the line beneath: it is the entry's first line of content, and what is deeper is inside it" \
+  "$(d5_ask l-entry-list-below '=ledger | an entry of the ledger states no id' "+$IN_SRC" "+$IN_LEGACY")"
+d5_ledger l-entry-key-alone 'deviations:' '  - ?' '      id: DEV-001' '      rule: USO-08' '      summary: kept until the redesign' \
+  '      reason: the redesign replaces it' '      status: accepted' '      scope: "**"' '      date: 2026-08-14'
+catch doctor "an entry whose list mark is followed by a question mark and nothing more: the lines beneath are a key's, and it is reported as one that states no id" \
+  "$(d5_ask l-entry-key-alone '=ledger | an entry of the ledger states no id' "+$IN_SRC" "+$IN_LEGACY")"
+d5_ledger l-entry-colon-alone 'deviations:' '  - :' '      id: DEV-001' '      rule: USO-08' '      summary: kept until the redesign' \
+  '      reason: the redesign replaces it' '      status: accepted' '      scope: "**"' '      date: 2026-08-14'
+catch doctor "an entry whose list mark is followed by a colon and nothing more: the lines beneath are a value's, and it is reported as one that states no id" \
+  "$(d5_ask l-entry-colon-alone '=ledger | an entry of the ledger states no id' "+$IN_SRC" "+$IN_LEGACY")"
+# The text of an item written straight after its list mark is what stands
+# deeper than the mark, and not only what stands deeper than its first word.
+d5_ledger l-item-text 'deviations:' "${LEGACY[@]}" '    owners:' '      - the platform team' '       "and whoever follows' "${SRC2[@]}"
+grep -q '^       "and whoever follows$' "$D2/l-item-text.md" || fx "doctor/l-item-text: the second line of the item was not written"
+clean doctor "inside a field, a list item written over two lines, the second a column deeper than the mark and beginning with a quotation mark that is never closed" "$(d5_ask l-item-text)"
+
+# The text of a value written after a key is what stands deeper than the key,
+# counted from where an anchor before the key begins.
+d5_ledger l-text-anchored 'deviations:' "${LEGACY[@]}" '    &team owners: the platform team' '      "and whoever follows' "${SRC2[@]}"
+clean doctor "a key written after an anchor, its value written over two lines, the second a column short of the key's first letter and beginning with a quotation mark" \
+  "$(d5_ask l-text-anchored)"
+
+# Plain words end at a comment. What a comment holds is neither a key nor a
+# value: a colon there states nothing, and a mark there opens nothing. A sign
+# inside quotation marks is no comment. As first built, in a copy, a comment
+# that reads like a key with a mark left open after it was taken for one.
+d5_ledger l-comment-key 'deviations:' '  - id: DEV-001   # was: "DEV-000' '    rule: USO-08' \
+  '    summary: the legacy stylesheet is kept until the redesign   # see: "the plan' \
+  '    reason: "the redesign replaces it # in full"   # todo: [later' '    status: accepted' '    owners:' \
+  '      - the platform team   # lead: {to be named' '    notes: >-   # folded: "so' '      kept until then' \
+  '    scope: "wwwroot/css/legacy/**"   # was: "src/**' '    date: 2026-08-14' "${SRC2[@]}"
+clean doctor "comments after an id, a summary, a quoted reason that holds a comment sign, a list item, a folded sign and a scope, each reading like a key with a mark left open" \
+  "$(d5_ask l-comment-key)"
+
+# A value written on the line after its key is not read as that key's value,
+# and its further lines are its text only where they stand deeper than its
+# first. One at the first's column that begins with a quotation mark is read
+# as a value left open. A YAML reader takes it: it is a finding by decision.
+d5_ledger l-nextline-text 'deviations:' "${LEGACY[@]}" '    notes:' '      kept until the redesign' '        "and no longer' "${SRC2[@]}"
+clean doctor "a value written on the line after its key, its second line deeper than its first and beginning with a quotation mark: the line is its text" \
+  "$(d5_ask l-nextline-text)"
+d5_ledger l-nextline-open 'deviations:' "${LEGACY[@]}" '    notes:' '      kept until the redesign' '      "and no longer' "${SRC2[@]}"
+catch doctor "the same value with its second line at the column of its first: a finding, though a YAML reader takes the file, and nothing beneath it is read" \
+  "$(d5_ask l-nextline-open "=$OPENS" "+$IN_SRC" "+$IN_LEGACY")"
+
+# A list mark followed by nothing but a comment, a tag or an anchor is a mark
+# alone: the column of the entry's fields is that of the first line of content
+# beneath it. As first built a comment after the mark was taken for content.
+d5_ledger l-mark-comment 'deviations:' '  -   # the legacy stylesheet' '    id: DEV-001' '    rule: USO-08' \
+  '    summary: the legacy stylesheet is kept until the redesign' '    reason: the redesign replaces it' '    status: accepted' \
+  '    scope: "wwwroot/css/legacy/**"' '    date: 2026-08-14' "${SRC2[@]}"
+clean doctor "an entry whose list mark is followed by a comment that stands two columns beyond its fields" "$(d5_ask l-mark-comment)"
+d5_ledger l-mark-anchor 'deviations:' '  - &legacy   # kept' '      id: DEV-001' '      rule: USO-08' \
+  '      summary: the legacy stylesheet is kept until the redesign' '      reason: the redesign replaces it' '      status: accepted' \
+  '      scope: "wwwroot/css/legacy/**"' '      date: 2026-08-14' '  - !!map' "${SRC2[@]/#  - /    }"
+grep -q '^    id: DEV-002$' "$D2/l-mark-anchor.md" || fx "doctor/l-mark-anchor: the second entry was not written beneath its tag"
+clean doctor "an entry whose list mark is followed by an anchor and a comment, its fields two columns deeper, and one whose mark is followed by a tag" "$(d5_ask l-mark-anchor)"
+# A mark followed by a key that states no value is not a mark alone: the key
+# is the entry's first line of content, and sets the column of its fields.
+d5_ledger l-mark-key 'deviations:' '  - owner:' '      name: the platform team' '    id: DEV-001' '    rule: USO-08' \
+  '    summary: the legacy stylesheet is kept until the redesign' '    reason: the redesign replaces it' '    status: accepted' \
+  '    scope: "wwwroot/css/legacy/**"' '    date: 2026-08-14' "${SRC2[@]}"
+clean doctor "an entry whose list mark is followed by a key the reader does not know, with fields of its own beneath it and the entry's fields after" "$(d5_ask l-mark-key)"
+
+# The text of a value is held to none of this. Inside an entry, what stands
+# deeper than a line that states a value is the rest of that value: a folded
+# or a literal block, or a plain value written over lines. As first built in
+# this release the indentation rule was applied to it, and a literal reason
+# with a tab in its text ended the entry that stated it.
+d5_ledger l-text-folded 'deviations:' '  - id: DEV-001' '    rule: USO-08' '    summary: the legacy stylesheet is kept until the redesign' \
+  '    reason: >' '      The vendor wrote: "we cannot retheme' '      review: {' '      - id: DEV-009' '        scope: "**' \
+  '    status: accepted' '    scope: "wwwroot/css/legacy/**"' '    date: 2026-08-14' "${SRC2[@]}"
+clean doctor "a folded reason whose text holds an opened quotation mark, an opened brace and lines shaped like an entry" "$(d5_ask l-text-folded)"
+d5_ledger l-text-tab 'deviations:' '  - id: DEV-001' '    rule: USO-08' '    summary: the legacy stylesheet is kept until the redesign' \
+  '    reason: |' '      the build runs' "      ${TAB}make styles" '      and that cannot change yet' \
+  '    status: accepted' '    scope: "wwwroot/css/legacy/**"' '    date: 2026-08-14' "${SRC2[@]}"
+grep -q "^      ${TAB}make styles" "$D2/l-text-tab.md" || fx "doctor/l-text-tab: the tab was not written"
+clean doctor "a literal reason, one line of its text indented with a tab after its spaces" "$(d5_ask l-text-tab)"
+d5_ledger l-text-plain 'deviations:' '  - id: DEV-001' '    rule: USO-08' '    summary: the legacy stylesheet is kept until the redesign' \
+  '    reason: the vendor calls the bundle' '      "frozen until the redesign' \
+  '    status: accepted' '    scope: "wwwroot/css/legacy/**"' '    date: 2026-08-14' "${SRC2[@]}"
+clean doctor "a plain reason written over two lines, the second beginning with a quotation mark that is never closed" "$(d5_ask l-text-plain)"
+d5_ledger l-text-item 'deviations:' "${LEGACY[@]}" '    tags:' '      - kept until the' '          "redesign' "${SRC2[@]}"
+clean doctor "inside a field, a list item written over two lines, the second beginning with a quotation mark that is never closed" "$(d5_ask l-text-item)"
+# Closed on its line, a bracket or a brace is no finding, and what it holds is
+# not read: a scope inside it is not the entry's.
+d5_ledger l-flow-line 'deviations:' "${LEGACY[@]}" '    tags: [legacy, "kept [for now"]' '    review: {by: someone, at: "the design review"}   # closed' \
+  '    owners: [the vendor'"'"'s team, platform]' "${SRC2[@]}"
+grep -qF -- "owners: [the vendor's team, platform]" "$D2/l-flow-line.md" || fx "doctor/l-flow-line: the apostrophe was not written"
+clean doctor "brackets and braces closed on their line: a bracket standing open inside a quoted item, and an apostrophe inside an item that is not quoted" "$(d5_ask l-flow-line)"
+# A backslash written with a backslash is a backslash, and the mark after it
+# closes the value.
+d5_ledger l-backslash-pair 'deviations:' '  - id: DEV-001' '    rule: USO-08' '    summary: "the legacy stylesheet is kept under C:\\"   # the "root"' \
+  '    reason: the redesign replaces it' '    status: accepted' '    scope: "wwwroot/css/legacy/**"' '    date: 2026-08-14' "${SRC2[@]}"
+grep -qF -- 'kept under C:\\"   # the "root"' "$D2/l-backslash-pair.md" || fx "doctor/l-backslash-pair: the two backslashes were not written"
+clean doctor "a double-quoted summary that ends in a backslash written with a backslash, and a comment after it that holds a quotation mark" "$(d5_ask l-backslash-pair)"
+d5_ledger l-flow-scope 'deviations:' "${NOSCOPE[@]}" '    review: {by: someone, scope: "**"}'
+catch doctor "a scope of every path inside braces closed on their line: it is that field's and not the entry's, and nothing is said" \
+  "$(d5_ask l-flow-scope "+$IN_SRC" "+$IN_LEGACY" '-ledger |')"
+# Ways of writing a scope that a YAML reader takes and this reader does not.
+# Each is loud: what the scope was meant to cover is reported.
+d5_ledger l-scope-spaced 'deviations:' "${NOSCOPE[@]}" '    scope : "**"'
+catch doctor "a scope whose key is followed by a space before its colon: it is a field the reader does not know" "$(d5_ask l-scope-spaced "+$IN_SRC" "+$IN_LEGACY" '-ledger |')"
+d5_ledger l-globs-line 'deviations:' "${NOSCOPE[@]}" '    scope: ["wwwroot/css/legacy/**", "src/ui/**"]'
+catch doctor "a scope written as a bracketed list on one line scopes nothing" "$(d5_ask l-globs-line "+$IN_SRC" "+$IN_LEGACY" '-ledger |')"
+d5_ledger l-scope-qkey 'deviations:' "${NOSCOPE[@]}" '    "scope": "**"'
+catch doctor "a scope whose key is written in quotation marks: it is a field the reader does not know" "$(d5_ask l-scope-qkey "+$IN_SRC" "+$IN_LEGACY" '-ledger |')"
+d5_ledger l-scope-full 'deviations:' "${NOSCOPE[@]}" '    ? scope' '    : "**"'
+catch doctor "a scope written out in full, with a question mark and a colon: it is not read as a field" "$(d5_ask l-scope-full "+$IN_SRC" "+$IN_LEGACY" '-ledger |')"
+d5_ledger l-scope-tag 'deviations:' "${NOSCOPE[@]}" '    scope: !!str "**"'
+catch doctor "a scope written after a tag is read with the tag in it, and matches nothing" "$(d5_ask l-scope-tag "+$IN_SRC" "+$IN_LEGACY" '-ledger |')"
+d5_ledger l-scope-anchor 'deviations:' "${NOSCOPE[@]}" '    scope: &all "**"'
+catch doctor "a scope written after an anchor is read with the anchor in it, and matches nothing" "$(d5_ask l-scope-anchor "+$IN_SRC" "+$IN_LEGACY" '-ledger |')"
+d5_ledger l-scope-nextline 'deviations:' "${NOSCOPE[@]}" '    scope:' '      "**"'
+catch doctor "a scope written on the line after its key is not read" "$(d5_ask l-scope-nextline "+$IN_SRC" "+$IN_LEGACY" '-ledger |')"
+
+# Outside the ledger the same line is a finding, said once for the first.
+# Through 1.15.0 a line named for a binding, inside a note left open above it,
+# was read as the binding.
+d2_good | sed -e '/^  css_prefix: /d' -e 's/^  cross_module: .*$/  notes: "see\
+  css_prefix: .*\
+  the review"\
+&/' > "$D2/c-binding-wrapped.md" || fx "doctor/c-binding-wrapped"
+[[ "$(grep -c 'css_prefix' "$D2/c-binding-wrapped.md")" == 1 ]] && grep -q '^  notes: "see$' "$D2/c-binding-wrapped.md" \
+  || fx "doctor/c-binding-wrapped: the file was not written as meant"
+catch doctor "among the bindings, a note that opens a quotation mark, a line named for a binding beneath it, and the mark closed on the line after" \
+  "$(d2_ask c-binding-wrapped 'schema | a value opens a quotation mark')"
+d2_write c-holding-open 's/^holding: .*/holding: "ProofHolding/'
+catch doctor "a holding that opens a quotation mark and does not close it" \
+  "$(d2_ask c-holding-open 'schema | a value opens a quotation mark')"
+d2_good | sed -e '/^  css_prefix: /d' -e 's/^  cross_module: .*$/  ? notes\
+  : - !!str "see\
+  css_prefix: .*\
+  the review"\
+&/' > "$D2/c-binding-colon.md" || fx "doctor/c-binding-colon"
+[[ "$(grep -c 'css_prefix' "$D2/c-binding-colon.md")" == 1 ]] && grep -q '^  : - !!str "see$' "$D2/c-binding-colon.md" \
+  || fx "doctor/c-binding-colon: the file was not written as meant"
+catch doctor "among the bindings, a quotation mark opened after a colon standing alone, a list mark and a tag, and a line named for a binding beneath it" \
+  "$(d2_ask c-binding-colon 'schema | a value opens a quotation mark')"
+d2_write c-open-twice 's/^holding: .*/holding: "ProofHolding/' 's/^  cross_module: .*/  cross_module: "raw-sql/'
+catch doctor "two values left open outside the ledger: said once, for the first" \
+  "$(dy_ask "$H2" c-open-twice '=schema | a value opens a quotation mark' '+holding: "ProofHolding')"
+d2_good | sed 's/^deviations: \[\]$/notes: >\
+  The vendor wrote: "we cannot retheme\
+  the bundle before the redesign.\
+&/' > "$D2/k-margin-text.md" || fx "doctor/k-margin-text"
+grep -q '^notes: >$' "$D2/k-margin-text.md" || fx "doctor/k-margin-text: the note was not written"
+clean doctor "a folded note at the margin whose text holds an opened quotation mark" "$(d2_ask k-margin-text)"
+
+# A block written twice at the margin is read once. The finding has said so
+# since it was added, and as first built the lines beneath both were read as
+# one block: a second ledger was applied whole, in the run that said it was
+# not read.
+d5_ledger l-twice-block 'deviations:' "${NOSCOPE[@]}" 'deviations:' '  - id: DEV-002' '    rule: USO-08' \
+  '    summary: every stylesheet is kept until the redesign' '    reason: the redesign replaces them' '    status: accepted' '    scope: "**"' '    date: 2026-08-15'
+catch doctor "a deviations key written twice at the margin, the second block holding an entry scoped to every path: it is a finding, and the second block is not read" \
+  "$(d5_ask l-twice-block '=schema | the block states deviations twice' "+$IN_SRC" "+$IN_LEGACY")"
+d2_good | sed -e '/^  css_prefix: /d' -e 's/^deviations: \[\]$/bindings:\
+  css_prefix: "--px-"\
+&/' > "$D2/c-twice-bindings.md" || fx "doctor/c-twice-bindings"
+[[ "$(grep -c '^bindings:' "$D2/c-twice-bindings.md")" == 2 && "$(grep -c 'css_prefix' "$D2/c-twice-bindings.md")" == 1 ]] \
+  || fx "doctor/c-twice-bindings: the file was not written as meant"
+catch doctor "a bindings key written twice at the margin, the token prefix stated only beneath the second: the prefix is missing" \
+  "$(dy_ask "$H2" c-twice-bindings '+schema | the block states bindings twice' '+schema | bindings.css_prefix is missing')"
+
+# What the ledger reader does not read, in a holding with nothing to find.
+d2_good | sed '/^deviations: \[\]$/,$d' > "$D2/b-ledger-unknown.md" || fx "doctor/b-ledger-unknown"
+printf '%s\n' 'deviations:' '  - id: DEV-001' '    rule: USO-08' '    summary: legacy styles predate the tokens' \
+  '    reason: the vendor bundle cannot be rethemed yet' '    status: accepted' '    scpoe: "**"' '    owner: design-systems' \
+  '    owner: platform' '    date: 2026-08-14' '```' >> "$D2/b-ledger-unknown.md" || fx "doctor/b-ledger-unknown"
+blind doctor "a field of an entry the reader does not know: a scope key misspelt, and an owner written twice" "$(d2_ask b-ledger-unknown)"
+d2_good | sed '/^deviations: \[\]$/,$d' > "$D2/b-ledger-folded.md" || fx "doctor/b-ledger-folded"
+printf '%s\n' 'deviations:' '  - id: DEV-001' '    rule: USO-08' '    summary: legacy styles predate the tokens' \
+  '    reason: >' '      why the deviation exists and cannot be removed now' '    status: accepted' '    date: 2026-08-14' '```' \
+  >> "$D2/b-ledger-folded.md" || fx "doctor/b-ledger-folded"
+blind doctor "a reason written over several lines, read as its first line: here the example's own text, on the second" "$(d2_ask b-ledger-folded)"
+# The bindings are read a line at a time, at whatever depth and however
+# indented. A binding written inside another key among them is read as the
+# binding, and one indented with a tab is read like any other.
+d2_good | sed -e 's/^  css_prefix: .*$/  extras:\
+    css_prefix: "--px-"/' > "$D2/b-binding-nested.md" || fx "doctor/b-binding-nested"
+grep -q '^    css_prefix: "--px-"$' "$D2/b-binding-nested.md" && [[ "$(grep -c 'css_prefix' "$D2/b-binding-nested.md")" == 1 ]] \
+  || fx "doctor/b-binding-nested: the file was not written as meant"
+blind doctor "a binding written inside another key among the bindings, and nowhere else: it is read as the binding" "$(d2_ask b-binding-nested)"
+d2_good | sed -e "s/^  css_prefix: /${TAB}css_prefix: /" > "$D2/b-binding-tab.md" || fx "doctor/b-binding-tab"
+grep -q "^${TAB}css_prefix: " "$D2/b-binding-tab.md" || fx "doctor/b-binding-tab: the tab was not written"
+blind doctor "a binding indented with a tab" "$(d2_ask b-binding-tab)"
+# A ledger no YAML reader accepts can still be read. Here the second entry's
+# list mark stands a column short of the first's: both are read as written.
+d2_good | sed '/^deviations: \[\]$/,$d' > "$D2/b-ledger-marks.md" || fx "doctor/b-ledger-marks"
+printf '%s\n' 'deviations:' '   - id: DEV-001' '     rule: USO-08' '     summary: legacy styles predate the tokens' \
+  '     reason: the vendor bundle cannot be rethemed yet' '     status: accepted' '     date: 2026-08-14' \
+  '  - id: DEV-002' '    rule: USO-08' '    summary: the product page is restyled with it' '    reason: one redesign covers both' \
+  '    status: accepted' '    date: 2026-08-15' '```' >> "$D2/b-ledger-marks.md" || fx "doctor/b-ledger-marks"
+blind doctor "a ledger whose second entry begins a column short of its first, which no YAML reader accepts: both are read" "$(d2_ask b-ledger-marks)"
+# The text of a plain value is passed over whatever it holds. A line there
+# shaped like a key, with a quotation mark left open, is one no YAML reader
+# accepts in that place, and it draws no finding.
+d2_good | sed '/^deviations: \[\]$/,$d' > "$D2/b-ledger-keytext.md" || fx "doctor/b-ledger-keytext"
+printf '%s\n' 'deviations:' '  - id: DEV-001' '    rule: USO-08' '    summary: legacy styles predate the tokens' \
+  '    reason: the vendor bundle cannot be rethemed yet' '    status: accepted' '    date: 2026-08-14' '      note: "see' \
+  '    scope: "src/**"' '```' >> "$D2/b-ledger-keytext.md" || fx "doctor/b-ledger-keytext"
+blind doctor "beneath a date, a deeper line shaped like a key with a quotation mark left open, which no YAML reader accepts: it is passed over as the date's text" \
+  "$(d2_ask b-ledger-keytext)"
+# A field written out in full, with a question mark and a colon, is not read.
+d2_good | sed '/^deviations: \[\]$/,$d' > "$D2/b-ledger-full.md" || fx "doctor/b-ledger-full"
+printf '%s\n' 'deviations:' '  - id: DEV-001' '    rule: USO-08' '    summary: legacy styles predate the tokens' \
+  '    reason: the vendor bundle cannot be rethemed yet' '    status: accepted' '    date: 2026-08-14' '    ? scope' '    : "src/**"' \
+  '    ? owner' '    : design-systems' '```' >> "$D2/b-ledger-full.md" || fx "doctor/b-ledger-full"
+blind doctor "a scope and an owner each written out in full, with a question mark and a colon: neither is read, and nothing is said" "$(d2_ask b-ledger-full)"
 
 # ---------------------------------------------------------------------------
 # secret-scan
@@ -1988,6 +2953,141 @@ ar_new k6; ar_ratchet 'echo "ratchet: this history holds no release that holds a
 clean adopt "a published ratchet that says it holds nothing in a project with nothing released to hold" "$(ar_run k6)"
 ar_new c6; ar_ratchet 'exit 0'
 catch adopt "a published ratchet that passes there and does not say so"      "$(ar_run c6)"
+
+# The conformance file, and the doctor that reads it. Before it fills a slot,
+# the rehearsal asks the carried doctor about the file as published, and the
+# doctor has to refuse every value the block states, by the name of its field.
+# The tree gains the real doctor, a line for it on the roster, a version for
+# the pin to be filled from, and a conformance template whose every decision
+# is a slot.
+ar_conf() {
+  mkdir -p "$AR/$CASE/tooling/fse-doctor" && cp "$DOCTOR" "$AR/$CASE/tooling/fse-doctor/fse-doctor.sh" || fx "adoption/$CASE"
+  printf '%s\n' '1.3.0' > "$AR/$CASE/VERSION" || fx "adoption/$CASE"
+  printf '%s\n' '# State' '' '- **FSE Version:** [the release this project follows]' '' 'Nothing has happened yet.' \
+    > "$AR/$CASE/templates/FSE_STATE.md" || fx "adoption/$CASE"
+  sedi 's|^gate all     tooling/toy/check-toy.sh$|&\
+gate all     tooling/fse-doctor/fse-doctor.sh --no-net|' "$AR/$CASE/templates/FSE.md"
+  grep -q '^gate all     tooling/fse-doctor/' "$AR/$CASE/templates/FSE.md" || fx "adoption/$CASE: the doctor's line was not published"
+  cat > "$AR/$CASE/templates/FSE_CONFORMANCE.md" <<'TOYCONF' || fx "adoption/$CASE"
+# Conformance
+
+```yaml
+conformance_schema: 1
+holding: "[holding identifier]"    # local, never a public value
+fse_core_pin: vX.Y.Z
+last_rebase: YYYY-MM-DD
+last_doctor: YYYY-MM-DD
+
+bindings:
+  sql_layout: "[A or B]"
+  css_prefix: "[--prefix-]"
+  cross_module: "[raw-sql, contracts or both]"
+  reference_seed_home: "[directory of the standing seeds]"
+  tier2_present: []               # none yet
+
+deviations: []                    # none recorded
+```
+TOYCONF
+}
+# ar_edit CASE EXPRESSION — one edit to CASE's published conformance template, which has to change it
+ar_edit() {
+  local f="$AR/$1/templates/FSE_CONFORMANCE.md" before
+  before="$(cat "$f")" || fx "adoption/$1"
+  sedi "$2" "$f" || fx "adoption/$1"
+  [[ "$(cat "$f")" != "$before" ]] || fx "adoption/$1: the edit changed nothing"
+}
+# ar_says CASE EXIT TEXT — the rehearsal's verdict on CASE. An exit of EXIT
+# counts only when the run also says TEXT: the rehearsal fails, passes and
+# refuses for many reasons, and a declaration is about one of them.
+ar_says() {
+  local out rc
+  out="$( cd "$AR/$1" && git add -A >/dev/null 2>&1; "$BASH" "$ADOPT" --root "$AR/$1" 2>&1 )"; rc=$?
+  if [[ "$rc" == "$2" ]] && ! grep -qF -- "$3" <<<"$out"; then echo "exit-$rc-without-saying: $3"; return 0; fi
+  verdict "$rc"
+}
+ar_new k7; ar_conf
+clean adopt "a published conformance template whose every decision is a slot, beside the doctor that refuses each" \
+  "$(ar_says k7 0 'the carried doctor refused the conformance file as published')"
+# The doctor reads the first yaml block and no other. A second one beneath it
+# is an illustration, whatever it holds, and is not asked about.
+ar_new k8 k7; printf '%s\n' '' 'An illustration, which the doctor does not read:' '' '```yaml' 'holding: ExampleCo' 'deviations:' '  - id: DEV-001' '```' \
+  >> "$AR/k8/templates/FSE_CONFORMANCE.md" || fx "adoption/k8"
+clean adopt "a second yaml block beneath the first, holding values the doctor does not read" \
+  "$(ar_says k8 0 'the carried doctor refused the conformance file as published')"
+ar_new c7 k7; ar_edit c7 's|^holding: .*|holding: ExampleCo|'
+catch adopt "a published conformance template that names a holding where the slot belongs" "$(ar_says c7 1 'is not refused for holding,')"
+ar_new c8 k7; ar_edit c8 's|^  sql_layout: .*|  sql_layout: A|'
+catch adopt "a published conformance template that makes a choice where the slot belongs" "$(ar_says c8 1 'is not refused for bindings.sql_layout,')"
+ar_new c9 k7
+ar_edit c9 's|^holding: .*|holding: ExampleCo|; s|^fse_core_pin: .*|fse_core_pin: v1.3.0|; s|^last_rebase: .*|last_rebase: 2026-08-01|; s|^last_doctor: .*|last_doctor: 2026-08-01|; s|^  sql_layout: .*|  sql_layout: A|; s|^  css_prefix: .*|  css_prefix: "--ex-"|; s|^  cross_module: .*|  cross_module: raw-sql|; s|^  reference_seed_home: .*|  reference_seed_home: src/|'
+catch adopt "a published conformance template that passes the doctor before a slot is filled" "$(ar_says c9 1 'passes the carried doctor before a single slot is filled')"
+# The fields are read from the file. One the template gains, published with a
+# value, is asked about on the day it is added, and no list here names it.
+ar_new c10 k7; ar_edit c10 's|^deviations: .*|review_cadence: weekly\
+&|'
+catch adopt "a published conformance template that gains a field holding a value nobody decided" "$(ar_says c10 1 'is not refused for review_cadence,')"
+ar_new c11 k7; ar_edit c11 's|^deviations: .*|deviations:\
+  - id: DEV-001\
+    rule: USO-06\
+    summary: legacy styles predate the tokens\
+    reason: the vendor bundle cannot be rethemed yet\
+    status: accepted\
+    date: 2026-08-01|'
+catch adopt "a published conformance template that records a deviation, with a summary and a reason of its own" \
+  "$(v="$(ar_says c11 1 'as published records a deviation')"
+     if [[ "$v" == fired ]] && ( cd "$AR/c11" && "$BASH" "$ADOPT" --root "$AR/c11" 2>&1 ) | grep -qF 'is not refused for deviations.'; then
+       echo "fired-and-reported-the-entry's-fields-as-fields-of-the-file"; else echo "$v"; fi)"
+ar_new c12 k7; ar_edit c12 's|^  tier2_present: .*|  tier2_present: [FSE_POLICE.md]|'
+catch adopt "a published conformance template that lists a Tier 2 file as present" "$(ar_says c12 1 'lists a Tier 2 file as present')"
+ar_new c19 k7; ar_edit c19 's|^  tier2_present: .*|  tier2_present:\
+    - FSE_POLICE.md|'
+catch adopt "the same file listed on a line of its own, as an entry" "$(ar_says c19 1 'holds a list entry under bindings')"
+ar_new c13 k7; ar_edit c13 's|^holding: .*|&\
+holding: ExampleCo|'
+# The doctor of this release reports a field written twice as well, in words of
+# its own, and the rehearsed project's gate would fail on it. The words asked
+# for here are the rehearsal's: it is the one that asks before a slot is filled.
+catch adopt "a published conformance template that states a field twice, the slot first" "$(ar_says c13 1 'states holding twice — the doctor reads the first')"
+ar_new c14 k7; ar_edit c14 's|^  sql_layout: .*|&\
+      per-module, as most projects choose|'
+catch adopt "a published conformance template whose block holds a line that is neither a field nor an entry" "$(ar_says c14 1 'neither a field nor a list entry')"
+# A value the doctor warns about and does not refuse. A warning is not a
+# refusal: the run would pass with the value in place.
+ar_new c17 k7; ar_edit c17 's|^  css_prefix: .*|  css_prefix: "ex"|'
+catch adopt "a published conformance template holding a value the doctor only warns about" "$(ar_says c17 1 'is not refused for bindings.css_prefix,')"
+ar_new c18 k7; ar_edit c18 's|^deviations: .*|deviations: [DEV-001]|'
+catch adopt "a published conformance template whose ledger is written on one line and is not empty" "$(ar_says c18 1 'records a deviation ([DEV-001])')"
+ar_new c20 k7; ar_edit c20 's|^deviations: .*|deviations:\
+  id: DEV-001\
+  rule: USO-06|'
+catch adopt "a published conformance template whose ledger holds the fields of an entry and no list mark" "$(ar_says c20 1 'is not refused for deviations.id,')"
+ar_new c22 c20; ar_edit c22 's|^  tier2_present: .*|  tier2_present:\
+    - FSE_POLICE.md|'
+catch adopt "the same ledger beneath a list that holds an entry: the entry above does not make those fields part of one" "$(ar_says c22 1 'is not refused for deviations.id,')"
+ar_new c21 k7; ar_edit c21 's|^deviations: .*|deviations:\
+- id: DEV-001\
+  rule: USO-06\
+  summary: legacy styles predate the tokens\
+  reason: the vendor bundle cannot be rethemed yet\
+  status: accepted\
+  date: 2026-08-01|'
+catch adopt "a published conformance template that records a deviation whose list mark stands at the margin" "$(ar_says c21 1 'as published records a deviation')"
+# One half without the other. The doctor's line leaves the roster with it, so
+# that the finding is the rehearsal's own and not a gate that failed to start.
+ar_unlist() { sedi '/^gate all     tooling\/fse-doctor\//d' "$AR/$1/templates/FSE.md"
+  grep -q 'fse-doctor' "$AR/$1/templates/FSE.md" && fx "adoption/$1: the doctor's line is still published"; }
+ar_new c15 k7; mv "$AR/c15/tooling/fse-doctor" "$AR/c15/not-carried" || fx "adoption/c15"; ar_unlist c15
+catch adopt "a published conformance template with no doctor carried to read it" "$(ar_says c15 1 'no doctor is carried to read it')"
+ar_new c16 k7; mv "$AR/c16/templates/FSE_CONFORMANCE.md" "$AR/c16/not-published.md" || fx "adoption/c16"; ar_unlist c16
+catch adopt "a carried doctor with no conformance template published for it to read" "$(ar_says c16 1 'no conformance template is published for it to read')"
+ar_new b7
+blind adopt "[B7] a tree that publishes no conformance template and carries no doctor, where the question is not asked and the run says so" \
+  "$(ar_says b7 0 'the conformance file was not asked about')"
+ar_new r3 k7; printf '%s\n' '# Conformance' '' 'No block here.' > "$AR/r3/templates/FSE_CONFORMANCE.md"
+refuses adopt "a published conformance template the carried doctor cannot read"  "$(ar_says r3 2 'could not read the conformance file as published')"
+ar_new r4 k7; sedi 's|^- \*\*FSE Version:\*\* .*|- **FSE Version:** see the VERSION file|' "$AR/r4/templates/FSE_STATE.md"
+grep -qxF -- '- **FSE Version:** see the VERSION file' "$AR/r4/templates/FSE_STATE.md" || fx "adoption/r4: the field was not rewritten"
+refuses adopt "a state template whose version field is not the slot the rehearsal fills" "$(ar_says r4 2 'version field was not filled')"
 
 ar_new r1; ( cd "$AR/r1" && git rm -q -r --cached templates && mv templates not-templates ) || fx "adoption/r1"
 refuses adopt "a tree that publishes no templates"                          "$(ar_run r1)"

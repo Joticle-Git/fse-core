@@ -20,6 +20,525 @@ to a template or a guard that adds no rule.
 
 Dates are the date of the release commit — the commit its tag names.
 
+## [1.15.1] — 2026-12-31
+
+A corrections release. It is not one of the arcs of the Enterprise Assurance programme
+and takes nothing from them. It answers three findings that came from holding an account
+of 1.13.1 against the tags, and four more that reading `fse-doctor` for the third of them
+turned up. The rest of it is the part of the doctor that reads the deviation ledger,
+where changing the code turned up one fault after another: the doctor of every release
+from 1.3.0 read a line of the ledger as a field wherever it stood. Two of the findings
+are errors in this record. The others are in the doctor, in the conformance template it
+reads, and in the doctor's documentation.
+
+1.13.1 found that a conformance file nobody had filled in passed the doctor, and repaired
+what a new adopter copies. It left two things. The doctor went on passing the file as
+every earlier release had shipped it, so a project that had already copied one was told
+nothing. And the template went on shipping a holding name, four bindings and an accepted
+deviation that nobody had chosen, which the doctor passed as soon as the pin and the two
+dates were written.
+
+What a file copied from the template and never opened is told, release by release. Each
+row was observed in SESSION_28 by running that release's own doctor, with `--no-net`, on
+that release's own template:
+
+| Release | Its doctor, on its template as shipped |
+|---------|----------------------------------------|
+| 1.0.0 to 1.2.1 | no doctor, and no conformance template |
+| 1.3.0 to 1.13.0 — thirteen releases | `fse-doctor: clean`, exit 0 |
+| 1.13.1, and the commits 1.14.0 and 1.15.0 are to be cut from | three findings: the pin and the two dates |
+| the same three, with the pin and the two dates written and nothing else | `fse-doctor: clean`, exit 0 |
+| 1.15.1 | eight findings, one for each decision the file holds |
+
+Given the file as any of them shipped it, from 1.3.0 on, the doctor of this release
+reports six findings.
+
+### Fixed — the doctor passed a file nobody had filled in
+- **A value the template shipped is refused.** `holding: ExampleHolding`. A pin on a
+  release earlier than 1.3.0, the first to carry a doctor: a project carries the guards
+  of the release it pins, so a release that holds no doctor cannot be the pin of a
+  project that is running one, and `v1.0.0` was the template's default through 1.13.0.
+  A `last_rebase` or a `last_doctor` earlier than 2026-07-26, the day 1.3.0 was cut:
+  there was no conformance file to rebase and no doctor to run before it, and
+  `2026-01-01` was the default through 1.13.0. A deviation whose summary or reason is
+  the example's own text. Each is valid by its form, which is why the format checks
+  passed it. Each refusal names the value, says where it came from, and says what to
+  write.
+- **The state file's version is held against the pin.** Where `FSE_STATE.md` at the root
+  states a release number in its *FSE Version* field and the conformance file pins
+  another, that is a finding: one fact, written twice. `templates/FSE_STATE.md` shipped
+  `1.0.0` in that field in every release through 1.13.0. The roster published to
+  adopters switches `version-event` off on the ground that the project's pin is read by
+  the doctor, so the doctor is where the two are held together. A field that states no
+  number states nothing, and nothing is held.
+- **A subject the doctor did not read is a refusal.** The structural pass reads the files
+  git tracks under the root. Given a root that is not inside a git repository, a
+  repository that tracks nothing, or one whose every tracked file is under a build or
+  vendor path, it read no file and printed `fse-doctor: clean`. Each now ends the run
+  with exit 2 and says which of the three it is. A clean run says how many files the
+  structural pass read and how many it left out.
+- **The `css_prefix` binding is matched as the text it is.** It was written into a
+  pattern as it stood, so a prefix holding a character the pattern language reads
+  matched more than itself. Written as `.*` it exempted every stylesheet from the token
+  rule, under a warning that the prefix was unconventional, and the run exited 0.
+  Observed at the commit 1.15.0 is to be cut from, on one stylesheet holding a
+  hard-coded colour: one finding under a conventional prefix, none under `.*`. Under
+  this release it is one finding under either.
+- **`tooling/fse-doctor/README.md` gave `v1.2.1` as its example of a pin**, in the
+  passage that says one pin fetches the rules and the matching enforcer. 1.2.1 holds no
+  doctor. The example is `v1.3.0` now, and the file says why. It also says, which it did
+  not, that the `cross_module` binding is held to its form and enforced nowhere.
+
+### Fixed — the doctor gave the fields of a ledger entry to another entry
+Found by reading the code this release was adding to, and observed by running it. The
+doctor of every release from 1.3.0 reads the ledger one way: an entry opened at a line
+beginning `- id:` and at no other, and every field line after it went to whichever entry
+was open, at whatever depth it stood and however many times it was written.
+- **An entry opens at a list mark, whatever key follows it.** An entry written with
+  another key first, such as `- rule:`, was never opened, and its fields went to the
+  entry before it. Observed with two entries. The first accepts one folder of
+  stylesheets against the token rule. The second, written with its rule first, names
+  another rule and is scoped to the source tree. The doctor suppressed the token-rule
+  finding in the source tree, which nobody had accepted, reported the one in the folder
+  that had been, and said nothing of the second entry. Where such an entry was the
+  first in the ledger, or the only one, it was dropped, with nothing said.
+- **What is written inside a field of an entry is not the entry's.** The fields of an
+  entry are the lines at the column of its first line of content. A `scope` written
+  deeper, in a list inside the entry or among the fields of one of its fields, was read
+  as the entry's own. Observed with an entry that states no scope and holds a scope of
+  every path inside another field: every finding of its rule was suppressed, and the
+  run ended clean.
+- **A field written twice is a finding**, and the first is the one read: a key at the
+  margin of the block, a key among the bindings, or a field of one entry. Nothing was
+  said of either, and inside an entry the last was the one read. Observed with an entry
+  scoped to one folder, and a second `scope` line beneath the first that names every
+  path: every finding of its rule was suppressed, and the run ended clean. A file with
+  several authors comes to hold a field twice when two changes to it are merged.
+- **What the reader cannot place is a finding**, where it was dropped in silence: an
+  entry that states no `id`, a field of an entry written with no entry open, and
+  anything on the `deviations:` line itself that is not a way of writing none. `[]`,
+  nothing at all, `~` and `null` each write none.
+- A ledger written as the template shows one is read exactly as it was: every entry
+  beginning `- id:`, its fields beneath at the column of `id`, each written once.
+  `tooling/fse-doctor/README.md` says how the ledger is read, under *How the ledger is
+  read*.
+
+### Fixed — the doctor read a line of the ledger as a field wherever it stood
+Found after the changes above were built: by holding the reader as built against what
+had been notified, by running it on ledgers written at random and holding its reading
+against a YAML parser's, and then by hand. The doctor of every release from 1.3.0 took a
+line that reads like a field for a field of whichever entry was open, whatever stood
+around it. Each of these was observed against the doctor of 1.15.0. Where a bullet
+speaks of a scope, the holding carried two findings of one rule and the run ended clean
+with neither reported, unless the bullet says otherwise.
+- **The fields of an entry stand at one column.** A `scope` written a column short of
+  them was the entry's scope. A line that stands short of the fields is a finding now,
+  and it ends the entry.
+- **The ledger is indented with spaces.** A `scope` indented with tabs stands, to a
+  reader that counts characters, at the column of the fields, and to the eye inside the
+  field above it. It was the entry's scope. A list mark followed by a tab opened no
+  entry, and the fields beneath it went to the entry before. A line of the ledger
+  indented with a tab is a finding, said once, and it ends the entry it stands in.
+- **The ledger ends at the next key at the margin, however that key is written.** Only
+  a key in lower-case letters and underscores ended it. The lines beneath a key written
+  with a capital, a digit or a hyphen were read as part of the ledger above, and a
+  `scope` there went to its last entry. The bindings were read the same way.
+- **A value is written on one line.** A YAML parser reads a value that opens a quotation
+  mark, a bracket or a brace as running to the line that closes it, wherever the lines
+  between stand. The doctor read each of those as a line of its own. A line that reads
+  `scope` and every path, inside a summary left open over three lines, was the entry's
+  scope. A whole entry written inside such a value was read as an entry, and its scope
+  was applied: of the two findings one was reported, and nothing was said of the
+  value. A value left open on its line is now a finding that names the line,
+  wherever on the line it begins: after a key, after a list mark, after the question
+  mark or the colon with which YAML writes a key and its value out in full, after a tag
+  or an anchor. Neither the entry it stands in nor anything beneath it in the ledger is
+  read. Outside the ledger it is a finding too, said once: among the bindings, a
+  pattern on a line named for the token prefix, inside a note left open above it, was
+  read as the prefix.
+- **A block written twice at the margin is read once.** A second `deviations:` block
+  was read as part of the first, and so was a second `bindings:` block. This release
+  reports a key written twice and says the first is read, and the first is what it
+  reads.
+- **A value ends where YAML ends it.** A comment was taken off a value only where no
+  quotation mark stood after its sign. One that held a mark stayed in the value: a
+  status or a date followed by such a comment was refused as malformed, and a rule or a
+  scope followed by one matched nothing, with nothing said.
+- **A line that says there is no ledger, over one, is a finding.** `deviations: []` with
+  entries beneath it is the template's own line, left in place above a first entry. The
+  entries were read and are still read, so that the line is the one thing to repair.
+- **The text of a value is passed over, and an entry written as text has no fields.**
+  What stands deeper than the key or the list mark a value belongs to is that value's
+  text: a folded or a literal block, or a plain value written over lines. It is held to
+  none of the rules above. An entry written as a block of text straight after its list
+  mark is reported as an entry that states no `id`, where it was passed over. So is
+  one written in braces on one line, which a YAML reader takes in full: what stands
+  inside braces is not read. And so is one written as a list, or as a key or a value
+  under a mark of its own: a second mark after the entry's list mark, on its line or
+  first beneath it, is the entry's first line of content, and the lines beneath are
+  inside it.
+- **Three times the reader built here was weaker than the one it replaces, and none of
+  the three forms was committed.** As first built it took a line that stands short of
+  an entry's fields for a field of that entry, which let a scope written inside one
+  field be read as the entry's where the doctor of 1.15.0 had never opened the entry.
+  It read an entry written as a block of text as an entry, which the doctor of 1.15.0
+  does not. And it read an entry written as a list, or as a key or a value under a
+  mark of its own, as an entry with fields: a list mark followed by a second mark was
+  taken for a mark alone, and a deeper list mark standing first beneath an entry's mark
+  was passed over without fixing the column of the fields. A scope written there was
+  applied, where the doctor of 1.15.0 reports both findings. The first was found by
+  holding the code against its notification; the second by hand, with a YAML parser
+  beside the doctor; the third by a planted defect that no proof caught, which read
+  one such line better than the reader did. The session record lists every fault found
+  in what the session built.
+
+### Changed — the conformance template
+- **Every decision in `templates/FSE_CONFORMANCE.md` is a slot.** The holding and the four
+  bindings are published in square brackets, as the pin and the two dates have been
+  placeholders since 1.13.1. The doctor refuses each one left as it was published, under
+  the name of its field.
+- **The template ships only what is true of a project that has decided nothing:** no
+  deviation recorded, and no Tier 2 file present. The example of a ledger entry is shown
+  beneath the block, where the doctor does not read it. Through 1.15.0 it sat inside the
+  block, as a departure the project was recorded as having accepted.
+- **The field reference says how an entry of the ledger is written**: one entry to a
+  block, each beginning with a list mark and carrying an id, its fields beneath at one
+  column and indented with spaces, each on a line of its own with its value on that
+  line, written once. It says the doctor reads the ledger a line at a time and is not a
+  YAML parser, and what it reports. No line of the block changes for it.
+- **`templates/ONBOARDING_PROMPT.md`**: step 6 says every decision in the file is a slot
+  or a placeholder that the doctor refuses, has the session ask for the holding and for
+  any binding it could not determine, and tells it not to write a plausible value where
+  the operator has not decided. Step 4 says the state file's version is the number of
+  the release tag, and that the doctor holds it against the pin.
+
+### Changed — the rehearsal asks before it fills
+- **`tooling/adoption-rehearsal` asks the carried doctor about the conformance file as
+  published, before it fills a slot**, and fails unless every value the file states is
+  refused under the name of its field. The fields are read from the file and not from a
+  list the rehearsal keeps, so a field added to the template with a value in it is a
+  finding on the day it is added. Three fields state no decision and are held another
+  way: the format version, and the two lists, which must be published empty.
+- It fails as well on a field stated twice, since the doctor reads the first; on a line
+  of the block that is neither a field nor a list entry, since nothing was asked about
+  it; on a template published with no doctor to read it; and on a doctor carried with no
+  template for it to read.
+- It reads the ledger of the published template as closely as the rest of the block. A
+  list mark at any column is an entry of a list, and a field written under the ledger
+  with no entry open is asked about like any other field.
+- It fills the holding, the four bindings and the state file's version, as onboarding
+  does, and refuses when the state file's version field does not hold the version once
+  it has.
+- One blind form is declared and planted: a tree that publishes no conformance template
+  and carries no doctor. There is nothing to ask, the rehearsal passes, and its closing
+  lines say the question was not asked.
+
+### Changed — proofs
+- **`tooling/blind-spot-proofs/prove.sh`**: the doctor's declarations go from 23 to 206
+  and the rehearsal's from 14 to 35. Each new control counts only when the run names
+  the finding, so a guard that fails for another reason confirms nothing. A control of
+  the ledger reader also names findings that have to be absent: an exit cannot tell a
+  scope that was applied from one that was applied to the wrong entry. Every form
+  listed under *What this cannot see* in the doctor's README is planted, and the run is
+  shown doing what the README says of it: silent, or loud only through a finding that
+  goes unsuppressed. Every finding the README lists as one that valid YAML draws, by
+  decision, is planted and shown firing.
+- The dates in the harness's first holding moved from `2026-01-01`, which the doctor
+  now refuses, to days after the floor.
+
+### Changed — the ceiling on the enforcement run
+- **`templates/ci/fse-gates.yml`, and the copy this repository runs: the ceiling on the
+  roster job goes from 120 minutes to 300.** This release makes the roster cost more.
+  The harness gains 204 declarations, among the slowest in it, and the rehearsal runs
+  the harness a second time. Run in two fresh clones while the machine was doing other
+  work, the enforcement side took 109 minutes, against a ceiling of 120 that was set
+  for a roster which took 34. A run cut off at the ceiling is a red check with nothing
+  in the change to repair. 300 is not a measurement of the three systems, on which
+  nothing has run. Nothing else in the definition changes.
+
+### Corrected — two statements in this record
+Neither is rewritten. Each gains a dated correction directly beneath it, and the
+statement stands above it as it was written.
+- **The note on provenance under 1.13.1.** It says the `v1.0.0` tag was created in
+  1.13.0, and that this turned the template's default pin from a loud failure into a
+  silent pass. The tag names the first commit this repository versioned, and the record
+  shows the doctor reading it in the session that built the doctor, before any release
+  carried one. What 1.13.0 created is a tag of that name inside a repository the proof
+  harness builds and throws away.
+  The default passed from 1.3.0, the first release it existed in.
+- **One paragraph of the SESSION_20 entry in `FSE_STATE.md`**, on what a published
+  analysis of a vendor's desktop client did and did not show. It named no source for any
+  of it. Held against five sources read on 2026-12-31, one of its statements is
+  contradicted and one does not hold as written. No rule rested on either.
+  `docs/methodology/conformance-defaults/SOURCES-2026-12-31.md` names the sources and
+  what was taken from each.
+
+### For a project that adopted before 1.13.1
+The doctor that refuses these values reaches a project only when it carries this
+release. Until then the doctor it copied passes every one of them. Each can be found by
+hand, in two files.
+
+In `FSE_CONFORMANCE.md`:
+- `holding: ExampleHolding`. The template's example. Write the holding's own identifier.
+- `fse_core_pin: v1.0.0`. The default from 1.3.0 to 1.13.0, and a release that holds no
+  doctor. Write the tag of the release whose `tooling/` the project carries.
+- `last_rebase: 2026-01-01` and `last_doctor: 2026-01-01`. The defaults over the same
+  releases. Write the day the project last took a release, and the day its doctor last
+  ran.
+- The four bindings as the template had them: `sql_layout: A`, `css_prefix: "--ex-"`,
+  `cross_module: raw-sql` and `reference_seed_home: src/Database/Seeds/`. Any of them
+  may be right for the project, and each is right only if somebody decided it. The
+  doctor of this release cannot tell which, and passes all four.
+- A deviation `DEV-001` whose summary reads `one-line description of the deviation`. It
+  records a departure from USO-06 that nobody accepted. It suppresses no finding, since
+  the doctor checks no rule under that name. Remove it, and leave `deviations: []`.
+
+In `FSE_STATE.md`:
+- `- **FSE Version:** 1.0.0` under *Identity*. The state template's default through
+  1.13.0. Write the number of the release the project pins.
+
+A project that adopted at 1.13.1 or later, and before this release, was made to write
+the pin and the two dates, and the state template it copied held no number. It checks
+the holding, the four bindings and `DEV-001`.
+
+### For a project moving its pin to 1.15.1
+1. Replace `tooling/` with this release's, whole.
+2. Run `bash tooling/fse-doctor/fse-doctor.sh`. A conformance file that passed the
+   doctor of an earlier release fails this one wherever it holds one of the values
+   listed above, the four bindings excepted. Each finding says what to write. A project
+   that filled its file in sees none of them.
+3. If `FSE_STATE.md` states a release other than the pin, the doctor says so under
+   `claim`. Moving the pin makes the state file's number stale by itself: move both.
+4. If the `css_prefix` binding holds a character a pattern reads — any of
+   `. * + ? ( ) [ ] { } | ^ $` or a backslash — it is matched as text from this release.
+   A stylesheet that was exempt from the token rule because the prefix matched more
+   than itself is read now, and may show findings it did not show before. One that was
+   read because the prefix, taken as a pattern, did not match its own text is exempt
+   now, as the file that declares the tokens.
+5. If the doctor is run on a root that is not inside a git repository, or on one whose
+   every tracked file is under `bin/`, `obj/`, `node_modules/`, `dist/`, `.git/` or
+   `artifacts/`, the run ends with exit 2 where it used to print clean.
+6. If the deviation ledger holds an entry that does not begin `- id:`, the result
+   changes. An entry that was dropped is read: it is held to what every entry is held
+   to, and its scope suppresses what it names. Fields that went to the entry before go
+   back to their own, so a finding that was suppressed by a scope nobody wrote for its
+   rule is reported, and one that was reported against an accepted deviation is
+   suppressed.
+7. If an entry holds a list, or a field with fields of its own, what is inside is no
+   longer read as the entry's. A scope taken from there suppresses nothing now, and a
+   status, a date or a reason taken from there is reported missing unless the entry
+   states its own. The same is true of fields written deeper than the entry's `id`.
+8. If the block states a field twice — at its margin, among the bindings, or in one
+   entry — that is a finding, and the first is the one read. Inside an entry the last
+   used to be. Where the two differ, find out which the project meant before taking
+   one out.
+9. An entry with no `id`, a field of an entry with no list mark before it, and anything
+   on the `deviations:` line other than `[]`, `~`, `null` or nothing at all, are each a
+   finding where they were passed over. So is an entry written as a block of text, as
+   plain words, or in braces on one line, straight after its list mark. So is one
+   written as a list, with a second list mark after the first, on its line or beneath
+   it. Where that second mark was followed by `id:`, the doctor of 1.15.0 read the list
+   as the entry.
+10. If the ledger holds a line that stands short of its entry's fields, or one indented
+    with a tab, that is a finding, and the entry it stands in ends there. A scope
+    written on such a line was the entry's through 1.15.0, and suppresses nothing now.
+11. If the ledger holds a value that opens a quotation mark, a bracket or a brace and
+    closes it on a later line, that is a finding, and neither the entry it stands in
+    nor any entry beneath it is read. Every finding they scoped is reported until the
+    value is written on one line, or as a folded block. A quoted value wrapped over
+    lines is valid YAML, and so is a bracketed one: the doctor reads a value on one
+    line. The same value anywhere else in the block is a finding too. So is one shape
+    of a plain value: begun on the line after its key and written over several lines,
+    with a later line that stands no deeper than the first and begins with a quotation
+    mark, a bracket or a brace it does not close.
+12. If `deviations:` or `bindings:` stands twice at the margin, the second block is no
+    longer read. What its entries scoped is reported, and a binding stated only there
+    is reported missing.
+13. If a key at the margin beneath the ledger or the bindings is written with a
+    capital, a digit or a hyphen, the lines beneath it are no longer read as part of
+    the block above. A scope or a binding that was read from there is not.
+14. If `deviations: []`, `~` or `null` stands on the line with entries beneath it, that
+    is a finding. Take it off the line. The entries are read as they were.
+15. If a value is followed by a comment that holds a quotation mark, the value ends
+    before the comment. A status or a date that was refused as malformed for it passes,
+    and a rule or a scope that matched nothing for it is applied.
+16. Run `bash tooling/gates/run-gates.sh --where ci`. The ratchet runs the proofs of your
+    last release against these guards.
+    If your last release carried the 1.15.0 guards, expect no finding and nothing listed
+    as stricter. SESSION_28 observed that against the commit 1.15.0 is to be cut from:
+    the proofs released there confirm 491 declarations, all 491 hold against these
+    guards, and all 22 released roster lines are still run. If it carried the 1.14.0
+    guards, expect the four declarations of `declaration-coverage` that 1.15.0 lists as
+    stricter, and no finding: 359 of 363 hold, and all 21 roster lines are still run.
+    Neither was observed in a project that had adopted, released and then moved its
+    pin: the rehearsal adopts at this release. A finding there is in a check of your
+    own.
+17. If you copied `templates/ci/fse-gates.yml`, you keep the ceiling you copied. Your
+    enforcement run costs more from this release: the published roster runs the harness
+    there, you carry the harness, and the harness is longer. If your runs come near
+    your ceiling, raise it from what they take.
+
+### What this release does not close
+- **A value typed over a default and still wrong.** A pin on any release from 1.3.0 on
+  that the project does not follow, and with the network off one that does not exist. A
+  date on or after the floor that is not the day it happened, one that has not come yet
+  included. Each is valid, and cannot be told from a decision.
+- **A binding left at an example an earlier template shipped.** `A`, `"--ex-"`,
+  `raw-sql` and `src/Database/Seeds/` are each a choice a project may have made, and the
+  doctor passes them. A wrong prefix or layout is usually loud in the structural pass
+  and a wrong seed home is a warning. A wrong `cross_module` is nothing: that binding is
+  held to its form and enforced nowhere, in this release or any before it.
+- **The example deviation, reworded.** The refusal is keyed to the two sentences the
+  template shipped. An entry that keeps the example's rule, scope and date under words
+  of its own passes. An entry's date is held to its form only: what it is the date of
+  has never been defined, and a departure can be older than the file that records it.
+  Defining it is the operator's.
+- **The ledger is read a line at a time, and what the reader does not know it passes
+  over.** A field of an entry it does not know, whether written once or twice: a known
+  field misspelt is one of those, and so is one whose key is written in quotation marks,
+  followed by a space before its colon, or written out in full with a question mark and
+  a colon. It is loud only through what goes missing: an entry written so throughout is
+  reported as one that states no `id`. A folded, a literal or a plain value written
+  over several lines, which is read as its first, and a value on the line after its
+  key, which is not read. What is inside a field of an entry, or inside brackets or
+  braces: a `scope` written as a list of globs scopes nothing, and the findings it was
+  meant to cover are reported, and an entry written in braces is reported as one that
+  states no `id`. A value written after a tag or an anchor, which is read with it.
+  The bindings, which are read at whatever depth and however indented. Each is stated
+  in the doctor's README and planted.
+- **A ledger that no YAML reader accepts can still be read, and can still end clean.**
+  The doctor is not a YAML parser. It refuses what was found to change whose field a
+  line is, or what a value says. The way it reads a line follows the places YAML's
+  grammar lets a value begin in a block, and that it follows all of them is an
+  argument, not a proof. The ledgers written at random show what their writer can
+  write. Four times a reader that suppressed nothing wrongly on any of them was then
+  found at fault by other means: by asking how a value that runs over lines is read,
+  which none of the first fifteen hundred held; by hand, in shapes the first three
+  thousand did not hold; by reading the code against its notifications, in a shape
+  that four thousand five hundred did not hold; and by a planted defect that no proof
+  caught, in shapes that none of six thousand held.
+- **Nothing bounds what the roster costs.** The harness grows with every guard, the
+  rehearsal runs it a second time, and the ratchet runs the proofs of the last release
+  twice more. This release raises the ceiling on the enforcement run and makes nothing
+  cheaper. On the slowest of the three systems the roster may come to need more than
+  any ceiling allows, and nothing has run on any of them.
+- **A project that adopted before 1.13.1 runs the doctor it copied then.** Nothing here
+  changes what that doctor reports. The list above is all that reaches it.
+- **The state file's version is read in one field.** A stale number elsewhere in the
+  file, one beside the pinned number in the same field, and a state file that is not at
+  the root are not seen.
+- **The pin is not held to the guards.** The doctor does not know which release it was
+  itself published in, so a project that pins one release and carries the `tooling/` of
+  another is told nothing.
+- **The doctor's blind forms are outside the scheme `declaration-coverage` reads.** They
+  are stated in its README and planted in the harness, and nothing counts one against
+  the other. Recorded debt, unchanged.
+- **The retained copy that Universal Standing Order 18 asks for.** The sources of the
+  second correction are named, with what was taken from each. The pages are not copied:
+  they are other people's copyrighted work, and this repository is public. If a page is
+  edited or withdrawn, what was read cannot be recovered from this record. Where such a
+  copy may be kept is a decision the methodology has not made.
+- **Nothing in this release has run on Linux, on macOS, or under bash 3.2**, and no
+  enforcement point has run it. The same is true of 1.14.0 and 1.15.0.
+
+### Notes
+- **A patch, and not one without effect.** No standing order or protocol step is added,
+  altered or withdrawn, and the methodology block is not edited: by the rule at the top
+  of this file, a correction to a template and a guard that adds no rule. It does change
+  what a project's doctor reports. A conformance file holding a value nobody set passed
+  the doctor of every release before this one, and fails the doctor of this one. 1.13.1
+  could say that no existing holding's conformance was affected. This release cannot,
+  and that is what it is for.
+- **It reverses one decision 1.13.1 recorded.** That release left `holding:
+  ExampleHolding` in the template on the ground that it reads as an example. To a person
+  it does. To the doctor it is a holding.
+- **It stands on two releases that have not been cut.** The branch is made from the
+  commit 1.15.0 is to be cut from, which stands on the one for 1.14.0. If either is cut
+  from another commit, this branch is moved onto it first and the ratchet is asked
+  again.
+- **Held against 1.13.1**, the newest release: the proofs released with it confirm 94
+  declarations against their own release, 88 of them against this tree, and six are listed
+  as stricter. They are the same six the ratchet listed at 1.15.0, line for line. 1.13.1
+  holds no roster.
+- **Held against the commit 1.15.0 is to be cut from**, asked ahead of time with `--base`:
+  491 declarations, 491 confirmed, none stricter, none waived, and all 22 released roster
+  lines run as that commit ran them. Held the same way against the commit 1.14.0 is to be
+  cut from: 363 declarations, 359 confirmed, four stricter, and all 21 released roster
+  lines. The four are the ones 1.15.0 lists.
+- **What the roster costs.** With nothing else running, the session side took 31 minutes
+  on the machine it was written on, where the roster of 1.15.0 took 17: the harness 14 of
+  them and the rehearsal 15. The pre-push hook is the session side, and a push waits that
+  long. The enforcement side was first run in two fresh clones while the machine was doing
+  other work of the session, and took 109 minutes each time, against a ceiling of 120. The
+  twelfth addendum was filed on that figure and the ceiling went to 300. Run in two more
+  clones after the thirteenth addendum, beside the session's other runs again, it took 104
+  minutes each time. The ratchet's share: 33 seconds against 1.13.1; 29 minutes, with
+  other work running, against the commit 1.15.0 is to be cut from; and from the day this
+  release is tagged, the proofs of this release, twice, on every change. 300 is not a
+  measurement of the systems it applies to, and the first run on each is what it should be
+  set from.
+- Proofs at release: `prove.sh` confirms **695 declarations** by observation, against 491
+  at 1.15.0. `declaration-coverage` reads **16 guards, each with a control, and 109
+  declared forms — 94 planted, 15 justified unprovable, 0 unaccounted.** It does not read
+  the doctor, whose forms are stated in its README and planted in the harness. Both
+  derived by running them in SESSION_28.
+- **One hundred and sixty-four defects were planted, one at a time**, 132 in the doctor
+  and 32 in the rehearsal, and the new proofs of each guard run against every one: a
+  default accepted, a floor moved by a day, lines written deeper than an entry read as its
+  fields, a tab not reported, reading on beneath a value left open, a comment read as a
+  key, a rehearsal that never asks its question, and so on. Each turned at least one proof
+  red, against the guards and the proofs this release carries. Each run was stopped at its
+  first red proof, so nothing here says how many proofs catch a defect. Held against the
+  guards of 1.15.0, 116 of the doctor's 183 new declarations do not hold, and none of the
+  rehearsal's 21 does. Six defects stayed alive along the way. In five the guard was right
+  and a proof, or the defect as planted, was not. In the sixth the guard was wrong: the
+  defect read an entry written as a list better than the reader did, and the reader was
+  corrected. The session's entry says which. All of this was done by hand, with scripts
+  that are not part of the repository. It shows the proofs discriminate on the day they
+  were written, and nothing repeats it.
+- **The reader of the ledger was held against a YAML parser**, PyYAML 6.0.3, on seven
+  thousand five hundred ledgers written at random, in five sets of fifteen hundred. The
+  fifth was written after the thirteenth addendum, with the shapes it names. On none did
+  the doctor of this release suppress a finding that no entry was written to scope. On
+  none of the 2,389 the parser accepts did it suppress one that the parser does not give
+  the entry. No ledger written only in ways meant to draw no finding drew one. The doctor
+  of 1.15.0, on the first set: 115 ledgers on which it suppressed what no entry was
+  written to scope, 32 that the parser accepts on which it suppressed what the parser does
+  not give the entry, and 167 on which the two readings differed with nothing said. Most
+  of those ledgers were written to be wrong, and the figures say nothing of how often a
+  project's ledger is. The test is a statement about what its script writes: four times a
+  reader showed nothing on it and was then found at fault by other means, the fourth time
+  after six thousand. The session's entry gives every figure. The scripts are not part of
+  the repository.
+- Fourteen notifications precede this release under
+  `docs/methodology/conformance-defaults/`: the opening artifact and thirteen addenda.
+  Eight addenda were filed before the change they describe was written anywhere: the
+  third, on the ledger reader; the fourth, on a field written twice; the sixth to the
+  ninth, each on a way the reader took a line for something a YAML reader does not;
+  the twelfth, on the ceiling of the enforcement run; and the thirteenth, on an entry
+  written as a list. The ninth names one correction
+  that was in a copy of the doctor when it was filed. Five were not, and each says so.
+  The first was filed after a first form of its change was
+  written in the working tree. The second names two changes, one filed before it was
+  written and one already in the working tree. The fifth says where the reader as built
+  departs from the third, and was filed before the doctor of this repository held that
+  reader; it also names three smaller changes that were in the working tree already.
+  The tenth does for the sixth to the ninth what the fifth did for the third: it was
+  filed before the doctor of this repository held their reader, after one fault it
+  names was corrected in a copy and four proofs were written in the working tree. The
+  eleventh changes no line of the doctor. It says of two ways of writing an entry what
+  the reader as built does with them, which no addendum had said, and was filed after
+  six proofs, a paragraph and a table row of the doctor's README, and two sentences of
+  this file were written in the working tree. Nothing any of the fourteen describes
+  was committed before it was filed.
+- **No plan was approved for this release.** The operator was asked whether to open a
+  session that corrects the 1.13.1 release note, corrects the telemetry sentence in the
+  record, and makes the doctor refuse the old template defaults, and answered "Keep
+  going". Those three are Directed. Everything else here is Inferred, and is listed in
+  `FSE_STATE.md` for the operator to confirm or reject: every further finding and what
+  was done about each, the slots, the question the rehearsal asks, that the corrections
+  are made by addition, and that this is a patch.
+
 ## [1.15.0] — 2026-12-31
 
 The second release of the Enterprise Assurance programme, and the first part of its
@@ -632,6 +1151,21 @@ changed, and is now a planted proof.
   what turned this template's default from a loud failure into a silent pass. The
   repair of one guard degraded a default somewhere else, which no single-guard check
   would surface.
+- **Correction, 2026-12-31, by SESSION_28.** The note above is wrong about the tag, and
+  stands as it was written. The `v1.0.0` tag of this repository names the first commit
+  it versioned, and carries the date 2026-06-01. A tag's date is whatever its maker
+  wrote, so the record is what this rests on: the SESSION_09 entry in `FSE_STATE.md`
+  records the doctor being built, in the commit `7ef459e` of 2026-07-17, and its drift
+  check run live against a pin on `v1.0.0` and answered "3 releases behind". That is
+  before any release carried a doctor. What 1.13.0 created is a tag of the same name
+  inside a repository that the proof harness builds for `notification-gate` and throws
+  away, and no project's doctor reads it. So no repair to a guard degraded this default.
+  It passed from 1.3.0, the first release to carry the template and a doctor: run in
+  SESSION_28, the doctor of each of the thirteen releases from 1.3.0 to 1.13.0 reports
+  that release's own template clean. Nor does the note's conclusion hold, that no check
+  of a single guard would have surfaced it. Running the doctor on the template it
+  shipped beside would have, in any of those releases, and nothing ran that until
+  1.15.1, where `tooling/adoption-rehearsal` does.
 
 ### Notes
 - Patch, not minor: no standing order or protocol step is added, altered or
@@ -1128,6 +1662,7 @@ conformance claim contradicted. Minor bump, consistent with 1.1.0, 1.2.0 and 1.3
   Orders 1–11, Session Numbering & Artifact Lifecycle, and the Module Pattern
   (Context-Bounded Context).
 
+[1.15.1]: https://github.com/Joticle-Git/fse-core/releases/tag/v1.15.1
 [1.15.0]: https://github.com/Joticle-Git/fse-core/releases/tag/v1.15.0
 [1.14.0]: https://github.com/Joticle-Git/fse-core/releases/tag/v1.14.0
 [1.13.1]: https://github.com/Joticle-Git/fse-core/releases/tag/v1.13.1

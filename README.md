@@ -2,7 +2,7 @@
 
 **The constraint-based AI development methodology.**
 
-**FSE methodology version: 1.15.0**
+**FSE methodology version: 1.15.1**
 
 ---
 

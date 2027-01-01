@@ -319,7 +319,8 @@ Bedrock Authoring Guard: nothing below is ground truth until cleared.
 ================================================================
 Every section below carries an explicit operator decision — made in SESSION_01,
 or in the session that approved the change — except these. The first two were
-opened in SESSION_26, the last two in SESSION_27:
+opened in SESSION_26, the third and fourth in SESSION_27, and the fifth in
+SESSION_28:
 
 1. Gates — whether the platform requires the enforcement point. The roster
    names the file that defines the independent run. Whether a change can reach
@@ -351,6 +352,14 @@ opened in SESSION_26, the last two in SESSION_27:
    own, or approval is bound to something a session cannot hold, has not been
    decided. Until it is, a change to a guard, to the roster, to a waiver or to
    an exception is approved by nobody but whoever made it.
+5. Gates — what the rehearsal asks. One sentence in that section, on the
+   question the rehearsal puts to the carried doctor before it fills a slot,
+   and with it the change that sentence describes: what `fse-doctor` refuses,
+   what the conformance template publishes, and what the rehearsal holds the
+   two to. Built in SESSION_28 with no plan approved, on the operator's answer
+   to a question about three corrections, and listed one by one in
+   `FSE_STATE.md` under *Inferred elements awaiting confirmation*. Not yet
+   confirmed.
 ================================================================
 
 ## Project Identity
@@ -443,7 +452,7 @@ How Universal Standing Order 20 binds in this repository.
 - **Records.** The changelog, the state file and the filed notifications say what was true when they were written. The doc-paths gate reads their links and not the paths they mention, and they are named as records on its roster line so that the exclusion is reviewed with the roster.
 - **The base.** The secret scan's history gate and the notification gate read from the commit released as v1.13.1 forward. The base bounds the gate, not the audit: both were run over all history when the base was set, and `tooling/gates/README.md` records what each found before it.
 - **The floors.** `counter-point` reads from session 24 and `run-provenance` from session 20, the sessions that introduced each rule. Both guards default to the first session; the floors are written on their roster lines so that the exemption is one somebody can see.
-- **The rehearsal.** `tooling/adoption-rehearsal` builds a project from `templates/` and `tooling/` as they stand, clones it the way a colleague on a default Windows installation receives it, and runs that project's roster on both sides. It is on this roster because every other check here reads this repository, and what this repository publishes is used somewhere else.
+- **The rehearsal.** `tooling/adoption-rehearsal` builds a project from `templates/` and `tooling/` as they stand, clones it the way a colleague on a default Windows installation receives it, and runs that project's roster on both sides. Before it fills a slot, it asks the carried doctor about the conformance file as published, and fails unless every value that file states is refused by the name of its field: a file that passes before anybody has opened it states a holding, a pin and a set of choices on nobody's behalf. It is on this roster because every other check here reads this repository, and what this repository publishes is used somewhere else.
 - **Carried and owned.** The list beside the boundary guard declares the guards' own files and travels with them. This repository's own exception is in `.fse-boundary`, which is where an adopter writes theirs.
 - **The connector audit.** This repository tracks no client configuration of its own; what it holds of that kind is the settings file it publishes. The audit is given that file by name, so that there is something for the gate to read in every clone. Without the name it passed in the one clone that held a local, untracked settings file, and refuses in a fresh clone, which is what the enforcement point checks out — found in SESSION_26 by running this roster from a fresh clone, which nothing had done before. A local settings file is still read where there is one, and the audit's closing line says so.
 - **The ratchet.** `tooling/control-ratchet` holds every change to the last release: the newest tag whose name begins with `v`, on a commit that `origin/main` holds. A tag placed anywhere else is not a release. It runs the proofs that release held against the guards as the release shipped them and against the guards as they stand, and fails when a control the release confirmed is no longer confirmed. A guard that became stricter is listed and passes. The released roster is held the same way: every line the release ran is still run, with the same arguments, on at least the same sides. Both rosters are read by the release's own `check-gates.sh`, not by the copy in the change. What a change cannot keep is waived by name, with the reason, in `.fse-ratchet`; this repository holds no such file. A released proof script, or the released roster, is waived whole only where the run itself observed that it cannot be held line by line. `tooling/declaration-coverage` requires every guard to carry a control, because a control is the one proof that stops passing when a guard is weakened.
