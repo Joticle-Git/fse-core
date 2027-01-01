@@ -484,6 +484,7 @@ expected to be closed; none is scheduled until the operator says so.
 | SESSION_25 | 2026-12-30 | VALIDATE path audit, `path-sanitizer`, `declaration-coverage`, deny-by-default template — v1.12.0 → v1.13.0 | success | (no separate report — recorded inline under Session History) |
 | SESSION_26 | 2026-12-30 | Enterprise Assurance arc 1 — Universal Standing Order 20, Independent Enforcement: one gate roster and entry point, a build-server workflow, a verifiable hook, and the onboarding wiring (absorbs phase 4 of the Security & Isolation specification) — v1.13.1 → v1.14.0 | partial | (no separate report — recorded inline under Session History) |
 | SESSION_27 | 2026-12-31 | Enterprise Assurance arc 2, first part — the control ratchet: the last release's proofs and roster, held against every change. The approval half of the arc waits for the operator's decision on identity — v1.14.0 → v1.15.0 | partial | (no separate report — recorded inline under Session History) |
+| SESSION_31 | 2027-01-01 | Enterprise Assurance arc 2, first part — the first branch's correction, and its two sessions, merged into this one — v1.15.0, not yet released | in progress | (no separate report — recorded inline under Session History) |
 
 ## Session History
 
