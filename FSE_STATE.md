@@ -15,7 +15,7 @@ This file is written twice in every session: once at VERIFY, to claim the sessio
 - **Tests:** `tooling/blind-spot-proofs/prove.sh` runs every guard against a planted violation, a clean case, and each form the guard declares it cannot see. It is a gate on the roster.
 - **Lint:** N/A — none configured
 - **Type check:** N/A — not applicable
-- **Last verified:** 2027-01-01, by SESSION_29 — session-run. The enforcement point's one run was against the commit before this session's.
+- **Last verified:** 2027-01-01, by SESSION_30 — session-run. The enforcement point's newest run, `53154095731`, was against the commit before this session's, and was green.
 
 The gate is the roster in `FSE.md` under *Gates*, run through its entry point and nothing else:
 
@@ -27,19 +27,19 @@ Where each run of it stands. Universal Standing Order 20 makes the first row pre
 
 | Where | State |
 |-------|-------|
-| The session | Run by SESSION_29 on 2027-01-01, on one Windows 11 machine under Git Bash, against the working tree this record was committed from: every gate on the session side passed. **Session-run.** |
-| The pre-push hook | Mounted on 2026-12-31 in the clone SESSION_26 worked in. A hook lives in a clone: any other clone has none until `bash tooling/gates/install-hooks.sh` is run in it. It ran once, when the operator pushed this branch on 2026-12-31, and passed. What it ran was the roster of the branch then checked out, which was not this one: the hook reads the checkout and not the commits being pushed, as *Known Technical Debt* says. |
-| The enforcement point | `.github/workflows/fse-gates.yml`. **It has run once**, as run `53109526700`, against `05bc525`, when the branch was pushed: Linux passed, Windows passed, and macOS passed every gate and was cancelled at its ceiling, so the check was red. **It has not run against the commit this record was committed from**, which carries the correction. |
+| The session | Run by SESSION_30 on 2027-01-01, on one Windows 11 machine under Git Bash, against the working tree this record was committed from: every gate on the session side passed. **Session-run.** |
+| The pre-push hook | Mounted on 2026-12-31 in the clone SESSION_26 worked in. A hook lives in a clone: any other clone has none until `bash tooling/gates/install-hooks.sh` is run in it. It has run at both pushes of this branch, and passed. At the first, on 2026-12-31, what it ran was the roster of the branch then checked out, which was not this one: the hook reads the checkout and not the commits being pushed, as *Known Technical Debt* says. At the second, on 2027-01-01, this branch was checked out: 19 gates. |
+| The enforcement point | `.github/workflows/fse-gates.yml`. **It has run twice.** Run `53109526700`, against `05bc525`: Linux passed, Windows passed, and macOS passed every gate and was cancelled at its ceiling, so the check was red. Run `53154095731`, against `4f1d9b4`, which carries the correction: **green on Linux, macOS and Windows**, 18 gates and 365 declarations on each, macOS in 2 minutes 13 seconds. **It has not run against the commit this record was committed from**, which changes the record and nothing a gate executes. |
 | The platform rule | **Not set.** Until it is, the enforcement point's run blocks nothing, and this repository does not meet the order it publishes. |
 
 ## Current Blockers
 
-Nothing blocks work in the repository. The branch `enterprise/arc-1-independent-enforcement` was pushed on 2026-12-31 and the enforcement definition ran once, against `05bc525`. It was red: every gate passed on Linux, on Windows and on macOS, and the macOS job was cancelled at its ceiling. SESSION_29 corrected what made it slow. What stands between the branch and a release is the operator's, in this order:
+Nothing blocks work in the repository. The branch `enterprise/arc-1-independent-enforcement` is on the remote at `4f1d9b4`, and the enforcement definition's run against that commit is green on Linux, macOS and Windows. What made the first run red is corrected and seen to be. What stands between the branch and a release is the operator's, in this order:
 
-1. **Push the branch again.** The commit that carries the correction has not left the machine it was written on. The push starts the second run. On macOS the two guards that took 43 minutes should take seconds: that is an inference until the run has happened, and if the run is red again, what it finds is fixed before anything else is done. The pre-push hook runs the session side of the roster of whichever branch is checked out: with this branch checked out that took under ten minutes on this machine.
+1. **Push the branch once more.** The commit this record is committed from changes the record and the release notes only, and has not left the machine it was written on. The pre-push hook runs the session side of the roster of whichever branch is checked out: with this branch checked out that takes about ten minutes on this machine.
 2. **Set the platform rule, and record it.** A rule on the default branch that requires the `fse-gates` check before a change is merged. Once it is set, `FSE.md` records who set it and when, in place of OPEN DECISION 1, in a commit ahead of the tag.
 3. **Merge and tag.** No session cuts a tag. The changelog heading for 1.14.0 carries the date of the release commit, so if that commit is made on a later day the heading moves with it; `tooling/version-event` does not yet hold the two together.
-4. **The two branches that stand on this one are brought onto it.** Each was made from `05bc525` and holds the same construct in the same guards, and whatever it added is read for it as well. The operator chose that they are merged forward, not rebuilt, so that no commit already recorded changes its name. That is a session on each branch, after the second run here is green.
+4. **The two branches that stand on this one are brought onto it.** Each was made from `05bc525` and holds the same construct in the same guards, and whatever it added is read for it as well. The operator chose that they are merged forward, not rebuilt, so that no commit already recorded changes its name. That is a session on each branch, and it follows this commit.
 
 ## Open Decisions
 
@@ -340,10 +340,17 @@ expected to be closed; none is scheduled until the operator says so.
   not read, and nothing obliges it to declare anything.
 - `declaration-coverage` reads that a proof was written, never that it is run: a proof
   script switched off on the roster still counts.
-- 1.14.0 as first pushed ran once on Linux, on macOS under bash 3.2, and on Windows, and
-  every gate passed on each. The commit that corrects what that run found has not run
-  on any of them. No session has a bash 3.2 to run anything under: a fault that shows
-  only there is found by the enforcement point, after a push.
+- 1.14.0 has run twice on Linux, on macOS under bash 3.2, and on Windows, and every gate
+  passed on each both times. The second run was against the commit that corrects what
+  the first found, and was green. No session has a bash 3.2 to run anything under: a
+  fault that shows only there is found by the enforcement point, after a push.
+- The entry point writes its headings to one stream and a gate's warnings go to
+  another. The platform's log joins them as they arrive, and on the second run the
+  order differed between the three systems: a warning can stand under the heading of
+  a gate that did not print it. The lines are the same set on each, and no verdict
+  depends on their order.
+- Nothing reads where an entry stands under *Session History*. SESSION_29's was
+  written above the section's opening paragraphs and every gate passed.
 - What a guard costs under bash 3.2 is not bounded and not looked for. One construct
   cost five minutes a time on a methodology block and is gone from the guards, with a
   proof of its spelling. Other substitutions run through strings whose length a
@@ -393,8 +400,43 @@ expected to be closed; none is scheduled until the operator says so.
 | SESSION_25 | 2026-12-30 | VALIDATE path audit, `path-sanitizer`, `declaration-coverage`, deny-by-default template — v1.12.0 → v1.13.0 | success | (no separate report — recorded inline under Session History) |
 | SESSION_26 | 2026-12-30 | Enterprise Assurance arc 1 — Universal Standing Order 20, Independent Enforcement: one gate roster and entry point, a build-server workflow, a verifiable hook, and the onboarding wiring (absorbs phase 4 of the Security & Isolation specification) — v1.13.1 → v1.14.0 | partial | (no separate report — recorded inline under Session History) |
 | SESSION_29 | 2027-01-01 | Enterprise Assurance arc 1, after its first enforcement run — what the run found on macOS: a cost in two guards, and a stray line — v1.14.0, not yet released | partial | (no separate report — recorded inline under Session History) |
+| SESSION_30 | 2027-01-01 | The second enforcement run, against the commit that carries the correction: green on three systems. The SESSION_29 entry moved to where entries go — v1.14.0, not yet released; the record only | success | (no separate report — recorded inline under Session History) |
 
 ## Session History
+
+Most recent session first. Each entry is short — the diff tells the story of *what*; this log captures *why*.
+
+**Record rewrite, 2026-12-30.** The commit identifiers in the SESSION_23, SESSION_24 and SESSION_25 entries below were rewritten once, and this note exists because changing a recorded identifier without saying so would be the kind of quiet edit USO 16 and USO 17 were written against.
+
+What happened: `main` had diverged. A commit removing a tagline from `README.md` was made directly on the remote while sessions 22 through 25 ran locally, so the local branch stood 6 ahead and 1 behind and the push was refused as a non-fast-forward. The operator chose rebase over merge and directed that the version tags be re-pointed to the rebased commits.
+
+Consequence, stated rather than left to be discovered: rebasing gave every local commit a new identifier, which orphaned five identifiers these entries had already recorded as evidence. Each was remapped to its rebased counterpart and each mapping was verified by commit subject rather than by position — `7251395`→`36bd8a7`, `50b7820`→`399eea2`, `82d4d87`→`5e16384`, `dec3a33`→`3b69fbb`, `3bcc7e4`→`52e3f54`. Identifiers at or before the divergence point (`b4a8056`, `998425d`, `aac4854`) were unaffected and are unchanged. `v1.10.0` predates the divergence and did not move; `v1.11.0`, `v1.12.0` and `v1.13.0` were re-pointed, keeping their original annotation messages.
+
+The content these entries describe is byte-identical before and after — a rebase moves commits, it does not alter their trees. What changed is the names, and the names were the evidence. A merge would have preserved every identifier and needed none of this, which is worth knowing the next time the same choice appears.
+
+---
+
+---
+
+### SESSION_30 — 2027-01-01 — The second enforcement run is green on three systems; the SESSION_29 entry is put where entries go (v1.14.0 not yet released; the record only)
+**Verified at:** commit `4f1d9b4114f2`, the tip of `enterprise/arc-1-independent-enforcement` here and on the remote. Tree clean. The roster through its entry point, session side: 19 gates, each passed, in 560 seconds. The enforcement point's run against that commit is run `53154095731`, and it is green. **The record was not held** — SESSION_29 closed `partial`. Custody claimed as this session's first write and released at this entry; the session is one commit.
+**Run:** model `claude-fable-5-2`, as named by the session environment when this entry was written · mode/effort: not exposed to the session · substitution: **undetectable from inside the session**. The same conversation as SESSION_29, with the operator present: they pushed the branch and asked for the run to be read. The conversation's context was compacted more than once before this session opened.
+**Notification:** none. Nothing in the methodology block, a guard, a template, the roster or the enforcement definition changes. The changes are to this file, to `FSE_DISCOVERY.md` and to the changelog entry of a release that has not been cut.
+**Diverged:** the operator asked for the run to be read, and had been told that a green run would be followed by the merges into the two branches that stand on this one. What happened instead: this commit was made first, on this branch, so the operator pushes this branch once more than they were told. The reason is the second paragraph below. Recording the run here, and ticking the box in `FSE_DISCOVERY.md`, are the session's.
+
+**The run.** The operator pushed `4f1d9b4` and the enforcement definition ran against it: run `53154095731`, created at 14:47 UTC on 2027-01-01 by the platform's clock. The session read the platform's log of each job, fetched with the operator's credential on this machine, as data. All four jobs succeeded, the check among them. On each system: 18 gates on the enforcement side, each passed, and 365 declarations confirmed. On macOS, under bash 3.2.57, `block-parity` took under a second and `notification-gate` one second, where they had taken 602 and 1,981; the harness took 45 seconds and the rehearsal 65, and no other gate more than seven. The job took 2 minutes 13 seconds, against 45 minutes and a cancellation. Linux took 40 seconds and Windows 11 minutes. The line `tr: stdout: Broken pipe` is not in the macOS log. **What SESSION_29 inferred is now observed**: the two guards were slow on macOS with the substitution and are not without it, on the same system image, and nothing else in them changed. It is still not a measurement of the substitution apart from the guards. The pre-push hook ran before the push with this branch checked out, and passed its 19 gates. The push was made from two terminals, and the platform refused the second because the first had already moved the branch: nothing was lost and nothing was overwritten.
+
+**One thing this run's logs show that the first run's did not.** The three systems print the same set of lines, but for the two lines that name the system and the locale, and the seconds. This time they are not in the same order. A gate's warnings go to one stream and the entry point's headings to another, and the platform's log joins the two as they arrive: on Linux three of the secret scan's warnings stand above the heading of the gate that printed them, and on macOS that gate's closing line stands among its warnings. The first run's logs were read again for this, and SESSION_29's statement of them holds: the same line for line, in order. So the order is not a property of a system. It varies from run to run. Recorded under *Known Technical Debt*: it changes no verdict, and it can put a warning under the wrong gate's heading for whoever reads a failed run.
+
+**The SESSION_29 entry was in the wrong place, and is moved.** The script that wrote it put it directly under this section's heading, above the three paragraphs that introduce the section and the note on the record rewrite of 2026-12-30, so that those read as part of the entry. It is now below them, where every other entry is. Its text is unchanged, byte for byte, and so is the commit that first carried it, `4f1d9b4`. No gate reads where an entry stands, and none failed. It was found by reading what a merge of this branch into the next would do to this file. This is the reason the commit is made here: a merge would otherwise have carried the fault into two more branches, or corrected it on them and left it on this one.
+
+**What changed.** This file: the enforcement point's row, the blockers, and the debt that said the correction had not run. `FSE_DISCOVERY.md`: the box for a run on every push is ticked, with the run named, and the gap that said the definition had run once and was red is removed. The changelog entry for 1.14.0 says that the second run was green and what it took, in place of saying that it had not happened.
+
+**Closing state.** All of it session-run on one Windows machine. The roster through its entry point, session side, on the working tree with the record written but for this paragraph: 19 gates, each passed, 365 declarations confirmed, in 581 seconds. A fresh clone holding that tree as a commit, tree `b8ef17c2fb91`, enforcement side with no locale set: 18 gates, each passed, 365 declarations, in 581 seconds. The tree this entry is committed from differs from that one in this paragraph and in nothing else, and the 17 gates other than the harness and the rehearsal were run on it again and passed. Nothing was pushed by the session and no tag was cut. **The enforcement point has not run against this commit**, which changes no file that a gate executes.
+
+**Still open.** *Current Blockers*: the operator's push of this commit, the platform rule, the merge and the tag; and the two branches that stand on this one, which are brought onto this commit next, each in a session of its own.
+
+---
 
 ### SESSION_29 — 2027-01-01 — The first enforcement run: every gate passed on three systems, and macOS was cancelled at the ceiling (v1.14.0, partial)
 **Verified at:** commit `05bc525746c6`, the tip of `enterprise/arc-1-independent-enforcement` as the operator pushed it. Tree clean. The roster was run through its entry point before anything was written: 19 gates on the session side, each passed, in 561 seconds. **The record was not held** on this branch — SESSION_26 closed `partial`. Custody claimed in the session's first commit, `fd790bb`, beside the notification; released at this entry.
@@ -417,20 +459,6 @@ expected to be closed; none is scheduled until the operator says so.
 **Why `partial`.** The correction has not run where the fault was. Until the enforcement definition has run against this commit on macOS, the cause is an inference and the change is untested on the one system it was made for. The two branches that stand on this one still hold the construct.
 
 **Still open.** *Current Blockers* holds what stands between this branch and a release, and the order. *Open Decisions* 3 and the last two elements under it are what the operator was not told of before it was done.
-
----
-
-Most recent session first. Each entry is short — the diff tells the story of *what*; this log captures *why*.
-
-**Record rewrite, 2026-12-30.** The commit identifiers in the SESSION_23, SESSION_24 and SESSION_25 entries below were rewritten once, and this note exists because changing a recorded identifier without saying so would be the kind of quiet edit USO 16 and USO 17 were written against.
-
-What happened: `main` had diverged. A commit removing a tagline from `README.md` was made directly on the remote while sessions 22 through 25 ran locally, so the local branch stood 6 ahead and 1 behind and the push was refused as a non-fast-forward. The operator chose rebase over merge and directed that the version tags be re-pointed to the rebased commits.
-
-Consequence, stated rather than left to be discovered: rebasing gave every local commit a new identifier, which orphaned five identifiers these entries had already recorded as evidence. Each was remapped to its rebased counterpart and each mapping was verified by commit subject rather than by position — `7251395`→`36bd8a7`, `50b7820`→`399eea2`, `82d4d87`→`5e16384`, `dec3a33`→`3b69fbb`, `3bcc7e4`→`52e3f54`. Identifiers at or before the divergence point (`b4a8056`, `998425d`, `aac4854`) were unaffected and are unchanged. `v1.10.0` predates the divergence and did not move; `v1.11.0`, `v1.12.0` and `v1.13.0` were re-pointed, keeping their original annotation messages.
-
-The content these entries describe is byte-identical before and after — a rebase moves commits, it does not alter their trees. What changed is the names, and the names were the evidence. A merge would have preserved every identifier and needed none of this, which is worth knowing the next time the same choice appears.
-
----
 
 ---
 

@@ -39,7 +39,7 @@ Items that do not apply to a documentation repository are marked **N/A** explici
 - [x] CODE_OF_CONDUCT.md present
 - [x] SECURITY.md present
 - [x] `.github/` issue templates and PR template present
-- [ ] CI runs on every push / PR — at discovery, none configured, and recorded here as low priority for a documentation repository. SESSION_26 added a definition, `.github/workflows/fse-gates.yml`. It ran for the first time when the operator pushed the branch that adds it — run `53109526700`, against `05bc525`, created 2027-01-01 at 07:53 UTC, which was still 2026-12-31 where the push was made: every gate passed on Linux, on macOS and on Windows, and the macOS job was cancelled at its ceiling, so the check was red. The box stays open until a run that is green is recorded against a commit. See *Enforcement*, below.
+- [x] CI runs on every push / PR — at discovery, none configured, and recorded here as low priority for a documentation repository. SESSION_26 added a definition, `.github/workflows/fse-gates.yml`. It ran for the first time when the operator pushed the branch that adds it — run `53109526700`, against `05bc525`, created 2027-01-01 at 07:53 UTC, which was still 2026-12-31 where the push was made: every gate passed on Linux, on macOS and on Windows, and the macOS job was cancelled at its ceiling, so the check was red. Its second run, `53154095731` against `4f1d9b4`, was green on all three, and the box is ticked on that. It says that the definition runs on every push and every pull request. It does not say that a failure blocks anything: see *Enforcement*, below.
 - N/A — Dependency manifest / lockfile (no dependencies)
 - N/A — Environment variables documented (none)
 - N/A — Local dev environment from clean clone (no build; clone-and-read)
@@ -65,7 +65,6 @@ Items that do not apply to a documentation repository are marked **N/A** explici
 |-----|--------|----------|-------|
 | fse-extensions content status not audited this session | DAOBoard aggregator and .NET extension state is unknown from within fse-core (separate repository) | Low | Scott Michael Wilson |
 | No platform rule requires the gate | The enforcement point's run blocks nothing. fse-core does not meet Universal Standing Order 20, which it publishes | High | Scott Michael Wilson |
-| The enforcement definition has run once and was red | Every gate passed on Linux, on macOS under bash 3.2 and on Windows, against `05bc525`; on macOS two guards took 43 minutes and the job was cancelled at its ceiling. The commit that corrects it has not run on any of them | High | Scott Michael Wilson — it runs when the branch is pushed again |
 | fse-core publishes a permission template and does not apply it to itself | Sessions in this repository run under whatever each clone's local settings hold | Medium | Scott Michael Wilson |
 
 Close a gap by fixing it and removing the row. Large gaps graduate to `FSE_STATE.md` as priorities.
@@ -93,7 +92,7 @@ Added in SESSION_26, when Universal Standing Order 20 was inscribed. Discovery p
 | Entry point | `tooling/gates/run-gates.sh` |
 | Gate roster | Filled, in `FSE.md` under *Gates*. No slot is open. One guard is switched off, with its reason on the line |
 | First run through the entry point | 2026-12-31 · session side · by SESSION_26, on the working tree that session committed · every gate passed. Session-run |
-| Enforcement point | `.github/workflows/fse-gates.yml`. First committed on 2026-12-31. Run once, as run `53109526700` against `05bc525`: red, with every gate passing on three systems and the macOS job cancelled at its ceiling. Not yet run against a later commit |
+| Enforcement point | `.github/workflows/fse-gates.yml`. First committed on 2026-12-31. Run twice. Run `53109526700` against `05bc525`, 2027-01-01 UTC: red, with every gate passing on three systems and the macOS job cancelled at its ceiling. Run `53154095731` against `4f1d9b4`, the same day: green on three systems |
 | Rule that makes a failure block a change | Not set: a failure would be reported and would block nothing. Open in `FSE.md` under OPEN DECISIONS |
 | Who can change that rule | Whoever administers the repository on the platform that hosts it. Not recorded here by name: the rule does not exist yet, and the session that wrote this cannot see the platform's settings |
 | Pre-push hook | Mounted on 2026-12-31 in the clone SESSION_26 worked in. No other clone is known to have it |

@@ -301,11 +301,12 @@ cancelled at its ceiling, a twentieth of a second after the entry point said so.
   file holds a carriage return by passing it through `tr` into `cmp`, which stops
   reading at the first byte that differs. No verdict changed. It counts the bytes
   both ways now, and nothing is written to a reader that has gone.
-- **That the substitution was the cost is an inference**, from the seconds each gate
-  reported and from the text of the two guards. No bash 3.2 was available to the
-  session that made the change. The run of the enforcement definition against the
-  commit that carries it is the evidence, and it had not happened when this was
-  written.
+- **That the substitution was the cost was an inference**, from the seconds each gate
+  reported and from the text of the two guards: no bash 3.2 was available to the
+  session that made the change. The second run of the enforcement definition,
+  against the commit that carries it, is the evidence. On macOS `block-parity` took
+  under a second and `notification-gate` one second, the job took 2 minutes 13
+  seconds, and the stray line was gone.
 
 ### For a project moving its pin to 1.14.0
 1. Replace `tooling/` with this release's, whole.
@@ -345,16 +346,19 @@ cancelled at its ceiling, a twentieth of a second after the entry point said so.
   cost anything, and none is looked for.
 
 ### Notes
-- **The enforcement definition has run once, and not against this commit.** It ran
-  against the commit this release was to be cut from before the correction above, on
-  Linux, macOS and Windows: 18 gates and 363 declarations on each, every one passing.
-  What the three systems printed is the same line for line, but for the line that
-  names the system, the seconds beside each gate, and the one stray line on macOS.
-  Linux took 38 seconds and Windows ten minutes. That is the first evidence that the
-  portability work, written against bash 3.2 and POSIX awk and checked by reading,
-  holds where it was meant to. It is evidence about that commit. The run against
-  this one is what shows the correction works, and it follows the push: that is the
-  order this release adds, applied to the release itself.
+- **The enforcement definition has run twice, on Linux, macOS and Windows.** First
+  against the commit this release was to be cut from before the correction above:
+  18 gates and 363 declarations on each system, every one passing, and the macOS job
+  cancelled at its ceiling. What the three systems printed was the same line for
+  line, but for the line that names the system, the seconds beside each gate, and
+  the one stray line on macOS. Then against the commit that carries the correction:
+  18 gates and 365 declarations on each, every one passing, and the check green.
+  Linux took 40 seconds, macOS 2 minutes 13 seconds and Windows 11 minutes. That is
+  the evidence that the portability work, written against bash 3.2 and POSIX awk
+  and checked by reading, holds where it was meant to. Neither run was against the
+  commit that records the second, which changes no file a gate executes. A commit
+  cannot hold the result of its own run: the platform's record against the commit
+  the tag names is the evidence for the release.
 - Minor: one standing order is added. None is altered, renumbered or withdrawn; the
   roll is 1–20 with order 2 withdrawn in place.
 - **Where fse-core itself stands under the order** is recorded in its own `FSE.md`,
