@@ -108,7 +108,7 @@ load_local_patterns() {
   [[ -f "$pf" ]] || return 0
   while IFS= read -r ln || [[ -n "$ln" ]]; do
     ln="${ln%%$'\r'}"                       # tolerate CRLF
-    [[ -z "${ln//[[:space:]]/}" ]] && continue
+    [[ "$ln" != *[![:space:]]* ]] && continue
     [[ "${ln#"${ln%%[![:space:]]*}"}" == \#* ]] && continue
     LOCAL_PATTERNS+=("$ln")
   done < "$pf"

@@ -90,7 +90,7 @@ changes_block() {              # $1 commit -> 0 if it altered the block
   p="$(git rev-parse --verify "${c}^" 2>/dev/null)" || return 1   # root commit
   for f in "${FILES[@]}"; do
     a="$(block_at "$p" "$f")"; b="$(block_at "$c" "$f")"
-    [[ -z "${b//[[:space:]]/}" && -z "${a//[[:space:]]/}" ]] && continue
+    [[ "$b" != *[![:space:]]* && "$a" != *[![:space:]]* ]] && continue
     seen=1
     [[ "$a" != "$b" ]] && return 0
   done
@@ -109,7 +109,7 @@ gate_one() {                   # $1 commit -> 0 pass, 1 fail, 2 cannot run
   fi
   range="${tag}..${c}"
   hits="$(git log --format='%H' "$range" -- $NOTIF_GLOB 2>/dev/null | grep -v "^$(git rev-parse "$c")$" || true)"
-  if [[ -z "${hits//[[:space:]]/}" ]]; then
+  if [[ "$hits" != *[![:space:]]* ]]; then
     echo "  FAIL: $short changes the methodology block; no notification committed in ${tag}..${short}" >&2
     return 1
   fi

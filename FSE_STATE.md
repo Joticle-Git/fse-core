@@ -6,7 +6,7 @@ This file is written twice in every session: once at VERIFY, to claim the sessio
 
 - **Project:** fse-core — the FlowState Engineering methodology repository
 - **FSE Version:** 1.14.0
-- **Last Updated:** 2026-12-31
+- **Last Updated:** 2027-01-01
 - **Last Session By:** Scott Michael Wilson
 
 ## Build State
@@ -15,7 +15,7 @@ This file is written twice in every session: once at VERIFY, to claim the sessio
 - **Tests:** `tooling/blind-spot-proofs/prove.sh` runs every guard against a planted violation, a clean case, and each form the guard declares it cannot see. It is a gate on the roster.
 - **Lint:** N/A — none configured
 - **Type check:** N/A — not applicable
-- **Last verified:** 2026-12-31, by SESSION_26 — session-run
+- **Last verified:** 2027-01-01, by SESSION_29 — session-run. The enforcement point's one run was against the commit before this session's.
 
 The gate is the roster in `FSE.md` under *Gates*, run through its entry point and nothing else:
 
@@ -27,25 +27,27 @@ Where each run of it stands. Universal Standing Order 20 makes the first row pre
 
 | Where | State |
 |-------|-------|
-| The session | Run by SESSION_26 on 2026-12-31, on one Windows 11 machine under Git Bash, against the working tree this record was committed from: every gate on the session side passed. **Session-run.** |
-| The pre-push hook | Mounted on 2026-12-31 in the clone SESSION_26 worked in. A hook lives in a clone: any other clone has none until `bash tooling/gates/install-hooks.sh` is run in it. |
-| The enforcement point | `.github/workflows/fse-gates.yml`. **It has never run.** The branch that adds it has not been pushed. |
+| The session | Run by SESSION_29 on 2027-01-01, on one Windows 11 machine under Git Bash, against the working tree this record was committed from: every gate on the session side passed. **Session-run.** |
+| The pre-push hook | Mounted on 2026-12-31 in the clone SESSION_26 worked in. A hook lives in a clone: any other clone has none until `bash tooling/gates/install-hooks.sh` is run in it. It ran once, when the operator pushed this branch on 2026-12-31, and passed. What it ran was the roster of the branch then checked out, which was not this one: the hook reads the checkout and not the commits being pushed, as *Known Technical Debt* says. |
+| The enforcement point | `.github/workflows/fse-gates.yml`. **It has run once**, as run `53109526700`, against `05bc525`, when the branch was pushed: Linux passed, Windows passed, and macOS passed every gate and was cancelled at its ceiling, so the check was red. **It has not run against the commit this record was committed from**, which carries the correction. |
 | The platform rule | **Not set.** Until it is, the enforcement point's run blocks nothing, and this repository does not meet the order it publishes. |
 
 ## Current Blockers
 
-Nothing blocks work in the repository. Three things stand between the branch `enterprise/arc-1-independent-enforcement` and a release, and each is the operator's:
+Nothing blocks work in the repository. The branch `enterprise/arc-1-independent-enforcement` was pushed on 2026-12-31 and the enforcement definition ran once, against `05bc525`. It was red: every gate passed on Linux, on Windows and on macOS, and the macOS job was cancelled at its ceiling. SESSION_29 corrected what made it slow. What stands between the branch and a release is the operator's, in this order:
 
-1. **Push the branch.** It has not left the machine it was written on. The push starts the first run on Linux and macOS, where nothing in 1.14.0 has yet executed. Whatever that run finds is fixed before anything else is done. The pre-push hook runs the session side of the roster first, which in this repository takes several minutes.
+1. **Push the branch again.** The commit that carries the correction has not left the machine it was written on. The push starts the second run. On macOS the two guards that took 43 minutes should take seconds: that is an inference until the run has happened, and if the run is red again, what it finds is fixed before anything else is done. The pre-push hook runs the session side of the roster of whichever branch is checked out: with this branch checked out that took under ten minutes on this machine.
 2. **Set the platform rule, and record it.** A rule on the default branch that requires the `fse-gates` check before a change is merged. Once it is set, `FSE.md` records who set it and when, in place of OPEN DECISION 1, in a commit ahead of the tag.
 3. **Merge and tag.** No session cuts a tag. The changelog heading for 1.14.0 carries the date of the release commit, so if that commit is made on a later day the heading moves with it; `tooling/version-event` does not yet hold the two together.
+4. **The two branches that stand on this one are brought onto it.** Each was made from `05bc525` and holds the same construct in the same guards, and whatever it added is read for it as well. The operator chose that they are merged forward, not rebuilt, so that no commit already recorded changes its name. That is a session on each branch, after the second run here is green.
 
 ## Open Decisions
 
-Two decisions are open, both recorded in `FSE.md` under OPEN DECISIONS and both opened in SESSION_26:
+Three decisions are open. The first two are recorded in `FSE.md` under OPEN DECISIONS and were opened in SESSION_26:
 
 1. **Whether the platform requires the enforcement point.** The operator's to set. See *Current Blockers*.
 2. **Everything SESSION_26 built that the approved plan did not name.** Listed under the next heading.
+3. **What SESSION_29 changed beyond what the operator was told.** They were told of one construct in four guards and of one stray line, and chose where the correction lands. The last two elements under the next heading are the rest.
 
 ### Inferred elements awaiting confirmation
 
@@ -79,6 +81,8 @@ Universal Standing Order 12. Each element below was chosen by SESSION_26 without
 26. **Every script under `tooling/` sets the C locale**, on the line after `set -u`; the entry point starts each gate under the locale it was itself given; and the proof harness refuses on a system where no UTF-8 locale takes effect.
 27. **The two path guards and `fse-doctor` read a file with its NUL bytes taken out.** A script saved as UTF-16 is read, the boundary guard's declared form for one is withdrawn, the sanitizer's declared form narrows to the scan ceiling, and the sanitizer refuses when it read no file.
 28. **A guard's proofs count in a `prove.sh` beside it**, as well as in the harness; `declaration-coverage` names the directories it did not read, and reads a guard's declarations from its header and nowhere below it; and the rehearsed project holds one check of its own.
+29. **How a guard asks whether a string is blank**, in the nine places beyond the two guards the first run showed to be slow — `stale-claim`, `mcp-audit`, `secret-scan`, the two path guards and `fse-doctor`, and the list of commit names in `notification-gate` — the proof in the harness that holds every guard to it, and the rule in `CONTRIBUTING.md`. SESSION_29's. The operator was told the construct stood in four guards.
+30. **The rehearsal counts a file's bytes, with and without its carriage returns, to ask whether it holds one.** SESSION_29's. The operator was told the stray line would be cleaned up in the same change, and not how.
 
 The four decisions taken at adoption stand as recorded, with one superseded:
 
@@ -235,6 +239,17 @@ N/A — no build. The gate is the roster in `FSE.md` under *Gates*.
     failed with no honest answer, and the rehearsal could not show it because the
     project it built had no check of its own. Found by asking what a new rule would do
     to a project's own script. A rehearsal covers what the rehearsed project holds.
+21. **A cost the fixtures cannot hold is found on the system that pays it.** The first
+    enforcement run passed every gate on three systems, and on macOS two guards took
+    43 minutes, because each removed the whitespace from a methodology block to ask
+    whether it was blank. Under bash 3.2 that is five minutes a time. The harness ran
+    in 41 seconds on the same system: it gives those guards blocks of a few lines.
+    Under bash 5, where every session had run it, the same substitution takes a sixth of
+    a second.
+    A guard's proofs show what it decides. They do not show what it costs on input the
+    size of the repository, under the oldest shell it supports, and nothing on the
+    session's machine can. Read the seconds beside each gate on each system after the
+    first run there, and ask of any figure that stands out what it grows with.
 
 ## Known Technical Debt
 
@@ -325,7 +340,19 @@ expected to be closed; none is scheduled until the operator says so.
   not read, and nothing obliges it to declare anything.
 - `declaration-coverage` reads that a proof was written, never that it is run: a proof
   script switched off on the roster still counts.
-- **Nothing in 1.14.0 has run on Linux, on macOS, or under bash 3.2.**
+- 1.14.0 as first pushed ran once on Linux, on macOS under bash 3.2, and on Windows, and
+  every gate passed on each. The commit that corrects what that run found has not run
+  on any of them. No session has a bash 3.2 to run anything under: a fault that shows
+  only there is found by the enforcement point, after a push.
+- What a guard costs under bash 3.2 is not bounded and not looked for. One construct
+  cost five minutes a time on a methodology block and is gone from the guards, with a
+  proof of its spelling. Other substitutions run through strings whose length a
+  project decides, and the one known is in `secret-scan`, which lowers the case of a
+  candidate value a letter at a time. The harness cannot show a cost: its fixtures
+  are a few lines each, and it ran in 41 seconds beside a guard that took 33 minutes.
+- The enforcement definition gives the roster job one ceiling on every system, and a
+  job cancelled at it reads as a failure of the check, whatever the gates said. On
+  the first run every gate had passed.
 
 *The record — no arc assigned*
 - Six changes to the methodology block made before the base commit have no notification
@@ -365,9 +392,33 @@ expected to be closed; none is scheduled until the operator says so.
 | SESSION_24 | 2026-12-30 | Counter-Point: refusal and substitution triggers — v1.11.0 → v1.12.0 | success | (no separate report — recorded inline under Session History) |
 | SESSION_25 | 2026-12-30 | VALIDATE path audit, `path-sanitizer`, `declaration-coverage`, deny-by-default template — v1.12.0 → v1.13.0 | success | (no separate report — recorded inline under Session History) |
 | SESSION_26 | 2026-12-30 | Enterprise Assurance arc 1 — Universal Standing Order 20, Independent Enforcement: one gate roster and entry point, a build-server workflow, a verifiable hook, and the onboarding wiring (absorbs phase 4 of the Security & Isolation specification) — v1.13.1 → v1.14.0 | partial | (no separate report — recorded inline under Session History) |
-| SESSION_29 | 2027-01-01 | Enterprise Assurance arc 1, after its first enforcement run — what the run found on macOS: a cost in two guards, and a stray line — v1.14.0, not yet released | in progress | (no separate report — recorded inline under Session History) |
+| SESSION_29 | 2027-01-01 | Enterprise Assurance arc 1, after its first enforcement run — what the run found on macOS: a cost in two guards, and a stray line — v1.14.0, not yet released | partial | (no separate report — recorded inline under Session History) |
 
 ## Session History
+
+### SESSION_29 — 2027-01-01 — The first enforcement run: every gate passed on three systems, and macOS was cancelled at the ceiling (v1.14.0, partial)
+**Verified at:** commit `05bc525746c6`, the tip of `enterprise/arc-1-independent-enforcement` as the operator pushed it. Tree clean. The roster was run through its entry point before anything was written: 19 gates on the session side, each passed, in 561 seconds. **The record was not held** on this branch — SESSION_26 closed `partial`. Custody claimed in the session's first commit, `fd790bb`, beside the notification; released at this entry.
+**Run:** model `claude-fable-5-2`, as named by the session environment when this entry was written · mode/effort: not exposed to the session · substitution: **undetectable from inside the session**. The same conversation as SESSION_26, with the operator present: they pushed the branch, pasted what the push printed, were told what the run found, and chose where the correction lands. The conversation's context was compacted more than once before this session opened.
+**Notification:** one file, `docs/methodology/independent-enforcement/NOTIFICATION-2027-01-01-RUN.md`, the thirteenth addendum of this arc, at `fd790bb`: committed before any change it describes was made, and written after the run it describes had been read.
+**Diverged:** the operator approved one thing, by choosing it from three: the correction lands on this branch, and the two branches that stand on it are then merged forward onto it. Before choosing they had been told of one construct, in four guards, and of one stray line. What happened beyond that: the construct was changed in eight scripts, thirteen places; a proof and a rule in `CONTRIBUTING.md` were added; and no plan was presented in the form PLAN asks for. The session closes before the enforcement run of its own commit, which cannot come first, and before the merges, which are sessions on the branches they change.
+
+**Why 29.** Identifiers are not reused across branches. SESSION_27 and SESSION_28 are recorded on the two branches that stand on this one, and their rows and entries arrive in this file when those branches are merged.
+
+**The run.** The operator pushed the branch late on 2026-12-31 and the enforcement definition ran for the first time: run `53109526700`, against `05bc525`, created at 07:53 UTC on 2027-01-01 by the platform's clock, as four jobs: the roster on Linux, on macOS and on Windows, and the one check that reports the three. The session read the platform's log of each job, fetched with the operator's credential on this machine, and read them as data. On Linux, under bash 5.2 and GNU awk: 18 gates on the enforcement side, each passed, 363 declarations confirmed, the job done in 38 seconds. On Windows: the same 18 and the same 363, in ten minutes. On macOS, under bash 3.2.57 and the system's own awk, with a UTF-8 locale set: the same 18, each passed, and the same 363. From the entry point's first line to its last the three logs are the same line for line, but for the line that names the system, the seconds beside each gate, and one line on macOS. That is the first evidence that what SESSION_26 wrote for bash 3.2 and POSIX awk, and checked only by reading, holds there. The macOS job was cancelled at its ceiling of 45 minutes, a twentieth of a second after the entry point printed that every gate had passed, and the check was red.
+
+**What it found.** On macOS `block-parity` took 602 seconds and `notification-gate` 1,981. No other gate took more than six, the harness took 41 and the rehearsal 60. Both guards ask whether a methodology block holds anything by removing every whitespace character from it and testing what is left. The block is 38,420 bytes. `block-parity` does that twice, which is 301 seconds a time. `notification-gate` does it once for each file of each commit since the base that touches the block's two files, stopping at a commit's first file that differs: four commits, seven times, 283 seconds a time. The two figures agree, and nothing else either guard does to the block is done by it alone. On this machine, under bash 5.2, the same substitution on the same block takes a sixth of a second, and the other way of asking takes two thousandths. **That the substitution is the cost is an inference.** It was not measured apart from the guards, and no bash 3.2 is available to the session. The second thing found is one line: the rehearsal printed `tr: stdout: Broken pipe` on macOS, because it asked whether a file holds a carriage return by passing it through `tr` into `cmp`, which stops reading at the first byte that differs.
+
+**What changed.** Every place in the guards that asked whether a string is blank by removing its whitespace now looks for one character that is not whitespace: thirteen places in eight scripts. The two ways were held against each other on eighteen strings, the block among them, and agree on each. The harness gains two declarations, 363 to 365: none of the 18 guards it proves, nor the harness, which the notification does not name, removes a class of whitespace from a whole string, and a script that does is told apart in each of three spellings. With one guard put back as it was, in a copy of the tree, the harness ran to its end with that one declaration contradicted, naming the guard, and the other 364 confirmed. The rehearsal counts a file's bytes with its carriage returns and without, which was held against the old test on seven files and agrees on each. `CONTRIBUTING.md` states the rule. The changelog entry for 1.14.0 says what the run showed and found, and carries this commit's date. `FSE_DISCOVERY.md` said in three places that the enforcement definition had not run, and says now what its one run was; the notification names the state file and not that one.
+
+**What the proof is not.** It is a proof of a spelling. The harness cannot show what a guard costs: it ran in 41 seconds beside a guard that took 33 minutes, because its fixtures are a few lines each. Other substitutions run through strings a project sizes, and the one known is in `secret-scan`. None was seen to cost anything on the run, none is looked for, and the debt is recorded. And the hook was seen doing what *Known Technical Debt* says of it: the push of this branch was preceded by the roster of the branch then checked out, which was another, and not by this one's.
+
+**Closing state, all of it session-run on one Windows machine.** The roster through its entry point, session side, on the working tree once the guards, the proof and the rule in `CONTRIBUTING.md` were in place and before the record was written: 19 gates, each passed, 365 declarations confirmed, in 581 seconds, against 561 at VERIFY. What it printed was held against what the run at VERIFY printed, line for line with the seconds and the commit name taken out: the lines that differ are the two new declarations, the count of them, and the counts that follow from this session's own row, notification and commit. No guard's verdict or closing line differs otherwise. Two fresh clones holding the working tree as a commit, tree `05a89070d213`, enforcement side: 18 gates, each passed, and 365 declarations in each, one with no locale set in 580 seconds and one under `en_US.UTF-8` in 582. The two printed the same but for the line that names the locale. The tree this entry is committed from differs from the clones' in this file and in `FSE_DISCOVERY.md` and in nothing else, and the 17 gates other than the harness and the rehearsal were run on it again and passed. `declaration-coverage`: 15 guards, 99 declared forms, 85 planted, 14 justified unprovable, 0 unaccounted, as at SESSION_26. Nothing was pushed by the session and no tag was cut. **The enforcement point has not run against this commit.** By Universal Standing Order 20 everything in this paragraph is preparation, and none of it is evidence.
+
+**Why `partial`.** The correction has not run where the fault was. Until the enforcement definition has run against this commit on macOS, the cause is an inference and the change is untested on the one system it was made for. The two branches that stand on this one still hold the construct.
+
+**Still open.** *Current Blockers* holds what stands between this branch and a release, and the order. *Open Decisions* 3 and the last two elements under it are what the operator was not told of before it was done.
+
+---
 
 Most recent session first. Each entry is short — the diff tells the story of *what*; this log captures *why*.
 

@@ -166,7 +166,7 @@ if [[ ! -r "$REGISTRY" ]]; then
 fi
 
 BLOCK="$(awk '/^```yaml/{f=1;next} /^```/{if(f){exit}} f' "$REGISTRY")"
-if [[ -z "${BLOCK//[[:space:]]/}" ]]; then
+if [[ "$BLOCK" != *[![:space:]]* ]]; then
   echo "mcp-audit: no fenced yaml block in $REGISTRY" >&2
   echo "           the registry cannot be read — refusing to report green" >&2
   exit 2
@@ -179,7 +179,7 @@ for name in $CONFIGURED; do
     f && /^[[:space:]]*-[[:space:]]*name:/ {f=0}
     f {print}
   ' <<<"$BLOCK")"
-  if [[ -z "${entry//[[:space:]]/}" ]]; then
+  if [[ "$entry" != *[![:space:]]* ]]; then
     fails+=("$name is enabled but absent from the registry"); continue
   fi
   pin="$(sed -nE 's/^[[:space:]]*pin:[[:space:]]*"?([^"#]*)"?.*$/\1/p' <<<"$entry" | head -1 | sed 's/[[:space:]]*$//')"
