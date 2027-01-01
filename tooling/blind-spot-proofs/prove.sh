@@ -1635,6 +1635,39 @@ printf '%s\n' '#!/usr/bin/env bash' 'set -u' 'ROOT="$(pwd)"' 'export LC_ALL=C' >
 if sets_locale "$GT/late.sh"; then bad gates "A SCRIPT THAT SETS ITS LOCALE LATE WAS TAKEN FOR ONE THAT SETS IT FIRST — the proof above tells nothing apart"
 else ok gates "control: a script that sets its locale anywhere but the line after set -u is told apart"; fi
 
+# No guard this harness proves, and not the harness, asks whether a string is
+# blank by removing its whitespace and testing what is left. Under bash 3.2,
+# which macOS ships and the guards are written for, that substitution ran for
+# five minutes on a methodology block, in two guards, on the first enforcement
+# run there was: every gate passed and the job was cancelled at its ceiling.
+# The question is asked by looking for one character that is not whitespace.
+# This is a proof of how the question is written. It is not a proof of what a
+# guard costs: no fixture here is large enough to show that, and a substitution
+# of another kind through a long string is not looked for.
+strips_blank() {         # $1 = a script: it removes a class of whitespace from a whole string
+  grep -Eq '\$\{[A-Za-z_][A-Za-z0-9_]*//\[(\[:(space|blank):\]|\$'"'"'|[ \\])' "$1"
+}
+with=""
+for g in "${GUARDS[@]}" "$SELF"; do
+  rel="${g#"$ROOT"/}"
+  strips_blank "$g" && with="$with $rel"
+done
+if [[ -z "$with" ]]; then
+  ok gates "clean: none of the ${#GUARDS[@]} guards proven here, nor this harness, removes the whitespace from a string to ask whether it is blank"
+else
+  bad gates "A GUARD REMOVES THE WHITESPACE FROM A STRING TO ASK WHETHER IT IS BLANK — minutes on a methodology block under bash 3.2. Look for a character that is not whitespace instead, in:$with"
+fi
+printf '%s\n' '#!/usr/bin/env bash' 'set -u' 'export LC_ALL=C' 'x="$(cat)"' > "$GT/strip.sh"
+printf '%s%s\n' '[[ -z "${x/' '/[[:space:]]/}" ]] && exit 0' >> "$GT/strip.sh"
+printf '%s%s\n' '[[ -z "${x/' '/[[:blank:]]/}" ]] && exit 0' > "$GT/strip2.sh"
+printf '%s%s\n' '[[ -z "${x/' "/[\$' \\t']/}\" ]] && exit 0" > "$GT/strip3.sh"
+printf '%s\n' '[[ "$x" != *[![:space:]]* ]] && exit 0' 'y="${x//./\\.}"' > "$GT/asks.sh"
+if strips_blank "$GT/strip.sh" && strips_blank "$GT/strip2.sh" && strips_blank "$GT/strip3.sh" && ! strips_blank "$GT/asks.sh"; then
+  ok gates "control: a script that removes the whitespace is told apart, in each of three spellings, and one that looks for a character is not"
+else
+  bad gates "THE PROOF ABOVE TELLS NOTHING APART — a script that removes a string's whitespace was not seen, or one that does not was"
+fi
+
 # -- the hook
 gt_hook() { local d="$GT/$1"; shift; ( cd "$d" && "$BASH" tooling/gates/install-hooks.sh "$@" >/dev/null 2>&1 ); verdict $?; }
 gt_push() { ( unset CI; cd "$GT/$1" && printf '%s\n' "$2" | "$(git rev-parse --git-path hooks)/pre-push" origin url-not-used >/dev/null 2>&1 ); verdict $?; }

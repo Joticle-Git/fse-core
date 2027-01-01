@@ -337,10 +337,13 @@ awk -v at="$last" -v a="gate all     $OWN/check-readme.sh" -v b="gate all     $O
 
 # -- 4. a colleague's clone, with line-ending conversion on -------------------
 git clone -q -c core.autocrlf=true "$P" "$C" >/dev/null 2>&1 || cannot "the clone"
-# Whether a file holds a carriage return is asked of tr and cmp, not of grep:
+# Whether a file holds a carriage return is asked of tr and wc, not of grep:
 # grep on Windows reads a text file with its carriage returns already removed,
-# and reports none in a file that is full of them.
-has_cr() { [[ -f "$1" ]] && ! tr -d '\r' < "$1" | cmp -s - "$1"; }
+# and reports none in a file that is full of them. The bytes are counted with
+# the carriage returns and without, so that both readers read to the end: a
+# reader that stops at the first difference leaves tr writing to nobody, and
+# where the system does not end tr for that, tr reports a failure that is none.
+has_cr() { [[ -f "$1" ]] && (( $(tr -d '\r' < "$1" | wc -c) != $(wc -c < "$1") )); }
 has_cr "$C/FSE.md" || cannot "the clone was not converted, so the line-ending half of this did not run"
 
 # Every script under tooling/ is read: the carried ones, and the project's own

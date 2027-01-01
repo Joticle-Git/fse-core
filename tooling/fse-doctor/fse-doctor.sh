@@ -70,7 +70,7 @@ say()  { [[ $QUIET -eq 1 ]] || printf '%s\n' "$1"; }
 # Extract the first fenced yaml block, strip comments and blanks.
 # ---------------------------------------------------------------------------
 YAML="$(awk '/^```yaml/{f=1;next} /^```/{if(f)exit} f' "$CONF")"
-if [[ -z "${YAML//[[:space:]]/}" ]]; then
+if [[ "$YAML" != *[![:space:]]* ]]; then
   echo "fse-doctor: no fenced \`\`\`yaml block found in $CONF" >&2
   exit 2
 fi
@@ -174,7 +174,7 @@ flush_dev() {
   cur_id=""; cur_rule=""; cur_status=""; cur_remed=""; cur_scope=""; cur_date=""; cur_sum=""; cur_reason=""
 }
 while IFS= read -r line; do
-  [[ -z "${line//[[:space:]]/}" ]] && continue
+  [[ "$line" != *[![:space:]]* ]] && continue
   local_val="$(unquote "$(trim "$(strip_comment "${line#*:}")")")"
   case "$(trim "$line")" in
     -\ id:*)        flush_dev; cur_id="$local_val" ;;
@@ -265,7 +265,7 @@ while IFS= read -r -d '' f; do
 done < <(git -C "$ROOT" ls-files -z 2>/dev/null)
 
 # -- claims: tier2_present files must exist
-if [[ -n "${tier2_raw//[[:space:]]/}" ]]; then
+if [[ "$tier2_raw" == *[![:space:]]* ]]; then
   IFS=',' read -ra t2 <<< "$tier2_raw"
   for f in "${t2[@]}"; do
     f="$(unquote "$(trim "$f")")"; [[ -z "$f" ]] && continue

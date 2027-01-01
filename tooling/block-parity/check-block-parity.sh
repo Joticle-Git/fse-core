@@ -53,7 +53,7 @@ tb="$(extract "$B")"
 # A gate whose subject set is empty must fail, not pass.
 for pair in "A:$ta" "B:$tb"; do
   name="${pair%%:*}"; body="${pair#*:}"
-  if [[ -z "${body//[[:space:]]/}" ]]; then
+  if [[ "$body" != *[![:space:]]* ]]; then
     echo "block-parity: no FSE START/END block found in $([[ $name == A ]] && echo "$A" || echo "$B")" >&2
     exit 2
   fi
