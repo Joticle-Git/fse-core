@@ -113,6 +113,7 @@ fields separated by tabs:
 | the released proof script, as a path | the declaration, as the finding quotes it |
 | the word `roster` | the roster line, as the finding quotes it |
 | either of those | `*` — the script, or the roster, whole. See below |
+| either of those | `* on <system>` — whole, on one system. See *A waiver for one system* |
 
 A waiver with no reason is a finding. A waiver that names nothing the change
 lost is a finding, so the file cannot accumulate: at the next release the base
@@ -157,6 +158,48 @@ It is dead at the next release, when the base moves, and has to go.
 
 The third row is there because a check that prints nothing when it holds has
 no name to be waived by.
+
+### A waiver for one system
+
+An enforcement point runs on several systems, and a release does not always
+run on all of them. One cut before its guards were made portable is the plain
+case: its proofs pass against it on two systems and fail against it on the
+third. On the third the ratchet refuses, which is right, since the release
+shows nothing about any change there. A `*` written to answer that refusal is
+a finding on the other two, where the run does not observe it. No change
+clears both, and the check stays red until a release is cut that every system
+can run. Where a platform rule requires the check, that release cannot be cut.
+
+So a whole waiver may be written for one system:
+
+```
+<where>	* on <system>	<why>
+```
+
+`<system>` is what `uname -s` prints on the system meant, up to its first
+hyphen: `Darwin`, `Linux`, `MINGW64_NT`. The refusal prints the line to write,
+with the name in it.
+
+| Where the run is | What the waiver does |
+|------------------|----------------------|
+| on the system it names, and the release does not pass against itself there | honoured: what the script held, or the roster listed, is not held on that system, and the run says so with the system named |
+| on the system it names, and the release does pass against itself there | a finding: it is removed once that system can run a release again |
+| on any other system | not read, and not a finding: everything it names is held there in full. The run counts such waivers and names the systems they are for |
+| on every system, naming no proof script the release holds, or a roster the release does not hold | a finding |
+| on every system, beside a `*` for the same script or the same roster | a finding: the `*` already covers the system it names |
+
+It is honoured for the two refusals of the table above and for nothing else: a
+released proof script that does not pass against its own release, and a
+released roster that does not validate against its own tree. Those depend on
+the release and the system. Everything else a whole waiver answers is
+something a change can cause, and is waived on every system at once or not at
+all. A waiver for one system that excused a broken proof would be a way to
+weaken a guard on the system nobody is watching.
+
+Nothing the release proved is held on the named system until the next release.
+That is the cost, and the run says it each time. Which system this is comes
+from `uname`. Where a waiver names a system and `uname` cannot answer, the
+guard refuses.
 
 ## Before the first release
 
@@ -297,6 +340,12 @@ preparation and the enforcement point's is the evidence, here as everywhere.
   the enforcement run has to come, in the end, from a branch the change cannot
   edit.
 
+- **[B9]** the system is named by `uname`, as found on the path the guard was
+  given. A `uname` that gives another system's name is believed, and two
+  systems that print one name are one system to this guard: where one of them
+  runs the release and the other cannot, a waiver for that name is a finding
+  on the first.
+
 Every one of these but [B6] is planted in the harness and observed passing.
 
 ## What it found on the way in
@@ -345,3 +394,10 @@ Every one of these but [B6] is planted in the harness and observed passing.
   project adopting the methodology with tags already in its history would have
   had a failing gate from its first day until its next release. Found while
   writing down what an adopter does.
+- **A release that one system cannot run.** The first run of this guard at an
+  enforcement point, on three systems, passed on two. On macOS it refused: the
+  proofs released with 1.13.1 do not pass against 1.13.1 under bash 3.2, so
+  they show nothing there. The whole waiver that answers that refusal was a
+  finding on the two systems where those proofs pass. *Four states no change
+  could clear*, above, had been read one system at a time, and this was a
+  fifth, made by the matrix. A waiver may now be written for one system.

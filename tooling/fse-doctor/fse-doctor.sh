@@ -121,7 +121,7 @@ say()  { [[ $QUIET -eq 1 ]] || printf '%s\n' "$1"; }
 # Extract the first fenced yaml block, strip comments and blanks.
 # ---------------------------------------------------------------------------
 YAML="$(awk '/^```yaml/{f=1;next} /^```/{if(f)exit} f' "$CONF")"
-if [[ -z "${YAML//[[:space:]]/}" ]]; then
+if [[ "$YAML" != *[![:space:]]* ]]; then
   echo "fse-doctor: no fenced \`\`\`yaml block found in $CONF" >&2
   exit 2
 fi
@@ -331,7 +331,7 @@ done < <(block bindings | sed -n 's/^[[:space:]]\{1,\}\([A-Za-z_][A-Za-z0-9_-]*\
 # that value's text, and is passed over.
 out_text=-1
 while IFS= read -r line; do
-  [[ -z "${line//[[:space:]]/}" ]] && continue
+  [[ "$line" != *[![:space:]]* ]] && continue
   out_indent="${line%%[![:space:]]*}"; out_col=${#out_indent}
   out_body="${line#"$out_indent"}"
   [[ "$out_body" == \#* ]] && continue
@@ -418,7 +418,10 @@ tier2_raw="${tier2_raw#[}"; tier2_raw="${tier2_raw%]}"
 dev_ids=(); dev_rules=(); dev_scopes=()
 dev_inline="$(top_scalar deviations || true)"
 dev_block="$(block deviations)"
-case "${dev_inline//[[:space:]]/}" in
+# What the line says is held against the ways of writing none, with its
+# whitespace gone. tr takes it out: a substitution through a string costs
+# minutes under bash 3.2 on a long one, and this line is a project's to write.
+case "$(printf '%s' "$dev_inline" | tr -d '[:space:]')" in
   "") ;;
   "[]"|"~"|null|Null|NULL)         # none recorded: an empty list, or a way YAML writes no value
     # A line that says there is none, over a ledger. They are the brackets the
@@ -466,7 +469,7 @@ flush_dev() {
 }
 while IFS= read -r line; do
   line="${line%$'\r'}"
-  [[ -z "${line//[[:space:]]/}" ]] && continue
+  [[ "$line" != *[![:space:]]* ]] && continue
   dev_indent="${line%%[![:space:]]*}"; dev_col=${#dev_indent}
   dev_body="${line#"$dev_indent"}"
   [[ "$dev_body" == \#* ]] && continue
@@ -640,7 +643,7 @@ record() {                     # $1=uso $2=path:line $3=desc
 }
 
 # -- claims: tier2_present files must exist
-if [[ -n "${tier2_raw//[[:space:]]/}" ]]; then
+if [[ "$tier2_raw" == *[![:space:]]* ]]; then
   IFS=',' read -ra t2 <<< "$tier2_raw"
   for f in "${t2[@]}"; do
     f="$(unquote "$(trim "$f")")"; [[ -z "$f" ]] && continue
@@ -659,12 +662,13 @@ if (( pin_ok )) && [[ -f "$STATE" ]]; then
     fail "claim | FSE_STATE.md is there and cannot be read, so its version was not held against the pin"
   else
     FIELD_RE='^[Ff][Ss][Ee][[:space:]]+[Vv][Ee][Rr][Ss][Ii][Oo][Nn][[:space:]*]*:'
+    NOT_SPACE_RE='[^ ]'
     while IFS= read -r l || [[ -n "$l" ]]; do
       l="${l%$'\r'}"
       while [[ "$l" == [-\*\#\>\ ]* || "$l" == $'\t'* ]]; do l="${l:1}"; done
       [[ "$l" =~ $FIELD_RE ]] || continue
       stated="$(printf '%s\n' "${l#*:}" | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | tr '\n' ' ')"
-      if [[ -n "${stated// /}" ]]; then
+      if [[ "$stated" =~ $NOT_SPACE_RE ]]; then
         case " $stated" in
           *" ${pin#v} "*) ;;
           *) fail "claim | FSE_STATE.md states FSE version ${stated%% *} and fse_core_pin is $pin — one fact, written twice: correct the one that is stale. 1.0.0 was the state template's default through 1.13.0" ;;

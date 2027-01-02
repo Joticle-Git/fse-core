@@ -678,6 +678,9 @@ d2_write k-ledger-null-caps 's/^deviations: \[\]$/deviations: NULL/'
 clean doctor "a deviations key that says null in capitals"                     "$(d2_ask k-ledger-null-caps)"
 d2_write k-ledger-spaced 's/^deviations: \[\]$/deviations: [ ]/'
 clean doctor "an empty ledger written with a space inside its brackets"        "$(d2_ask k-ledger-spaced)"
+d2_write k-ledger-tabbed "s/^deviations: \\[\\]\$/deviations: [$(printf '\t')]/"
+grep -q "^deviations: \\[$(printf '\t')\\]\$" "$D2/k-ledger-tabbed.md" || fx "doctor/k-ledger-tabbed: the tab was not written"
+clean doctor "an empty ledger written with a tab inside its brackets"          "$(d2_ask k-ledger-tabbed)"
 # A word that means nothing in some other notation is not one of those.
 d2_write c-ledger-word 's/^deviations: \[\]$/deviations: none/'
 catch doctor "a deviations key followed by a word YAML does not read as no value" \
@@ -749,6 +752,12 @@ d5_ledger l-short-comment 'deviations:' '  - id: DEV-001' '    rule: USO-08' '  
   '    summary: the legacy stylesheet is kept until the redesign' '    reason: the redesign replaces it' '    status: accepted' \
   '    scope: "wwwroot/css/legacy/**"' '    date: 2026-08-14' "${SRC2[@]}"
 clean doctor "a comment that stands short of its entry's fields, and an empty line after it: neither ends the entry" "$(d5_ask l-short-comment)"
+# A line that holds only a tab holds nothing. It is not a line indented with one.
+d5_ledger l-tab-line 'deviations:' '  - id: DEV-001' '    rule: USO-08' "$(printf '\t')" \
+  '    summary: the legacy stylesheet is kept until the redesign' '    reason: the redesign replaces it' '    status: accepted' \
+  '    scope: "wwwroot/css/legacy/**"' '    date: 2026-08-14' "${SRC2[@]}"
+[[ "$(grep -c "^$(printf '\t')\$" "$D2/l-tab-line.md")" == 1 ]] || fx "doctor/l-tab-line: the tab was not written"
+clean doctor "a line of the ledger that holds only a tab, inside an entry: it is an empty line, and the entry goes on" "$(d5_ask l-tab-line)"
 
 # A line is placed by counting the characters of its indentation, and a tab is
 # one character that an editor shows as several. Four of them put a line, for
@@ -1167,6 +1176,24 @@ d2_good | sed 's/^deviations: \[\]$/notes: >\
 &/' > "$D2/k-margin-text.md" || fx "doctor/k-margin-text"
 grep -q '^notes: >$' "$D2/k-margin-text.md" || fx "doctor/k-margin-text: the note was not written"
 clean doctor "a folded note at the margin whose text holds an opened quotation mark" "$(d2_ask k-margin-text)"
+# A line that holds nothing does not end the text of a value. Written among
+# the bindings, where the key the text belongs to is itself indented: an empty
+# line, a line that is only a tab, and the file saved with a carriage return
+# on every line, where the empty line holds one.
+d2_good | sed 's/^  cross_module: .*$/  notes: >\
+    kept for the vendor, who wrote\
+\
+    "we cannot retheme the bundle\
+&/' > "$D2/k-note-gap.md" || fx "doctor/k-note-gap"
+[[ "$(grep -c '^$' "$D2/k-note-gap.md")" == 1 ]] && grep -q '^  notes: >$' "$D2/k-note-gap.md" && grep -q '^    "we cannot' "$D2/k-note-gap.md" \
+  || fx "doctor/k-note-gap: the file was not written as meant"
+clean doctor "among the bindings, a folded note whose text holds an empty line and then an opened quotation mark" "$(d2_ask k-note-gap)"
+awk '/^$/ { printf "\t\n"; next } { print }' "$D2/k-note-gap.md" > "$D2/k-note-tab.md" || fx "doctor/k-note-tab"
+[[ "$(grep -c "^$(printf '\t')\$" "$D2/k-note-tab.md")" == 1 ]] || fx "doctor/k-note-tab: the tab was not written"
+clean doctor "the same note, with a line that holds only a tab where the empty line was" "$(d2_ask k-note-tab)"
+awk '{ printf "%s\r\n", $0 }' "$D2/k-note-gap.md" > "$D2/k-note-returns.md" || fx "doctor/k-note-returns"
+[[ "$(tr -cd '\r' < "$D2/k-note-returns.md" | wc -c | tr -d ' ')" == "$(wc -l < "$D2/k-note-returns.md" | tr -d ' ')" ]] || fx "doctor/k-note-returns: the carriage returns were not written"
+clean doctor "the same note saved with a carriage return on every line, read where awk, sed and grep leave them in place" "$(PATH="$CRBIN:$PATH" d2_ask k-note-returns)"
 
 # A block written twice at the margin is read once. The finding has said so
 # since it was added, and as first built the lines beneath both were read as
@@ -2600,6 +2627,49 @@ printf '%s\n' '#!/usr/bin/env bash' 'set -u' 'ROOT="$(pwd)"' 'export LC_ALL=C' >
 if sets_locale "$GT/late.sh"; then bad gates "A SCRIPT THAT SETS ITS LOCALE LATE WAS TAKEN FOR ONE THAT SETS IT FIRST — the proof above tells nothing apart"
 else ok gates "control: a script that sets its locale anywhere but the line after set -u is told apart"; fi
 
+# No guard this harness proves, and not the harness, asks whether a string is
+# blank by removing its whitespace and testing what is left. Under bash 3.2,
+# which macOS ships and the guards are written for, that substitution ran for
+# five minutes on a methodology block, in two guards, on the first enforcement
+# run there was: every gate passed and the job was cancelled at its ceiling.
+# The question is asked by looking for one character that is not whitespace.
+# This is a proof of how the question is written. It is not a proof of what a
+# guard costs: no fixture here is large enough to show that, and a substitution
+# of another kind through a long string is not looked for.
+# It reads for a class of whitespace, and for the space written alone: 1.15.1
+# had added three places that took the space out of a line's worth, in the
+# doctor and the rehearsal, and a proof that read only for a class passed them.
+strips_blank() {         # $1 = a script: it removes whitespace from a whole string, a class of it or the space itself
+  grep -Eq '\$\{[A-Za-z_][A-Za-z0-9_]*//( |\[(\[:(space|blank):\]|\$'"'"'|[ \\]))' "$1"
+}
+with=""
+for g in "${GUARDS[@]}" "$SELF"; do
+  rel="${g#"$ROOT"/}"
+  strips_blank "$g" && with="$with $rel"
+done
+if [[ -z "$with" ]]; then
+  ok gates "clean: none of the ${#GUARDS[@]} guards proven here, nor this harness, removes the whitespace from a string to ask whether it is blank"
+else
+  bad gates "A GUARD REMOVES THE WHITESPACE FROM A STRING TO ASK WHETHER IT IS BLANK — minutes on a methodology block under bash 3.2. Look for a character that is not whitespace instead, in:$with"
+fi
+printf '%s\n' '#!/usr/bin/env bash' 'set -u' 'export LC_ALL=C' 'x="$(cat)"' > "$GT/strip.sh"
+printf '%s%s\n' '[[ -z "${x/' '/[[:space:]]/}" ]] && exit 0' >> "$GT/strip.sh"
+printf '%s%s\n' '[[ -z "${x/' '/[[:blank:]]/}" ]] && exit 0' > "$GT/strip2.sh"
+printf '%s%s\n' '[[ -z "${x/' "/[\$' \\t']/}\" ]] && exit 0" > "$GT/strip3.sh"
+printf '%s\n' '[[ "$x" != *[![:space:]]* ]] && exit 0' 'y="${x//./\\.}"' > "$GT/asks.sh"
+if strips_blank "$GT/strip.sh" && strips_blank "$GT/strip2.sh" && strips_blank "$GT/strip3.sh" && ! strips_blank "$GT/asks.sh"; then
+  ok gates "control: a script that removes the whitespace is told apart, in each of three spellings, and one that looks for a character is not"
+else
+  bad gates "THE PROOF ABOVE TELLS NOTHING APART — a script that removes a string's whitespace was not seen, or one that does not was"
+fi
+printf '%s%s\n' '[[ -z "${x/' '/ /}" ]] && exit 0' > "$GT/strip4.sh"
+printf '%s\n' 'NOT_SPACE_RE="[^ ]"' '[[ "$x" =~ $NOT_SPACE_RE ]] || exit 0' 'y="${x/ /}"' 'z="${x//a b/}"' > "$GT/asks2.sh"
+if strips_blank "$GT/strip4.sh" && ! strips_blank "$GT/asks2.sh"; then
+  ok gates "control: a script that takes the space itself out of a string is told apart, and one that looks for a character that is not a space is not"
+else
+  bad gates "THE PROOF OF SPELLING DOES NOT SEE THE SPACE WRITTEN ALONE — a script that takes the spaces out of a string was not seen, or one that does not was"
+fi
+
 # -- the hook
 gt_hook() { local d="$GT/$1"; shift; ( cd "$d" && "$BASH" tooling/gates/install-hooks.sh "$@" >/dev/null 2>&1 ); verdict $?; }
 gt_push() { ( unset CI; cd "$GT/$1" && printf '%s\n' "$2" | "$(git rev-parse --git-path hooks)/pre-push" origin url-not-used >/dev/null 2>&1 ); verdict $?; }
@@ -3057,6 +3127,15 @@ ar_new c17 k7; ar_edit c17 's|^  css_prefix: .*|  css_prefix: "ex"|'
 catch adopt "a published conformance template holding a value the doctor only warns about" "$(ar_says c17 1 'is not refused for bindings.css_prefix,')"
 ar_new c18 k7; ar_edit c18 's|^deviations: .*|deviations: [DEV-001]|'
 catch adopt "a published conformance template whose ledger is written on one line and is not empty" "$(ar_says c18 1 'records a deviation ([DEV-001])')"
+# A list that holds nothing is a pair of brackets, with spaces or without, and
+# nothing that merely holds a pair.
+ar_new c23 k7; ar_edit c23 's|^  tier2_present: .*|  tier2_present: [ ]|; s|^deviations: .*|deviations: [  ]|'
+clean adopt "a published conformance template whose two lists are each a pair of brackets with a space between them" \
+  "$(ar_says c23 0 'the carried doctor refused the conformance file as published')"
+ar_new c24 k7; ar_edit c24 's|^  tier2_present: .*|  tier2_present: [] FSE_POLICE.md|'
+catch adopt "a published conformance template whose Tier 2 list is a pair of brackets with a file named after it" "$(ar_says c24 1 'lists a Tier 2 file as present ([] FSE_POLICE.md)')"
+ar_new c25 k7; ar_edit c25 's|^deviations: .*|deviations: DEV-001 []|'
+catch adopt "a published conformance template whose ledger is an id with a pair of brackets after it" "$(ar_says c25 1 'records a deviation (DEV-001 [])')"
 ar_new c20 k7; ar_edit c20 's|^deviations: .*|deviations:\
   id: DEV-001\
   rule: USO-06|'
@@ -3164,7 +3243,8 @@ exit $failed
 RTBODY
   } > "$RT/$CASE/tooling/one/prove.sh"
 }
-rt_new()   { CASE="$1"; cp -R "$RT/${2:-base}" "$RT/$1" || fx "ratchet/$1"; }
+rt_new()   { CASE="$1"; [[ ! -e "$RT/$1" ]] || fx "ratchet/$1: a case by that name is already built"
+             cp -R "$RT/${2:-base}" "$RT/$1" || fx "ratchet/$1"; }
 rt_run()   { local d="$RT/$1"; shift; ( cd "$d" && "$BASH" "$RATCHET" "$@" >/dev/null 2>&1 </dev/null ); verdict $?; }
 # rt_see runs it once and keeps both what it said and how it exited.
 rt_see()   { local d="$RT/$1"; shift; RT_OUT="$( cd "$d" && "$BASH" "$RATCHET" "$@" 2>&1 </dev/null )"; RT_RC=$?; }
@@ -3766,6 +3846,170 @@ else bad ratchet "UNCOMMITTED WORK WAS NOT LAID OUT AS THE WORKING TREE HOLDS IT
 # that still lists every gate, loses no released declaration and no line.
 rt_new b8; printf '%s\n' '#!/usr/bin/env bash' '# run-gates — runs nothing' 'exit 0' > "$RT/b8/tooling/gates/run-gates.sh"; ci "$RT/b8" "a quieter entry point"
 blind ratchet "[B8] an entry point that runs nothing, under a roster that still lists every gate" "$(rt_run b8)"
+
+# -- a waiver written for one system. An enforcement point runs on several,
+# and a release one of them cannot run is refused there while the others hold
+# it: a whole waiver written to answer the one is a finding on the rest. The
+# system in these has a made-up name, given by a uname put first on the path,
+# so that they run the same wherever they are run.
+mkdir -p "$RT/fakeuname" || fx "ratchet/fakeuname"
+printf '%s\n' '#!/usr/bin/env bash' '# a uname that gives the name it is told to, or cannot answer' \
+  'if [[ -n "${FAKE_UNAME_FAILS:-}" ]]; then echo "uname: this system cannot say what it is" >&2; exit 1; fi' \
+  'if [[ -n "${FAKE_UNAME_SILENT:-}" ]]; then exit 0; fi' \
+  'echo "${FAKE_UNAME_SAYS:-Alpha}"' > "$RT/fakeuname/uname"; chmod +x "$RT/fakeuname/uname" || fx "ratchet/fakeuname"
+[[ "$( PATH="$RT/fakeuname:$PATH" FAKE_UNAME_SAYS=Alpha uname -s 2>/dev/null )" == "Alpha" ]] || fx "ratchet/fakeuname: the script is not the uname that is found first"
+# rt_on SYSTEM CASE ARGS… — the ratchet, on a system that gives that name
+rt_on() { local sys="$1" d="$RT/$2"; shift 2
+  RT_OUT="$( cd "$d" && PATH="$RT/fakeuname:$PATH" FAKE_UNAME_SAYS="$sys" "$BASH" "$RATCHET" "$@" 2>&1 </dev/null )"; RT_RC=$?; }
+# rt_nowhere CASE ARGS… — the ratchet, on a system whose uname cannot answer
+rt_nowhere() { local d="$RT/$1"; shift
+  RT_OUT="$( cd "$d" && PATH="$RT/fakeuname:$PATH" FAKE_UNAME_FAILS=1 "$BASH" "$RATCHET" "$@" 2>&1 </dev/null )"; RT_RC=$?; }
+# rt_unnamed CASE ARGS… — the ratchet, on a system whose uname answers with nothing
+rt_unnamed() { local d="$RT/$1"; shift
+  RT_OUT="$( cd "$d" && PATH="$RT/fakeuname:$PATH" FAKE_UNAME_SILENT=1 "$BASH" "$RATCHET" "$@" 2>&1 </dev/null )"; RT_RC=$?; }
+RT_SYS='this system lacks a tool the released proofs need, and the other systems still run them'
+
+# The release that is red against itself, which is what a system that cannot
+# run a release sees. The name uname gives is cut at its first hyphen.
+rt_new z1 r4; rt_waive tooling/one/prove.sh '* on Alpha' "$RT_SYS"; ci "$RT/z1" "waive for one system"
+rt_on Alpha-10.0-26100 z1
+clean ratchet "a release this system cannot run, its proofs waived for this system by name" "$(verdict $RT_RC)"
+if rt_says 'waived for Alpha and for no other system' && rt_says '1 released proof script(s) waived whole'; then
+  ok ratchet "control: proofs waived for one system are reported as that, with the system named"
+else bad ratchet "PROOFS WAIVED FOR ONE SYSTEM WERE NOT REPORTED AS THAT"; fi
+rt_on Beta z1
+refuses ratchet "the same waiver, on a system it does not name"               "$(verdict $RT_RC)"
+if rt_says 'holds a waiver of them for another system (Alpha)' && rt_says '* on Beta'; then
+  ok ratchet "control: the refusal says the waiver is for another system, and gives the line for this one"
+else bad ratchet "THE REFUSAL DID NOT SAY THAT A WAIVER FOR ANOTHER SYSTEM IS NOT READ HERE"; fi
+rt_on Alpha z1
+blind ratchet "[B9] a uname first on the path that gives another system's name" "$(verdict $RT_RC)"
+# A system is the one named or it is not: a name that begins another, or that
+# another begins, or that differs in its capitals, is another system.
+rt_on Alphabet z1
+refuses ratchet "the same waiver, on a system whose name begins with the one it names" "$(verdict $RT_RC)"
+rt_on Alph z1
+refuses ratchet "the same waiver, on a system whose name the one it names begins with" "$(verdict $RT_RC)"
+rt_on alpha z1
+refuses ratchet "the same waiver, on a system whose name differs from the one it names in a capital" "$(verdict $RT_RC)"
+
+# Where the release's proofs pass, a waiver for this system waives nothing
+# and is removed; a waiver for another system is not this system's to judge.
+rt_new z2 k0; rt_waive tooling/one/prove.sh '* on Alpha' "$RT_SYS"; ci "$RT/z2" "waive for one system"
+rt_on Alpha z2
+catch ratchet "a waiver for this system, where the release's proofs pass against the release" "$(verdict $RT_RC)"
+if rt_says 'which is this system, and it passes against its own release here'; then
+  ok ratchet "control: the finding says the waiver is for this system and is not needed on it"
+else bad ratchet "A WAIVER NOT NEEDED ON ITS OWN SYSTEM WAS REPORTED AS SOMETHING ELSE"; fi
+rt_on Beta z2
+clean ratchet "the same waiver, on a system it does not name"                 "$(verdict $RT_RC)"
+if rt_says '1 written for another system and not read on this one, which is Beta' \
+   && rt_says 'tooling/one/prove.sh, for Alpha' \
+   && rt_says '4 declaration(s) they confirm against their own release: 4 confirmed against this tree'; then
+  ok ratchet "control: a waiver for another system is counted and named, and everything the release held is still held"
+else bad ratchet "A WAIVER FOR ANOTHER SYSTEM WAS NOT COUNTED, OR WAIVED SOMETHING"; fi
+
+# What a change can cause is not waived for one system: the rename the whole
+# waiver answers is still a finding under a waiver that names this system.
+rt_new z3; ( cd "$RT/z3" && git mv tooling/one tooling/uno && git mv tooling/uno/check-one.sh tooling/uno/check-uno.sh ) || fx "ratchet/z3"
+sedi 's/check-one\.sh/check-uno.sh/g' "$RT/z3/tooling/uno/prove.sh"
+rt_roster z3 "$RT_E" "$RT_X" "$RT_S" 'gate all tooling/uno/check-uno.sh' 'gate all tooling/uno/prove.sh' "$RT_2" "$RT_H"
+CASE=z3; rt_waive 'tooling/one/prove.sh' '* on Alpha' "$RT_SYS"
+rt_waive roster "$RT_1" 'renamed: the same check runs as tooling/uno/check-uno.sh'
+rt_waive roster "$RT_P" 'renamed: the same proofs run as tooling/uno/prove.sh'; ci "$RT/z3" "rename, waived for one system"
+rt_on Alpha z3
+catch ratchet "a guard renamed, its released proofs waived for this system alone" "$(verdict $RT_RC)"
+if rt_says 'ran against the release and could not be run against this tree'; then
+  ok ratchet "control: under a waiver for this system, proofs the change broke are still a finding"
+else bad ratchet "A WAIVER FOR ONE SYSTEM EXCUSED WHAT THE CHANGE BROKE"; fi
+
+# The other three states a whole waiver answers are made by the change, and
+# a waiver for this system answers none of them.
+rt_new z11 c5; rt_waive tooling/one/prove.sh '* on Alpha' "$RT_SYS"; ci "$RT/z11" "waive for one system"
+rt_on Alpha z11
+catch ratchet "released proofs that fail against the change naming no declaration, waived for this system alone" "$(verdict $RT_RC)"
+if rt_says 'exits 1 against this tree, and every line it confirmed at the release is confirmed here'; then
+  ok ratchet "control: under a waiver for this system, a failure that names no declaration is still a finding"
+else bad ratchet "A WAIVER FOR ONE SYSTEM EXCUSED A FAILURE THAT NAMES NO DECLARATION"; fi
+rt_new z12 s2; rt_waive tooling/one/prove.sh '* on Alpha' "$RT_SYS"; ci "$RT/z12" "waive for one system"
+rt_on Alpha z12
+catch ratchet "a guard weakened under released proofs that print no declaration, waived for this system alone" "$(verdict $RT_RC)"
+if rt_says 'It prints no declaration, so it is held by its exit alone'; then
+  ok ratchet "control: under a waiver for this system, silent proofs the change fails are still a finding"
+else bad ratchet "A WAIVER FOR ONE SYSTEM EXCUSED SILENT PROOFS THE CHANGE FAILS"; fi
+rt_new z13 g2; rt_waive roster '* on Alpha' 'the released roster cannot be read on this system, and the other systems still read it'; ci "$RT/z13" "waive for one system"
+rt_on Alpha z13
+catch ratchet "a roster the release's reader cannot read, waived for this system alone" "$(verdict $RT_RC)"
+if rt_says "the release's check-gates.sh cannot read this tree's roster, and this tree's own can"; then
+  ok ratchet "control: under a waiver for this system, a roster the released reader cannot read is still a finding"
+else bad ratchet "A WAIVER FOR ONE SYSTEM EXCUSED A ROSTER THE RELEASED READER CANNOT READ"; fi
+
+rt_new z4 k0; rt_waive tooling/one/prove.sh '* on Alpha Beta' "$RT_SYS"; ci "$RT/z4" "waive for two systems in one line"
+rt_on Alpha z4
+catch ratchet "a waiver that names two systems in one line"                   "$(verdict $RT_RC)"
+if rt_says 'is neither a whole waiver nor one for a system'; then
+  ok ratchet "control: a waiver that begins as one for a system and is not one is reported as that"
+else bad ratchet "A MALFORMED WAIVER FOR A SYSTEM WAS REPORTED AS SOMETHING ELSE"; fi
+
+rt_new z5 k0; rt_waive tooling/uno/prove.sh '* on Alpha' "$RT_SYS"; ci "$RT/z5" "waive a script the release does not hold"
+rt_on Beta z5
+catch ratchet "a waiver for another system that names no proof script the release holds" "$(verdict $RT_RC)"
+if rt_says 'and the release holds nothing by that name'; then
+  ok ratchet "control: a waiver for a system that names nothing released is a finding on a system it does not name"
+else bad ratchet "A WAIVER FOR A SYSTEM THAT NAMES NOTHING RELEASED WAS REPORTED AS SOMETHING ELSE"; fi
+
+# The roster of a release that holds none, waived for a system: nothing by
+# that name is released, which is a finding wherever it is read.
+rt_new z6 t0; echo note > "$RT/z6/NOTES.txt"; rt_waive roster '* on Alpha' 'the released roster cannot be read on this system, and the other systems still read it'; ci "$RT/z6" "waive a roster the release does not hold"
+rt_on Beta z6
+catch ratchet "a roster waiver for another system, where the release holds no roster" "$(verdict $RT_RC)"
+if rt_says 'waives roster on Alpha, and the release holds nothing by that name'; then
+  ok ratchet "control: a roster waiver for a system, under a release with no roster, is reported as that"
+else bad ratchet "A ROSTER WAIVER FOR A SYSTEM, UNDER A RELEASE WITH NO ROSTER, WAS REPORTED AS SOMETHING ELSE"; fi
+
+# The same script waived whole twice, once for every system and once for one.
+rt_new z10 r4; rt_waive tooling/one/prove.sh '*' 'these proofs expect a word the released guard never read, and the release is cut'
+rt_waive tooling/one/prove.sh '* on Alpha' "$RT_SYS"; ci "$RT/z10" "waive whole, and again for one system"
+rt_on Alpha z10
+catch ratchet "proofs waived whole on every system and again for this one"    "$(verdict $RT_RC)"
+if rt_says 'one on every system and one on a system by name'; then
+  ok ratchet "control: a waiver for a system beside a whole waiver of the same script is reported as that"
+else bad ratchet "A WAIVER FOR A SYSTEM BESIDE A WHOLE WAIVER OF THE SAME SCRIPT WAS REPORTED AS SOMETHING ELSE"; fi
+
+# Which system this is has to be answered where a waiver names one, and only there.
+rt_nowhere z2
+if [[ "$RT_RC" == "2" ]] && rt_says 'uname could not say which system this is'; then
+  ok ratchet "refuses: a uname that cannot answer, where a waiver is written for one system"
+else bad ratchet "DID NOT REFUSE (observed: $(verdict $RT_RC)) — a uname that failed was read as an answer"; fi
+rt_unnamed z2
+if [[ "$RT_RC" == "2" ]] && rt_says 'uname named no system'; then
+  ok ratchet "refuses: a uname that answers with nothing, where a waiver is written for one system"
+else bad ratchet "DID NOT REFUSE (observed: $(verdict $RT_RC)) — a uname that named nothing was read as another system"; fi
+rt_nowhere k0
+clean ratchet "a uname that cannot answer, where no waiver names a system"    "$(verdict $RT_RC)"
+
+# The released roster, the same way.
+rt_new z7; printf '%s\n' '#!/usr/bin/env bash' 'exit 0' > "$RT/z7/tooling/two/check-extra.sh"; ci "$RT/z7" "a script on no line"
+( cd "$RT/z7" && git tag -a v2 -m v2 ) || fx "ratchet/z7 tag"
+rt_roster z7 "$RT_E" "$RT_X" "$RT_S" "$RT_1" "$RT_P" "$RT_2" 'gate all tooling/two/check-extra.sh' "$RT_H"; ci "$RT/z7" "the roster catches up"
+CASE=z7; rt_waive roster '* on Alpha' 'the released roster cannot be read on this system, and the other systems still read it'; ci "$RT/z7" "waive for one system"
+rt_on Alpha z7
+clean ratchet "a released roster this system cannot read, waived for this system by name" "$(verdict $RT_RC)"
+if rt_says 'is waived whole for Alpha and for no other system'; then
+  ok ratchet "control: a roster waived for one system is reported as that, with the system named"
+else bad ratchet "A ROSTER WAIVED FOR ONE SYSTEM WAS NOT REPORTED AS THAT"; fi
+rt_on Beta z7
+refuses ratchet "the same roster waiver, on a system it does not name"        "$(verdict $RT_RC)"
+rt_new z8 k0; rt_waive roster '* on Alpha' 'the released roster cannot be read on this system, and the other systems still read it'; ci "$RT/z8" "waive for one system"
+rt_on Alpha z8
+catch ratchet "a roster waiver for this system, where the released roster validates" "$(verdict $RT_RC)"
+if rt_says 'and the released roster validates against its own tree here'; then
+  ok ratchet "control: the finding says the roster waiver is for this system and is not needed on it"
+else bad ratchet "A ROSTER WAIVER NOT NEEDED ON ITS OWN SYSTEM WAS REPORTED AS SOMETHING ELSE"; fi
+
+rt_new z9 r1; rt_waive tooling/one/prove.sh '* on Alpha' "$RT_SYS"; ci "$RT/z9" "waive for one system"
+rt_on Alpha z9 --until-first-release
+catch ratchet "a waiver for this system, in a history that holds no release"  "$(verdict $RT_RC)"
 
 # ---------------------------------------------------------------------------
 echo ""

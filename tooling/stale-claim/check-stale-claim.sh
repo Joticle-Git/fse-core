@@ -59,7 +59,7 @@ fi
 [[ -r "$STATE" ]] || { echo "check-stale-claim: cannot read $STATE" >&2; exit 2; }
 
 rows="$(grep -E '^\| SESSION_' "$STATE" || true)"
-if [[ -z "${rows//[[:space:]]/}" ]]; then
+if [[ "$rows" != *[![:space:]]* ]]; then
   echo "check-stale-claim: no session-log rows found in $STATE" >&2
   echo "            the subject set is empty — refusing to report green" >&2
   exit 2

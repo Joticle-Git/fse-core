@@ -20,7 +20,7 @@ to a template or a guard that adds no rule.
 
 Dates are the date of the release commit — the commit its tag names.
 
-## [1.15.1] — 2026-12-31
+## [1.15.1] — 2027-01-01
 
 A corrections release. It is not one of the arcs of the Enterprise Assurance programme
 and takes nothing from them. It answers three findings that came from holding an account
@@ -365,11 +365,11 @@ the holding, the four bindings and `DEV-001`.
 16. Run `bash tooling/gates/run-gates.sh --where ci`. The ratchet runs the proofs of your
     last release against these guards.
     If your last release carried the 1.15.0 guards, expect no finding and nothing listed
-    as stricter. SESSION_28 observed that against the commit 1.15.0 is to be cut from:
-    the proofs released there confirm 491 declarations, all 491 hold against these
+    as stricter. SESSION_33 observed that against the commit 1.15.0 is to be cut from:
+    the proofs released there confirm 530 declarations, all 530 hold against these
     guards, and all 22 released roster lines are still run. If it carried the 1.14.0
     guards, expect the four declarations of `declaration-coverage` that 1.15.0 lists as
-    stricter, and no finding: 359 of 363 hold, and all 21 roster lines are still run.
+    stricter, and no finding: 361 of 365 hold, and all 21 roster lines are still run.
     Neither was observed in a project that had adopted, released and then moved its
     pin: the rehearsal adopts at this release. A finding there is in a check of your
     own.
@@ -421,7 +421,9 @@ the holding, the four bindings and `DEV-001`.
   rehearsal runs it a second time, and the ratchet runs the proofs of the last release
   twice more. This release raises the ceiling on the enforcement run and makes nothing
   cheaper. On the slowest of the three systems the roster may come to need more than
-  any ceiling allows, and nothing has run on any of them.
+  any ceiling allows, and this release's roster has run on none of them. The roster of
+  1.15.0 took 75 seconds on Linux and 27 minutes on Windows, and on macOS the gates
+  before the ratchet took five.
 - **A project that adopted before 1.13.1 runs the doctor it copied then.** Nothing here
   changes what that doctor reports. The list above is all that reaches it.
 - **The state file's version is read in one field.** A stale number elsewhere in the
@@ -438,8 +440,16 @@ the holding, the four bindings and `DEV-001`.
   they are other people's copyrighted work, and this repository is public. If a page is
   edited or withdrawn, what was read cannot be recovered from this record. Where such a
   copy may be kept is a decision the methodology has not made.
-- **Nothing in this release has run on Linux, on macOS, or under bash 3.2**, and no
-  enforcement point has run it. The same is true of 1.14.0 and 1.15.0.
+- **What this release adds has not run on Linux, on macOS, or under bash 3.2**, and no
+  enforcement point has run it: the reader of the deviation ledger, what the doctor
+  refuses as a value nobody set, what the rehearsal gained, and the proofs of each.
+  1.14.0 has run green on all three. 1.15.0 has run green on Linux and on Windows, and
+  on macOS every gate but the ratchet passed. This release holds what the three share
+  exactly as they do. That is evidence about those guards and about nothing else here.
+- **This repository's own check is red on macOS until 1.14.0 is tagged**, on this
+  release's branch as on the one for 1.15.0, and for the reason given there: the
+  ratchet refuses where the newest release cannot run its own proofs. No waiver is
+  written.
 
 ### Notes
 - **A patch, and not one without effect.** No standing order or protocol step is added,
@@ -452,23 +462,50 @@ the holding, the four bindings and `DEV-001`.
 - **It reverses one decision 1.13.1 recorded.** That release left `holding:
   ExampleHolding` in the template on the ground that it reads as an example. To a person
   it does. To the doctor it is a holding.
-- **It stands on two releases that have not been cut.** The branch is made from the
-  commit 1.15.0 is to be cut from, which stands on the one for 1.14.0. If either is cut
-  from another commit, this branch is moved onto it first and the ratchet is asked
-  again.
+- **It stands on two releases that have not been cut, and holds both whole, by a
+  merge.** The branch was made from the commit 1.15.0 was then to be cut from. Both
+  branches beneath it have moved since, for what their enforcement runs found, and this
+  one was brought onto them at the commit 1.15.0 is now to be cut from. What they
+  corrected is listed under 1.14.0 and 1.15.0 and not again here. If either is cut from
+  another commit, this branch is brought onto it first, by a merge, and the ratchet is
+  asked again.
+- **What this release added held the construct 1.14.0 took out of the guards, in six
+  places of its own.** Two in the doctor asked whether a line is blank by removing its
+  whitespace: one in the reader of the ledger, on lines this release rewrote, and one
+  in the reader of values outside it. Each looks for a character that is not
+  whitespace now. A third compares the value on the `deviations:` line with the ways
+  of writing none, and needs it with its whitespace gone: `tr` deletes it, once a run.
+  Three more took the space itself out of a string, written `${x// /}`: the doctor,
+  asking whether the state file's version field states a number, and the rehearsal,
+  twice, asking whether a published list is empty. The doctor looks for a character
+  that is not a space, and the rehearsal holds the value against a pattern. The
+  harness's proof of how the question is spelt read for a class of whitespace in
+  brackets and passed all three: it reads for the space written alone now, with a
+  control. None of the six was measured to cost anything, each string being a line's
+  worth at most. No verdict of either guard changes, and no line either prints.
+  Each new form was held against the one it replaces on 1,104 strings written for it,
+  and the two answered alike on every one.
+  The table at the head of these notes gives what the doctors of the commits 1.14.0
+  and 1.15.0 are to be cut from say of their own template. It was observed again at
+  those commits as they now stand, and is the same.
 - **Held against 1.13.1**, the newest release: the proofs released with it confirm 94
   declarations against their own release, 88 of them against this tree, and six are listed
   as stricter. They are the same six the ratchet listed at 1.15.0, line for line. 1.13.1
-  holds no roster.
+  holds no roster. That is on one Windows machine. On macOS those proofs do not pass
+  against 1.13.1 itself and the ratchet refuses: see 1.15.0.
 - **Held against the commit 1.15.0 is to be cut from**, asked ahead of time with `--base`:
-  491 declarations, 491 confirmed, none stricter, none waived, and all 22 released roster
+  530 declarations, 530 confirmed, none stricter, none waived, and all 22 released roster
   lines run as that commit ran them. Held the same way against the commit 1.14.0 is to be
-  cut from: 363 declarations, 359 confirmed, four stricter, and all 21 released roster
-  lines. The four are the ones 1.15.0 lists.
-- **What the roster costs.** With nothing else running, the session side took 31 minutes
-  on the machine it was written on, where the roster of 1.15.0 took 17: the harness 14 of
-  them and the rehearsal 15. The pre-push hook is the session side, and a push waits that
-  long. The enforcement side was first run in two fresh clones while the machine was doing
+  cut from: 365 declarations, 361 confirmed, four stricter, and all 21 released roster
+  lines. The four are the ones 1.15.0 lists. SESSION_28 asked both of the commits those
+  releases were then to be cut from, and was told the same of each but for the counts.
+- **What the roster costs.** With nothing else running, the session side took 34 minutes
+  on the machine it was written on, where the roster of 1.15.0 took 17: the harness 16 of
+  them and the rehearsal 17. The pre-push hook is the session side, and a push waits that
+  long. That is SESSION_33's figure, after the merge. SESSION_28 measured 31, the harness
+  14 of them and the rehearsal 15, and the tree as it stood before the merge took 34 on
+  the day of it.
+  The enforcement side was first run in two fresh clones while the machine was doing
   other work of the session, and took 109 minutes each time, against a ceiling of 120. The
   twelfth addendum was filed on that figure and the ceiling went to 300. Run in two more
   clones after the thirteenth addendum, beside the session's other runs again, it took 104
@@ -476,12 +513,13 @@ the holding, the four bindings and `DEV-001`.
   other work running, against the commit 1.15.0 is to be cut from; and from the day this
   release is tagged, the proofs of this release, twice, on every change. 300 is not a
   measurement of the systems it applies to, and the first run on each is what it should be
-  set from.
-- Proofs at release: `prove.sh` confirms **695 declarations** by observation, against 491
-  at 1.15.0. `declaration-coverage` reads **16 guards, each with a control, and 109
-  declared forms — 94 planted, 15 justified unprovable, 0 unaccounted.** It does not read
+  set from. Those figures are SESSION_28's, taken before the merge.
+- Proofs at release: `prove.sh` confirms **743 declarations** by observation, against 530
+  at 1.15.0. `declaration-coverage` reads **16 guards, each with a control, and 110
+  declared forms — 95 planted, 15 justified unprovable, 0 unaccounted.** It does not read
   the doctor, whose forms are stated in its README and planted in the harness. Both
-  derived by running them in SESSION_28.
+  derived by running them in SESSION_33. Before the merge the harness confirmed 695,
+  against 491 at the commit 1.15.0 was then to be cut from.
 - **One hundred and sixty-four defects were planted, one at a time**, 132 in the doctor
   and 32 in the rehearsal, and the new proofs of each guard run against every one: a
   default accepted, a floor moved by a day, lines written deeper than an entry read as its
@@ -496,6 +534,20 @@ the holding, the four bindings and `DEV-001`.
   corrected. The session's entry says which. All of this was done by hand, with scripts
   that are not part of the repository. It shows the proofs discriminate on the day they
   were written, and nothing repeats it.
+- **Twenty-five more were planted in SESSION_33**, in the lines that session rewrote:
+  seventeen in the doctor and eight in the rehearsal. Thirteen turned a proof red as the
+  proofs stood. Nine of the other twelve each showed something no proof had asked: that a
+  line holding nothing does not end the text of a value outside the ledger, whether it is
+  empty, holds only a tab, or holds a carriage return; that a line of the ledger holding
+  only a tab is an empty line; that a tab between the brackets of an empty ledger is read
+  as a space is; and in the rehearsal, that a published list written as brackets with a
+  space between them is empty, and that brackets with something before or after them are
+  not. Eight proofs were added, and each of the nine then turns one red. Three are left
+  alive. Two narrow what the doctor takes for whitespace from the six characters the shell
+  calls space to the two it calls blank, and differ from the doctor only on a form feed, a
+  vertical tab or a carriage return standing where a space might: planting one would
+  prove how the doctor reads a character no YAML reader calls whitespace, and nobody has
+  decided that. The third changes nothing the doctor can be given.
 - **The reader of the ledger was held against a YAML parser**, PyYAML 6.0.3, on seven
   thousand five hundred ledgers written at random, in five sets of fifteen hundred. The
   fifth was written after the thirteenth addendum, with the shapes it names. On none did
@@ -510,13 +562,21 @@ the holding, the four bindings and `DEV-001`.
   reader showed nothing on it and was then found at fault by other means, the fourth time
   after six thousand. The session's entry gives every figure. The scripts are not part of
   the repository.
-- Fourteen notifications precede this release under
-  `docs/methodology/conformance-defaults/`: the opening artifact and thirteen addenda.
-  Eight addenda were filed before the change they describe was written anywhere: the
+- **The doctor as this release now carries it read the same seven thousand five hundred
+  ledgers again in SESSION_33.** Its exit, what it left unsuppressed, how many findings it
+  raised against the ledger and against the block, and the first of them are, on every
+  ledger, what the doctor as first committed gave.
+- Sixteen notifications precede this release under
+  `docs/methodology/conformance-defaults/`: the opening artifact and fifteen addenda.
+  Ten addenda were filed before the change they describe was written anywhere: the
   third, on the ledger reader; the fourth, on a field written twice; the sixth to the
   ninth, each on a way the reader took a line for something a YAML reader does not;
-  the twelfth, on the ceiling of the enforcement run; and the thirteenth, on an entry
-  written as a list. The ninth names one correction
+  the twelfth, on the ceiling of the enforcement run; the thirteenth, on an entry
+  written as a list; the fourteenth, on the merge that brings the two releases beneath
+  this one into it as they now stand; and the fifteenth, on the space taken out of a
+  string. The fifteenth was filed after the merge had been begun in the working tree
+  and the three places the fourteenth names rewritten there. The merge was undone, so
+  that the fifteenth stands before what it describes. The ninth names one correction
   that was in a copy of the doctor when it was filed. Five were not, and each says so.
   The first was filed after a first form of its change was
   written in the working tree. The second names two changes, one filed before it was
@@ -529,7 +589,7 @@ the holding, the four bindings and `DEV-001`.
   eleventh changes no line of the doctor. It says of two ways of writing an entry what
   the reader as built does with them, which no addendum had said, and was filed after
   six proofs, a paragraph and a table row of the doctor's README, and two sentences of
-  this file were written in the working tree. Nothing any of the fourteen describes
+  this file were written in the working tree. Nothing any of the sixteen describes
   was committed before it was filed.
 - **No plan was approved for this release.** The operator was asked whether to open a
   session that corrects the 1.13.1 release note, corrects the telemetry sentence in the
@@ -539,7 +599,7 @@ the holding, the four bindings and `DEV-001`.
   was done about each, the slots, the question the rehearsal asks, that the corrections
   are made by addition, and that this is a patch.
 
-## [1.15.0] — 2026-12-31
+## [1.15.0] — 2027-01-01
 
 The second release of the Enterprise Assurance programme, and the first part of its
 second arc. 1.14.0 moved the checks to where the session they constrain cannot alter the
@@ -582,6 +642,15 @@ roster, and one requirement an existing guard now makes of every other.
   with `*`, in the cases where the run itself observed that it cannot be held line by
   line, and in no other: the guard's README lists the six. What was waived whole is
   listed, with what was observed.
+- **A waiver may be written for one system.** An enforcement point runs on several, and
+  a release one of them cannot run is refused there while the others hold it: a `*`
+  written to answer the one is a finding on the rest, and no change clears both. So
+  `* on <system>` waives a released proof script, or the released roster, on the system
+  it names and on no other, and only where the run observes that the release does not
+  pass against itself there. On that system it is a finding once it is not needed. On
+  any other it is not read, and the run counts it and names the system it is for.
+  Nothing a change can cause is waived this way. `<system>` is what `uname -s` prints
+  there, up to its first hyphen, and the refusal prints the line to write.
 - **Proofs that print nothing are held by their exit.** A project's own test script is
   usually silent when it passes. It passes against the release, and it is to pass against
   the change.
@@ -667,6 +736,13 @@ roster, and one requirement an existing guard now makes of every other.
    release, and from your next release the ratchet runs that release's proofs twice on
    every change. The published ceiling goes from 45 minutes to 120; set yours from what
    your own runs take.
+8. If your enforcement point runs on more than one system, read the ratchet's first run
+   on each. Its first act is to run your last release's proofs against that release, on
+   the system it is on. Where one system cannot run them — a release cut before its
+   guards ran there — it refuses on that system, and prints the line to write in
+   `.fse-ratchet`: the script, `* on <system>`, and why. Nothing that release proved is
+   then held on that system until your next release, and the line is a finding there
+   from the day it is no longer needed.
 
 ### What this release does not close
 - **Who approves.** A waiver, an exception, a roster line and a change to a guard are
@@ -688,6 +764,12 @@ roster, and one requirement an existing guard now makes of every other.
   can set it or show it.
 - **Nothing shows that the guards a project runs are the guards that were published.**
   Unchanged from 1.14.0.
+- **This repository's own check is red on macOS until 1.14.0 is tagged.** The proofs
+  released with 1.13.1 do not pass against 1.13.1 under bash 3.2, so on macOS the
+  ratchet refuses every change that is held to it. The waiver for one system that
+  would answer that has not been written here: it is an exception to a control, and
+  the operator's to grant. 1.14.0 runs on macOS, and is the release this one is held
+  to once it is tagged. That the refusal then clears is expected, and not observed.
 
 ### Notes
 - **The ratchet's first finding was its author's change.** The newest release while this
@@ -738,12 +820,20 @@ roster, and one requirement an existing guard now makes of every other.
   from. It runs the proofs of the newest release, so its share grows with every
   release, and the day one is tagged every open change costs more to check. The
   ceiling was 45 minutes, set for the roster 1.14.0 runs. It is 120 now: a figure with
-  room in it, and not a measurement of the three systems, on which nothing has run.
+  room in it, and not a measurement of the three systems. The roster 1.14.0 runs has
+  run on them since, in 40 seconds on Linux, 2 minutes on macOS and 11 minutes on
+  Windows. This release's ran on them once, on 2027-01-01: 98 seconds on Linux and 16
+  minutes on Windows. On macOS the job ended in five minutes with the ratchet refusing
+  at its first step, so it ran less there than it will.
   The pre-push hook is the session side, and a push waits for it.
-- Proofs at release: `prove.sh` confirms **491 declarations** by observation,
-  against 363 at 1.14.0. `declaration-coverage` reads **16 guards, each with a control,
-  and 108 declared forms — 93 planted, 15 justified unprovable, 0 unaccounted.** Both
-  derived by running them in SESSION_27.
+- Proofs at release: `prove.sh` confirms **530 declarations** by observation,
+  against 365 at 1.14.0. `declaration-coverage` reads **16 guards, each with a control,
+  and 109 declared forms — 94 planted, 15 justified unprovable, 0 unaccounted.** Both
+  derived by running them in SESSION_32.
+- **This release holds 1.14.0 whole, by a merge**, and with it what 1.14.0 corrected
+  after its first enforcement run: how a guard asks whether a string is blank. That
+  is listed under 1.14.0 and not again here. What this release added was read for
+  the same construct and holds none.
 - **Sixty-seven defects were planted in the ratchet, one at a time**, and its proofs
   run against each: a comparison that calls every loss stricter, a roster never read, a
   waiver honoured without a reason, a release branch ignored, a git that fails read as
@@ -755,18 +845,39 @@ roster, and one requirement an existing guard now makes of every other.
   tell the two apart. It reads the message now. All of this was done by hand with a
   script that is not part of the repository. It shows the proofs discriminate on the
   day they were written, and nothing repeats it.
-- Eight notifications precede this release under `docs/methodology/control-integrity/`:
-  the opening artifact and seven addenda. The second addendum was filed after the
+- **Twenty-eight more were planted in the waiver for one system**, the same way: a
+  waiver honoured on a system it does not name, one that excuses what the change broke,
+  a name compared loosely, a `uname` that fails read as an answer. The first run, of
+  twenty-four, left three alive. One was a planted defect that changed nothing, and
+  was replaced by five that do. Two were gaps in the proofs: a `uname` that answers
+  with nothing, and a system whose name begins with the one a waiver names. Proofs
+  were added, and each of the twenty-eight now turns at least one red.
+- Ten notifications precede this release under `docs/methodology/control-integrity/`:
+  the opening artifact and nine addenda. The second addendum was filed after the
   changes it describes were written in the working tree and before any was committed,
-  and says so. The others were filed first.
+  and says so. The others were filed first. The eighth is the merge of the branch
+  1.14.0 is cut from into this one. The ninth is the waiver for one system, filed
+  after this release's first enforcement run was read and before the guard was changed.
 - **No plan was approved for this release.** PLAN steps 5 and 7 were not satisfied in
   written form. The work was done under a standing instruction to proceed without the
   operator, recorded with its wording in the session's entry, and every element of the
   design is listed there as Inferred, for the operator to confirm or reject.
-- **Nothing here has run on Linux, on macOS, or under bash 3.2**, and no enforcement
-  point has run it. The same is true of 1.14.0.
+- **The first enforcement run of this release was red, on macOS.** Run `53167319322`,
+  against `9200260`, on 2027-01-01. On Linux and on Windows every gate passed, 19 on
+  the enforcement side, with 493 declarations, and the ratchet held the change to
+  1.13.1 as it does here: 94 declarations, 88 confirmed, six stricter. On macOS the
+  other 18 gates passed, with the same 493 declarations under bash 3.2, and the ratchet
+  refused: the proofs released with 1.13.1 do not pass against 1.13.1 there. Two of
+  their controls do not fire. The conformance checker released with 1.13.1 lists the
+  tracked files with a builtin bash 3.2 lacks: that is read in its text, and what it
+  then does there was not watched further. The refusal was right. The ratchet's own
+  answer to it, a `*`, is a finding on the two systems where those proofs pass, and
+  the waiver for one system is the result.
+- **What was added after that run has executed on one Windows machine and nowhere
+  else.** And on macOS the ratchet has not yet compared a real release with a change:
+  only the releases the harness builds, which it compares there as everywhere.
 
-## [1.14.0] — 2026-12-31
+## [1.14.0] — 2027-01-01
 
 The first release of the Enterprise Assurance programme. An external review of the
 published Security & Isolation record graded its record-keeping high and the protection
@@ -1023,6 +1134,37 @@ changed, and is now a planted proof.
   deny list, and says so. Its citation for secret writes is corrected from order 1 to
   order 7.
 
+### Fixed — what the first enforcement run found
+The roster ran on the three systems for the first time when the branch that carries
+this release was pushed. Every gate passed on each of them. On macOS the job was then
+cancelled at its ceiling, a twentieth of a second after the entry point said so.
+
+- **Two guards ran for 43 minutes on macOS.** `block-parity` took 602 seconds and
+  `notification-gate` 1,981. No other gate took more than six, and the proof harness
+  took 41. Both asked whether a methodology block is blank by removing its whitespace
+  and testing what was left. Under bash 3.2, which macOS ships and the guards are
+  written for, that substitution ran for about five minutes each time on a block of
+  38,420 bytes: twice in the one guard, and seven times in the other, for the four
+  commits since 1.13.1 that touch the block's two files. Under bash 5.2 it takes a
+  sixth of a second. Each guard now looks for one character that is not whitespace,
+  which is the same question with the same answer for every string. So do the ten
+  other places in the guards that asked it the first way, of strings that are
+  shorter today. No guard's decision changes.
+- **The harness refuses the first way of writing it**, in every guard it proves and
+  in itself, with a control. That is a proof of a spelling and not of a cost. No
+  fixture is long enough to show a cost, which is why the harness passed in 41
+  seconds beside a guard that took 33 minutes. `CONTRIBUTING.md` states the rule.
+- **The rehearsal printed `tr: stdout: Broken pipe` on macOS.** It asked whether a
+  file holds a carriage return by passing it through `tr` into `cmp`, which stops
+  reading at the first byte that differs. No verdict changed. It counts the bytes
+  both ways now, and nothing is written to a reader that has gone.
+- **That the substitution was the cost was an inference**, from the seconds each gate
+  reported and from the text of the two guards: no bash 3.2 was available to the
+  session that made the change. The second run of the enforcement definition,
+  against the commit that carries it, is the evidence. On macOS `block-parity` took
+  under a second and `notification-gate` one second, the job took 2 minutes 13
+  seconds, and the stray line was gone.
+
 ### For a project moving its pin to 1.14.0
 1. Replace `tooling/` with this release's, whole.
 2. Move your own lines out of `tooling/workspace-boundary/EXCEPTIONS` and into
@@ -1054,13 +1196,26 @@ changed, and is now a planted proof.
 - **A session that holds its operator's credential is its operator**, as far as any
   platform record can tell.
 - **Nothing here bounds what a session does outside the repository.**
+- **Nothing bounds what a guard costs under the oldest shell it supports.** The first
+  run found one construct that cost minutes there and nothing elsewhere. Other
+  substitutions run through strings whose length a project decides: the secret
+  scanner lowers the case of a candidate value a letter at a time. None was seen to
+  cost anything, and none is looked for.
 
 ### Notes
-- **Nothing in this release has yet run anywhere but one Windows machine.** The
-  portability work was written against bash 3.2 and POSIX awk and checked by reading.
-  The first run of the enforcement definition on Linux and macOS is the first evidence
-  either way, and it happens when the branch is pushed. That is the order this release
-  adds, applied to the release itself.
+- **The enforcement definition has run twice, on Linux, macOS and Windows.** First
+  against the commit this release was to be cut from before the correction above:
+  18 gates and 363 declarations on each system, every one passing, and the macOS job
+  cancelled at its ceiling. What the three systems printed was the same line for
+  line, but for the line that names the system, the seconds beside each gate, and
+  the one stray line on macOS. Then against the commit that carries the correction:
+  18 gates and 365 declarations on each, every one passing, and the check green.
+  Linux took 40 seconds, macOS 2 minutes 13 seconds and Windows 11 minutes. That is
+  the evidence that the portability work, written against bash 3.2 and POSIX awk
+  and checked by reading, holds where it was meant to. Neither run was against the
+  commit that records the second, which changes no file a gate executes. A commit
+  cannot hold the result of its own run: the platform's record against the commit
+  the tag names is the evidence for the release.
 - Minor: one standing order is added. None is altered, renumbered or withdrawn; the
   roll is 1–20 with order 2 withdrawn in place.
 - **Where fse-core itself stands under the order** is recorded in its own `FSE.md`,
@@ -1075,10 +1230,11 @@ changed, and is now a planted proof.
   of the scanner's own documentation and of the proofs. None is a credential. An
   exemption its beneficiary approved is the defect the next arc exists to close; until
   then all seven are listed in the session record for the operator's review.
-- Proofs at release: `prove.sh` confirms **363 declarations** by observation,
+- Proofs at release: `prove.sh` confirms **365 declarations** by observation,
   against 94 recorded at 1.13.0. `declaration-coverage` reads **15 guards and 99
   declared forms — 85 planted, 14 justified unprovable, 0 unaccounted.** Both derived
-  by running them in SESSION_26.
+  by running them in SESSION_29. The first enforcement run confirmed 363: the two
+  added since are the proof of how a guard asks whether a string is blank.
 - **The proofs released with 1.13.1 were run against these guards.** 88 of their 94
   declarations hold. The six that do not are each a guard that is now stricter: four
   are refusals where a guard used to pass having read nothing, one is an exception a
@@ -1102,9 +1258,11 @@ changed, and is now a planted proof.
   because a project carries them at a release. And the dates are the release commit's:
   that was already true of all eighteen earlier entries, where "the tag date" was not —
   v1.1.0 was tagged a day after the commit it names.
-- Thirteen notifications precede this release under
-  `docs/methodology/independent-enforcement/`: the opening artifact and twelve addenda,
-  each committed ahead of the commit that carries what it describes. The addenda exist
+- Fourteen notifications precede this release under
+  `docs/methodology/independent-enforcement/`: the opening artifact and thirteen
+  addenda, each committed ahead of the commit that carries what it describes. The
+  thirteenth was filed after the first enforcement run and before anything it
+  describes was changed. The twelve before it exist
   because the opening notification promised that no guard's decisions would change, and
   running the guards somewhere other than the session that wrote them, then reading
   what each one printed against what it had read, showed that promise could not be

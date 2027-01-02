@@ -285,6 +285,7 @@ elif [[ -f "$PCONF" ]]; then
     { print "X\t-\t" $0 }
   ')" || cannot "the published conformance file could not be read"
   names=""; entry_seen=""
+  NONE_LISTED_RE='^ *\[ *\] *$'           # a pair of brackets, with or without spaces: a list that holds nothing
   while IFS="$TAB" read -r kind name value; do
     case "$kind" in
       F) ;;
@@ -306,11 +307,11 @@ elif [[ -f "$PCONF" ]]; then
     case "$name" in
       conformance_schema) continue ;;        # the file's own format, which the doctor holds to the one it speaks
       bindings.tier2_present)
-        [[ -z "$value" || "${value// /}" == "[]" ]] \
+        [[ -z "$value" || "$value" =~ $NONE_LISTED_RE ]] \
           || early+=("the conformance file as published lists a Tier 2 file as present ($value) — a project that has decided nothing has none")
         continue ;;
       deviations)
-        [[ -z "$value" || "${value// /}" == "[]" ]] \
+        [[ -z "$value" || "$value" =~ $NONE_LISTED_RE ]] \
           || early+=("the conformance file as published records a deviation ($value) — a project that has decided nothing has none")
         continue ;;
     esac
@@ -483,10 +484,13 @@ awk -v at="$last" -v a="gate all     $OWN/check-readme.sh" -v b="gate all     $O
 
 # -- 4. a colleague's clone, with line-ending conversion on -------------------
 git clone -q -c core.autocrlf=true "$P" "$C" >/dev/null 2>&1 || cannot "the clone"
-# Whether a file holds a carriage return is asked of tr and cmp, not of grep:
+# Whether a file holds a carriage return is asked of tr and wc, not of grep:
 # grep on Windows reads a text file with its carriage returns already removed,
-# and reports none in a file that is full of them.
-has_cr() { [[ -f "$1" ]] && ! tr -d '\r' < "$1" | cmp -s - "$1"; }
+# and reports none in a file that is full of them. The bytes are counted with
+# the carriage returns and without, so that both readers read to the end: a
+# reader that stops at the first difference leaves tr writing to nobody, and
+# where the system does not end tr for that, tr reports a failure that is none.
+has_cr() { [[ -f "$1" ]] && (( $(tr -d '\r' < "$1" | wc -c) != $(wc -c < "$1") )); }
 has_cr "$C/FSE.md" || cannot "the clone was not converted, so the line-ending half of this did not run"
 
 # Every script under tooling/ is read: the carried ones, and the project's own

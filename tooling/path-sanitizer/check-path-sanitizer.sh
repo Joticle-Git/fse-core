@@ -178,7 +178,7 @@ read_list() {                        # $1 = list, relative to the root   $2 = sh
   [[ -f "$ROOT/$list" ]] || return 0
   while IFS= read -r line || [[ -n "$line" ]]; do
     line="${line%$'\r'}"
-    [[ -z "${line//[$' \t']/}" || "$line" == \#* ]] && continue
+    [[ "$line" != *[![:blank:]]* || "$line" == \#* ]] && continue
     path="${line%%[$' \t']*}"
     purpose="${line#"$path"}"; purpose="${purpose#"${purpose%%[![:space:]]*}"}"
     [[ -n "$purpose" ]] || continue
